@@ -40,9 +40,22 @@ def cmd_import(args) -> int:
     _load_dotenv()
 
     if args.url:
-        src = ingest.from_url(args.url, snapshot_dir=SNAPSHOT_DIR)
+        # A fetch failure is an ordinary outcome (bad link, offline, site refuses the
+        # user agent), not a crash. Print what went wrong and exit non-zero instead of
+        # dumping a traceback.
+        try:
+            src = ingest.from_url(args.url, snapshot_dir=SNAPSHOT_DIR)
+        except Exception as exc:
+            print(f"Could not fetch {args.url}", file=sys.stderr)
+            print(f"  {type(exc).__name__}: {exc}", file=sys.stderr)
+            print("  Save the page and re-run with --file, or use --text.", file=sys.stderr)
+            return 2
     elif args.file:
-        src = ingest.from_file(args.file)
+        try:
+            src = ingest.from_file(args.file)
+        except FileNotFoundError:
+            print(f"No such file: {args.file}", file=sys.stderr)
+            return 2
     elif args.text:
         src = ingest.from_text(args.text, label=args.label or "pasted-text")
     else:

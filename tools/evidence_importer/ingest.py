@@ -9,6 +9,30 @@ from .store import sha256_bytes, utcnow
 USER_AGENT = "BUS3221-evidence-importer/0.1 (W&L coursework)"
 
 
+def repo_root(start: Path | None = None) -> Path:
+    """Nearest ancestor holding a .git directory. Falls back to the package's grandparent."""
+    here = (start or Path(__file__)).resolve()
+    for candidate in [here, *here.parents]:
+        if (candidate / ".git").exists():
+            return candidate
+    return Path(__file__).resolve().parents[2]
+
+
+def portable_path(path: str | Path) -> str:
+    """Record a file inside the repo by its repo-relative POSIX path.
+
+    An absolute path names a location on whichever machine ran the import, so provenance
+    written that way does not resolve on a teammate's checkout. Files outside the repo keep
+    their absolute path — there is nothing portable to say about them.
+    """
+    p = Path(path).resolve()
+    try:
+        return p.relative_to(repo_root()).as_posix()
+    except ValueError:
+        return str(p)
+
+
+
 def _html_to_text(html: str) -> str:
     try:
         from bs4 import BeautifulSoup
@@ -40,7 +64,7 @@ def from_url(url: str, snapshot_dir=None) -> dict:
         snap = Path(snapshot_dir) / f"{sha[:16]}.html"
         snap.parent.mkdir(parents=True, exist_ok=True)
         snap.write_bytes(raw)
-        snapshot_path = str(snap)
+        snapshot_path = portable_path(snap)
     return {
         "text": _html_to_text(html),
         "sha256": sha,
@@ -75,7 +99,7 @@ def from_file(path: str | Path) -> dict:
         "text": text.strip(),
         "sha256": sha,
         "source_url": None,
-        "source_file": str(p.resolve()),
+        "source_file": portable_path(p),
         "title": p.name,
         "retrieved_at": utcnow(),
         "snapshot_path": None,

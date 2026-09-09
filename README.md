@@ -66,10 +66,20 @@ python3 tools/tests/test_importer.py          # no pytest needed
 python3 -m pytest tools/tests -q              # if you have pytest
 ```
 
-Nine tests. Test 6 is a regression test for the first real defect this tool had: the money regex
-ended in `\s*`, which swallowed the space before "per user per month", so `$49 per user per month`
-was recorded as a bare `$49` one-time cost. A pricing comparison built on that would have been wrong
-and would have looked completely fine.
+Twelve tests, four of them regression tests standing on real defects this tool had:
+
+- **6** — the money regex ended in `\s*`, which swallowed the space before "per user per month", so
+  `$49 per user per month` was recorded as a bare `$49` one-time cost.
+- **10** — the recurrence table knew `/mo` and `per month` but not `a month`, so the syllabus line
+  `$20 a month` for ChatGPT was stored as a one-time $20. A recurring cost recorded as a one-off is
+  exactly the error that quietly understates a cost line in the financial model.
+- **11** — found while fixing 10: the magnitude suffix matched `[KkMm]?` with no word boundary, so
+  the "m" in "monthly" read as *millions* and `$99 monthly` became $99,000,000.
+- **12** — `source_file` stored an absolute path from whichever machine ran the import, so a
+  teammate's checkout could not resolve the provenance of any row. Files inside the repo are now
+  recorded repo-relative.
+
+Each of these would have produced a wrong number that looked completely fine.
 
 ## Known constraint: SQLite in OneDrive
 

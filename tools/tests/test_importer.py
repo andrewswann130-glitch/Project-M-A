@@ -4,7 +4,7 @@ Run:  python3 tools/tests/test_importer.py      (from the repo root)
   or: python3 -m pytest tools/tests -q
 
 These are the tests that have to pass for the Sept 10 milestone to count as done.
-Test 6 is the regression test for the first real defect this tool had.
+Tests 6, 10 and 11 are regression tests, each one left behind by a real defect.
 """
 import os
 import sys
@@ -28,20 +28,26 @@ failures = []
 
 
 def check(name, cond, detail=""):
+    """Print a result AND assert it.
+
+    The assert is what makes `python3 -m pytest tools/tests -q` meaningful: without it
+    pytest reported every test as passing no matter what check() was handed.
+    """
     if cond:
         print(f"PASS  {name}")
     else:
         print(f"FAIL  {name}  {detail}")
         failures.append(name)
+    assert cond, f"{name}  {detail}"
 
 
 def test_1_extracts_claims():
     recs = heuristic_extract(SAMPLE, "Acme Automation")
     check("1. extracts at least 4 claims from the sample", len(recs) >= 4, f"got {len(recs)}")
-    return recs
 
 
-def test_2_every_record_has_verbatim(recs):
+def test_2_every_record_has_verbatim():
+    recs = heuristic_extract(SAMPLE, "Acme Automation")
     ok = all(r["verbatim"] and r["verbatim"] in SAMPLE for r in recs)
     check("2. every record carries a verbatim excerpt present in the source", ok)
 
@@ -141,16 +147,82 @@ def test_9_synthetic_source_cannot_be_stored_as_real():
           classes == {"synthetic"}, f"got {classes}")
 
 
+def test_10_regression_recurrence_spelled_other_ways():
+    """REGRESSION. Same defect class as test 6, found on our own reference document.
+
+    The course syllabus says "$20 a month ChatGPT". PER_UNIT only knew "/mo" and
+    "per month", so that row was stored as a one-time $20 (unit "USD") instead of
+    "USD/mo" — a recurring cost recorded as a one-off, which is the exact error that
+    would quietly understate a cost line in the financial model.
+    """
+    cases = [
+        ("ChatGPT is $20 a month.", 20.0, "USD/mo"),
+        ("The plan is $99 monthly.", 99.0, "USD/mo"),
+        ("It runs $1,200 annually.", 1200.0, "USD/yr"),
+        ("Redwood saved 12 hours a week.", 12.0, "hours/wk"),
+    ]
+    bad = []
+    for text, num, want in cases:
+        hit = [r for r in heuristic_extract(text, "X") if r["value_num"] == num]
+        got = hit[0]["value_unit"] if hit else "no record"
+        if got != want:
+            bad.append(f"{text!r} -> {got}, wanted {want}")
+    check("10. REGRESSION: 'a month' / 'monthly' / 'annually' keep their recurrence",
+          not bad, "; ".join(bad))
+
+
+def test_11_regression_magnitude_suffix_must_stand_alone():
+    """REGRESSION, found while fixing test 10's defect.
+
+    _to_number read the trailing magnitude suffix as [KkMm]? with no boundary, so the
+    "m" of "monthly" was read as the millions multiplier: "$99 monthly" became
+    $99,000,000. A real "$2.5K" must still parse as 2500.
+    """
+    from evidence_importer.extract import _to_number  # noqa: PLC0415
+    check("11. REGRESSION: '$99 monthly' is 99, not 99 million",
+          _to_number("$99 monthly") == 99.0, f"got {_to_number('$99 monthly')}")
+    check("11b. a real magnitude suffix still parses ($2.5K -> 2500)",
+          _to_number("$2.5K") == 2500.0, f"got {_to_number('$2.5K')}")
+
+
+def test_12_provenance_path_is_portable():
+    """REGRESSION. source_file used to be str(p.resolve()) — an absolute path naming a
+    location on whichever machine ran the import. A teammate checking the repo out
+    somewhere else could not resolve the provenance of any row, which defeats the point
+    of storing it. Files inside the repo are now recorded repo-relative; files outside it
+    keep their absolute path, because there is nothing portable to say about them.
+    """
+    repo = ingest.repo_root()
+    inside = repo / "evidence" / "samples" / "SYNTHETIC_sample_pricing_page.txt"
+    got_inside = ingest.from_file(inside)["source_file"]
+    with tempfile.TemporaryDirectory() as d:
+        outside = Path(d) / "elsewhere.txt"
+        outside.write_text("Widgets cost $5 a month.", encoding="utf-8")
+        got_outside = ingest.from_file(outside)["source_file"]
+    check("12. REGRESSION: provenance inside the repo is stored repo-relative",
+          got_inside == "evidence/samples/SYNTHETIC_sample_pricing_page.txt",
+          f"got {got_inside!r}")
+    check("12b. a file outside the repo keeps its absolute path",
+          Path(got_outside).is_absolute(), f"got {got_outside!r}")
+
+
 if __name__ == "__main__":
     print("Market-evidence importer — completion test\n")
-    recs = test_1_extracts_claims()
-    test_2_every_record_has_verbatim(recs)
-    test_3_store_rejects_unsourced()
-    test_4_store_rejects_estimate_without_derivation()
-    test_5_reimport_is_idempotent()
-    test_6_regression_price_keeps_its_unit()
-    test_7_dedupe_key_is_source_scoped()
-    test_8_ingest_roundtrip()
-    test_9_synthetic_source_cannot_be_stored_as_real()
+    for fn in (test_1_extracts_claims,
+               test_2_every_record_has_verbatim,
+               test_3_store_rejects_unsourced,
+               test_4_store_rejects_estimate_without_derivation,
+               test_5_reimport_is_idempotent,
+               test_6_regression_price_keeps_its_unit,
+               test_7_dedupe_key_is_source_scoped,
+               test_8_ingest_roundtrip,
+               test_9_synthetic_source_cannot_be_stored_as_real,
+               test_10_regression_recurrence_spelled_other_ways,
+               test_11_regression_magnitude_suffix_must_stand_alone,
+               test_12_provenance_path_is_portable):
+        try:
+            fn()
+        except AssertionError:
+            pass  # check() already printed and recorded it; run the rest anyway
     print(f"\n{'ALL TESTS PASSED' if not failures else 'FAILURES: ' + ', '.join(failures)}")
     raise SystemExit(1 if failures else 0)

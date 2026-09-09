@@ -97,11 +97,19 @@ class Store:
         # works on every filesystem we have tested. See docs/records-architecture.md.
         self.conn.execute("PRAGMA journal_mode=TRUNCATE")
         self.conn.executescript(SCHEMA)
-        self.conn.execute(
-            "INSERT OR REPLACE INTO meta(key, value) VALUES('schema_version', ?)",
-            (str(SCHEMA_VERSION),),
-        )
-        self.conn.commit()
+        # Only write the schema version when it actually changes. Opening the store used to
+        # rewrite this row on every connection, so read-only commands (`report`, `export`)
+        # dirtied evidence.db — a binary diff in git after doing nothing, and a needless
+        # OneDrive write that two people running `report` at once can turn into a sync
+        # conflict on a file neither of them changed.
+        row = self.conn.execute(
+            "SELECT value FROM meta WHERE key = 'schema_version'").fetchone()
+        if row is None or row["value"] != str(SCHEMA_VERSION):
+            self.conn.execute(
+                "INSERT OR REPLACE INTO meta(key, value) VALUES('schema_version', ?)",
+                (str(SCHEMA_VERSION),),
+            )
+            self.conn.commit()
 
     def close(self):
         self.conn.close()

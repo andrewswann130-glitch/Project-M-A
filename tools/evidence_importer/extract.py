@@ -21,7 +21,16 @@ DEFAULT_MODEL = "claude-sonnet-4-5"
 MONEY = r"\$\s?\d[\d,]*(?:\.\d+)?(?:\s*[KkMm]\b)?"
 PERCENT = r"\d[\d.]*\s?%"
 HOURS = r"\d[\d.,]*\s*(?:hours?|hrs?)\b"
-PER_UNIT = r"(?:\s*/\s*|\s+per\s+)(?:mo(?:nth)?|yr|year|user|seat|week|wk|report|hour|hr)\b"
+# Recurrence can be spelled several ways. "/mo" and "per month" were handled from the
+# start; "a month" and "monthly" were not, so "$20 a month" was recorded as a one-time
+# $20 — the same defect class as the test-6 regression. See test 10.
+PER_UNIT = (
+    r"(?:"
+    r"(?:\s*/\s*|\s+per\s+|\s+an?\s+|\s+each\s+)"
+    r"(?:mo(?:nth)?|yr|year|user|seat|week|wk|report|hour|hr)\b"
+    r"|\s+(?:monthly|yearly|annually|weekly|hourly)\b"
+    r")"
+)
 
 _PATTERNS = [
     ("price", re.compile(rf"({MONEY}(?:{PER_UNIT})*)", re.I)),
@@ -42,11 +51,13 @@ def _sentences(text: str):
 def _to_number(token: str):
     """'$1,200/mo' -> 1200.0 ; '2.5K' -> 2500.0 ; '92%' -> 92.0"""
     t = token.replace(",", "").replace("$", "")
-    m = re.search(r"(\d+(?:\.\d+)?)\s*([KkMm]?)", t)
+    # The K/M magnitude suffix must stand alone: in "$99 monthly" the "m" belongs to
+    # "monthly", and reading it as a multiplier turned $99 into $99,000,000.
+    m = re.search(r"(\d+(?:\.\d+)?)\s*(?:([KkMm])(?![A-Za-z]))?", t)
     if not m:
         return None
     val = float(m.group(1))
-    mult = {"k": 1_000, "m": 1_000_000}.get(m.group(2).lower(), 1)
+    mult = {"k": 1_000, "m": 1_000_000}.get((m.group(2) or "").lower(), 1)
     return val * mult
 
 
@@ -61,7 +72,8 @@ def _unit(token: str, kind: str):
     else:
         return None
     for suffix, label in (("month", "/mo"), ("/mo", "/mo"), ("year", "/yr"), ("/yr", "/yr"),
-                          ("week", "/wk"), ("/wk", "/wk"), ("user", "/user"), ("seat", "/seat"),
+                          ("annually", "/yr"), ("week", "/wk"), ("/wk", "/wk"),
+                          ("user", "/user"), ("seat", "/seat"),
                           ("hour", "/hr"), ("/hr", "/hr"), ("report", "/report")):
         if suffix in t:
             return base + label

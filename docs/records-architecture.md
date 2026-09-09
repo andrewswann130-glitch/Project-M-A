@@ -8,7 +8,7 @@ location for each type of record."
 |---|---|---|---|---|
 | Market & competitor evidence | `evidence/evidence.db` (table `evidence`) | SQLite | `tools/evidence_importer` only | `evidence/evidence.csv` |
 | Raw source snapshots | `evidence/sources/` | HTML/PDF/TXT as captured | importer | — |
-| Customer conversations | `evidence/evidence.db` (table `conversations`) | SQLite | `tools/evidence_importer` (`--kind conversation`) | Sept 17 comparison |
+| Customer conversations | `evidence/evidence.db` (table `conversations`) | SQLite | `tools/evidence_importer conversation` | Sept 17 comparison |
 | Competitor/price comparison | derived from `evidence` | generated Markdown | report generator | `docs/market-comparison.md` |
 | Opportunity definitions | `docs/opportunities.md` | Markdown, git-versioned | humans | — |
 | Financial assumptions | `docs/financial-assumptions.md` → later `finance/model.xlsx` | Markdown → spreadsheet | humans + review | model outputs |
@@ -19,7 +19,7 @@ location for each type of record."
 | Campaigns | TBD (Oct 20 milestone) | — | — | — |
 | Customers & orders | TBD (Oct 29 milestone) | — | — | — |
 | Costs & subscriptions | `finance/costs.csv` | CSV, append-only | whoever buys it | dashboard |
-| Feedback | `evidence/evidence.db` (table `conversations`, `kind='feedback'`) | SQLite | importer | — |
+| Feedback | TBD (Oct 15 milestone) — will be a `feedback` table, not a flag on `conversations` | — | — | — |
 
 ## Rules
 

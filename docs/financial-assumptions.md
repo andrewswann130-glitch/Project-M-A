@@ -1,4 +1,4 @@
-# Financial assumptions — v0 (2026-09-09)
+# Financial assumptions — v0 (2026-09-10)
 
 **Every line here is an ASSUMPTION until an actual replaces it.** Actuals live in `finance/actuals.csv`
 and never in this file. Each assumption carries a basis and what would falsify it.
@@ -11,7 +11,7 @@ Status legend: `GUESS` (no evidence yet) · `SOURCED` (evidence in the store) ·
 |---|---|---|---|---|
 | API cost per report | $2–8 | GUESS | Rough token estimate for a 30–80 page document corpus | Instrument the pipeline; log actual token spend per run |
 | Human review minutes | 45–90 min | GUESS | No runs yet | Time every run starting with the first |
-| Tooling / subscriptions | $0 beyond course-required Claude + ChatGPT | SOURCED | Syllabus requires Claude Max 5x $100/mo + ChatGPT $20/mo | Track in `finance/costs.csv` |
+| Tooling / subscriptions | $0 beyond course-required Claude + ChatGPT | SOURCED | Evidence rows `price` / $100 USD-mo and $20 USD-mo, source `reference/BUS3221_Managing AI 2026.docx`, class `stated` | Track in `finance/costs.csv` |
 | Rework rate | unknown | GUESS | — | Count reports needing a second pass |
 
 Gross margin is meaningless until human review minutes are measured. That measurement is the single
