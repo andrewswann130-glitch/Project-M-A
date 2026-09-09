@@ -6,10 +6,15 @@ rules. `docs/records-architecture.md` says where each type of record lives.
 ## Setup
 
 ```bash
-python3 -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
+python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env        # then put your key in it
 ```
+
+**On Windows**, use `py -3 -m venv .venv`, then call `.venv\Scripts\python.exe` directly rather
+than activating — PowerShell blocks `activate` by default with `running scripts is disabled on this
+system`. Never use `python3` there; it opens the Microsoft Store. So a command written below as
+`python3 -m evidence_importer report` is `.venv\Scripts\python.exe -m evidence_importer report`.
 
 ## Market-evidence importer
 
