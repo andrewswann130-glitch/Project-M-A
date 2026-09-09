@@ -4,3 +4,7 @@ __pycache__/
 evidence/sources/*.html
 evidence/sources/*.pdf
 !evidence/sources/.gitkeep
+*.db-journal
+*.db-wal
+*.db-shm
+.venv/
