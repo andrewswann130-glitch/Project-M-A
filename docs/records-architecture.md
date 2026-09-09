@@ -1,0 +1,45 @@
+# Shared records architecture
+
+One authoritative home per record type. If a number appears twice, one of the two is **derived** and
+says so. This document is the answer to the syllabus requirement to "designate one authoritative
+location for each type of record."
+
+| Record type | Authoritative home | Format | Written by | Derived views |
+|---|---|---|---|---|
+| Market & competitor evidence | `evidence/evidence.db` (table `evidence`) | SQLite | `tools/evidence_importer` only | `evidence/evidence.csv` |
+| Raw source snapshots | `evidence/sources/` | HTML/PDF/TXT as captured | importer | — |
+| Customer conversations | `evidence/evidence.db` (table `conversations`) | SQLite | `tools/evidence_importer` (`--kind conversation`) | Sept 17 comparison |
+| Competitor/price comparison | derived from `evidence` | generated Markdown | report generator | `docs/market-comparison.md` |
+| Opportunity definitions | `docs/opportunities.md` | Markdown, git-versioned | humans | — |
+| Financial assumptions | `docs/financial-assumptions.md` → later `finance/model.xlsx` | Markdown → spreadsheet | humans + review | model outputs |
+| Financial actuals | `finance/actuals.csv` | CSV, append-only | operations | dashboard |
+| Product specs | `docs/specs/` | Markdown, git-versioned | humans | — |
+| Source code | this git repo | git | everyone, own commits | — |
+| Prices / offers (ours) | `docs/pricing.md` | Markdown, git-versioned | humans | site, proposals |
+| Campaigns | TBD (Oct 20 milestone) | — | — | — |
+| Customers & orders | TBD (Oct 29 milestone) | — | — | — |
+| Costs & subscriptions | `finance/costs.csv` | CSV, append-only | whoever buys it | dashboard |
+| Feedback | `evidence/evidence.db` (table `conversations`, `kind='feedback'`) | SQLite | importer | — |
+
+## Rules
+
+1. **Provenance or it doesn't exist.** Every row in `evidence` carries `source_url` or `source_file`,
+   `retrieved_at`, and a `verbatim` excerpt supporting the extracted claim.
+2. **Confidence is recorded, not implied.** Every extracted value carries `confidence` and
+   `evidence_class` ∈ {`measured`, `stated`, `estimate`, `synthetic`}.
+   - `measured` — we observed it (a time log, a real invoice count)
+   - `stated` — a source asserts it (a vendor's pricing page, a customer's claim)
+   - `estimate` — we derived it; `derivation` must be filled in
+   - `synthetic` — fabricated test data; never appears in a customer-facing artifact
+3. **No re-keying.** Nothing in a derived view is typed by hand. If you need a number in a deck, it
+   comes out of the store via an export, not out of your memory.
+4. **Append, don't overwrite.** Evidence rows are immutable once written. Corrections add a new row
+   with `supersedes` pointing at the old one, so the history of what we believed stays visible.
+5. **Access.** The git repo is the team's; API keys live in each member's local `.env` and are never
+   committed. Before launch we add customer-data handling rules here (Oct 29 launch-readiness).
+
+## Why SQLite and not a spreadsheet
+
+The store is written by code and read by several tools. A spreadsheet would drift the moment someone
+edited a cell by hand — which is precisely the "repeated manual entry" the syllabus asks us to
+eliminate. Humans get CSV exports; the database is the source of truth.

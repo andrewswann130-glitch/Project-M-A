@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.env
+evidence/sources/*.html
+evidence/sources/*.pdf
+!evidence/sources/.gitkeep
