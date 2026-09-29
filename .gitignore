@@ -8,3 +8,7 @@ evidence/sources/*.pdf
 *.db-wal
 *.db-shm
 .venv/
+
+# Intake: holds owners' documents (redacted). Never commit it, even when it only has practice data.
+# Leading slash: only the top-level intake/ folder, NOT tools/intake/ (the code).
+/intake/

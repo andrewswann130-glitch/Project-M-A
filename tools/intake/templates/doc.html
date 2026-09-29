@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}{{ d.original_name }} · Tieout intake{% endblock %}
+{% block body %}
+<p class="muted"><a href="{{ url_for('client_page', cid=c.id) }}">{{ c.name }}</a></p>
+<h1>{{ d.original_name }}</h1>
+<p class="sub">Uploaded by {{ d.uploaded_by }} on {{ d.uploaded_at[:10] }} · {{ '{:,}'.format(d.bytes) }} bytes · original file not kept</p>
+
+<div class="grid">
+  <div class="box">
+    <h2>What we think it is</h2>
+    <p><strong>{{ doc_types[d.doc_type] }}</strong> · covers {{ d|period }} · <span class="tag {{ d.confidence }}">{{ d.confidence }}</span></p>
+    <p class="muted">{{ d.reason }}</p>
+    {% if d.needs_human and d.human_reason != d.reason %}<p class="muted"><strong>Needs a person:</strong> {{ d.human_reason }}</p>{% endif %}
+    <p class="muted">Hidden: {{ d.redactions|hidden }}</p>
+  </div>
+  <div class="box">
+    <h2>Fix the label</h2>
+    <form method="post" action="{{ url_for('relabel', cid=c.id, doc_id=d.id) }}">
+      <input type="hidden" name="next" value="{{ url_for('client_page', cid=c.id) }}">
+      <p><select name="doc_type">{% for k, v in doc_types.items() %}
+        <option value="{{ k }}" {{ 'selected' if k == d.doc_type }}>{{ v }}</option>{% endfor %}</select></p>
+      <p class="row"><input type="text" name="years" placeholder="Years, e.g. 2024" value="{{ d.years|join(', ') }}">
+         <input type="text" name="months" placeholder="Months, e.g. 2025-12" value="{{ d.months|join(', ') }}"></p>
+      <button>Save</button>
+      <p class="muted">Your name goes in the log next to the change.</p>
+    </form>
+  </div>
+</div>
+
+<div class="box">
+  <h2>Cleaned-up text (this is all we keep)</h2>
+  {% if d.redacted_text %}
+  <pre class="text">{{ d.redacted_text|marked }}</pre>
+  {% else %}<p class="muted">No readable text. Someone has to open the original with the owner.</p>{% endif %}
+</div>
+{% endblock %}

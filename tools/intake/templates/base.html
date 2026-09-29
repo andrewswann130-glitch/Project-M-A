@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Tieout intake{% endblock %}</title>
+<style>
+  :root {
+    --paper: #f6f4ef; --card: #ffffff; --ink: #1e2521; --soft: #5d655f; --rule: #dcd7cb;
+    --green: #2e5a44; --green-bg: #e7efe9; --amber: #8a5a0b; --amber-bg: #fbf1dc;
+    --red: #922f2f; --red-bg: #f8e6e4;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink);
+         font: 15px/1.5 "Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif; }
+  a { color: var(--green); }
+  header { border-bottom: 1px solid var(--rule); background: var(--card); }
+  header .wrap { display: flex; align-items: baseline; gap: 16px; padding-top: 14px; padding-bottom: 14px; }
+  .brand { font: 600 19px Georgia, "Times New Roman", serif; color: var(--ink); text-decoration: none; letter-spacing: .2px; }
+  .brand span { color: var(--soft); font: 400 14px "Segoe UI", system-ui, sans-serif; margin-left: 8px; }
+  header .me { margin-left: auto; color: var(--soft); font-size: 13px; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+  main { padding: 24px 0 60px; }
+  h1 { font: 600 24px Georgia, "Times New Roman", serif; margin: 0 0 4px; }
+  h2 { font-size: 15px; margin: 0 0 10px; text-transform: uppercase; letter-spacing: .6px; color: var(--soft); }
+  .sub { color: var(--soft); margin: 0 0 20px; }
+  .box { background: var(--card); border: 1px solid var(--rule); padding: 18px 20px; margin-bottom: 18px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
+  input[type=text], input[type=date], select { font: inherit; padding: 7px 9px; border: 1px solid var(--rule); background: #fff; }
+  button, .btn { font: inherit; padding: 7px 14px; border: 1px solid var(--green); background: var(--green); color: #fff; cursor: pointer; }
+  button.quiet { background: #fff; color: var(--green); }
+  .flash { background: var(--green-bg); border-left: 3px solid var(--green); padding: 10px 14px; margin-bottom: 18px; }
+  .synthetic { background: var(--amber-bg); color: var(--amber); padding: 8px 14px; margin-bottom: 18px; font-size: 13px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th { text-align: left; font-weight: 600; color: var(--soft); font-size: 12px; text-transform: uppercase; letter-spacing: .4px; border-bottom: 1px solid var(--rule); padding: 6px 8px; }
+  td { border-bottom: 1px solid #eee9de; padding: 8px; vertical-align: top; }
+  tr.flag td { background: #fffaf0; }
+  .tag { display: inline-block; font-size: 12px; padding: 1px 7px; border: 1px solid var(--rule); color: var(--soft); white-space: nowrap; }
+  .tag.low { border-color: #e2c48c; color: var(--amber); }
+  .tag.dup { border-color: #cfcfcf; color: #888; }
+  .muted { color: var(--soft); font-size: 13px; }
+  ul.check { list-style: none; padding: 0; margin: 0; }
+  ul.check li { padding: 6px 0; border-bottom: 1px solid #eee9de; display: flex; gap: 10px; }
+  ul.check li:last-child { border-bottom: 0; }
+  .mark { width: 18px; flex: none; font-weight: 700; }
+  .yes { color: var(--green); } .no { color: var(--red); }
+  ul.warn { margin: 0; padding-left: 18px; } ul.warn li { margin-bottom: 8px; }
+  .drop { display: block; border: 2px dashed #b9b2a2; background: #fbfaf7; padding: 30px; text-align: center; cursor: pointer; }
+  .drop.over { border-color: var(--green); background: var(--green-bg); }
+  .drop strong { display: block; font-size: 17px; margin-bottom: 4px; }
+  pre.text { white-space: pre-wrap; background: #fbfaf7; border: 1px solid var(--rule); padding: 14px; font: 13px/1.5 Consolas, "Courier New", monospace; max-height: 70vh; overflow: auto; }
+  mark { background: #e6ede8; color: var(--green); padding: 0 2px; }
+  details summary { cursor: pointer; color: var(--soft); }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .stat { font: 600 26px Georgia, serif; } .stat small { font: 13px "Segoe UI", sans-serif; color: var(--soft); display: block; }
+  .stats { display: flex; gap: 36px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <a class="brand" href="{{ url_for('home') }}">Tieout<span>document intake</span></a>
+  <div class="me">{% if who %}Signed in as {{ who }}{% endif %} · runs on this computer only</div>
+</div></header>
+<main><div class="wrap">
+  {% for m in get_flashed_messages() %}<div class="flash">{{ m }}</div>{% endfor %}
+  {% block body %}{% endblock %}
+</div></main>
+</body>
+</html>

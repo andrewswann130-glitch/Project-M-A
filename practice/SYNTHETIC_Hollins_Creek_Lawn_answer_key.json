@@ -1,0 +1,311 @@
+{
+  "company": "Hollins Creek Lawn & Landscape LLC",
+  "synthetic": true,
+  "as_of": "2026-09-29",
+  "files": {
+    "scan_0012.pdf": {
+      "doc_type": "tax_return",
+      "years": [
+        2023
+      ],
+      "months": [],
+      "needs_human": false,
+      "hidden": {
+        "ein": 1,
+        "ssn": 1
+      }
+    },
+    "taxes 2024 final.pdf": {
+      "doc_type": "tax_return",
+      "years": [
+        2024
+      ],
+      "months": [],
+      "needs_human": false,
+      "hidden": {
+        "ein": 1,
+        "ssn": 1
+      }
+    },
+    "QB export FINAL.xlsx": {
+      "doc_type": "pnl",
+      "years": [
+        2024
+      ],
+      "months": [],
+      "needs_human": false,
+      "hidden": {}
+    },
+    "QB export FINAL v2.xlsx": {
+      "doc_type": "pnl",
+      "years": [
+        2024
+      ],
+      "months": [],
+      "needs_human": false,
+      "hidden": {}
+    },
+    "P and L 2025.csv": {
+      "doc_type": "pnl",
+      "years": [
+        2025
+      ],
+      "months": [],
+      "needs_human": false,
+      "hidden": {}
+    },
+    "YTD thru Aug 2026.xlsx": {
+      "doc_type": "pnl",
+      "years": [
+        2026
+      ],
+      "months": [],
+      "needs_human": false,
+      "hidden": {}
+    },
+    "Balance Sheet 12-31-2025.pdf": {
+      "doc_type": "balance_sheet",
+      "years": [
+        2025
+      ],
+      "months": [],
+      "needs_human": false,
+      "hidden": {
+        "account": 1
+      }
+    },
+    "Statement_2025-09.pdf": {
+      "doc_type": "bank_statement",
+      "years": [
+        2025
+      ],
+      "months": [
+        "2025-09"
+      ],
+      "needs_human": false,
+      "hidden": {
+        "account": 1,
+        "routing": 1
+      }
+    },
+    "stmt oct 2025.pdf": {
+      "doc_type": "bank_statement",
+      "years": [
+        2025
+      ],
+      "months": [
+        "2025-10"
+      ],
+      "needs_human": false,
+      "hidden": {
+        "account": 1,
+        "routing": 1
+      }
+    },
+    "Nov25.pdf": {
+      "doc_type": "bank_statement",
+      "years": [
+        2025
+      ],
+      "months": [
+        "2025-11"
+      ],
+      "needs_human": false,
+      "hidden": {
+        "account": 1,
+        "routing": 1
+      }
+    },
+    "bank jan.pdf": {
+      "doc_type": "bank_statement",
+      "years": [
+        2026
+      ],
+      "months": [
+        "2026-01"
+      ],
+      "needs_human": false,
+      "hidden": {
+        "account": 1,
+        "routing": 1
+      }
+    },
+    "02-2026 statement.pdf": {
+      "doc_type": "bank_statement",
+      "years": [
+        2026
+      ],
+      "months": [
+        "2026-02"
+      ],
+      "needs_human": false,
+      "hidden": {
+        "account": 1,
+        "routing": 1
+      }
+    },
+    "April.pdf": {
+      "doc_type": "bank_statement",
+      "years": [
+        2026
+      ],
+      "months": [
+        "2026-04"
+      ],
+      "needs_human": false,
+      "hidden": {
+        "account": 1,
+        "routing": 1
+      }
+    },
+    "stmt_2026_05.pdf": {
+      "doc_type": "bank_statement",
+      "years": [
+        2026
+      ],
+      "months": [
+        "2026-05"
+      ],
+      "needs_human": false,
+      "hidden": {
+        "account": 1,
+        "routing": 1
+      }
+    },
+    "June 2026 checking.pdf": {
+      "doc_type": "bank_statement",
+      "years": [
+        2026
+      ],
+      "months": [
+        "2026-06"
+      ],
+      "needs_human": false,
+      "hidden": {
+        "account": 1,
+        "routing": 1
+      }
+    },
+    "jul26.pdf": {
+      "doc_type": "bank_statement",
+      "years": [
+        2026
+      ],
+      "months": [
+        "2026-07"
+      ],
+      "needs_human": false,
+      "hidden": {
+        "account": 1,
+        "routing": 1
+      }
+    },
+    "Aug 2026.pdf": {
+      "doc_type": "bank_statement",
+      "years": [
+        2026
+      ],
+      "months": [
+        "2026-08"
+      ],
+      "needs_human": false,
+      "hidden": {
+        "account": 1,
+        "routing": 1
+      }
+    },
+    "stmt_2026_05 (1).pdf": {
+      "doc_type": "bank_statement",
+      "years": [
+        2026
+      ],
+      "months": [
+        "2026-05"
+      ],
+      "needs_human": false,
+      "hidden": {
+        "account": 1,
+        "routing": 1
+      },
+      "duplicate_of": "stmt_2026_05.pdf"
+    },
+    "Sales by Customer 2025.xlsx": {
+      "doc_type": "customer_list",
+      "years": [
+        2025
+      ],
+      "months": [],
+      "needs_human": false,
+      "hidden": {}
+    },
+    "payroll_summary_2025.csv": {
+      "doc_type": "payroll",
+      "years": [
+        2025
+      ],
+      "months": [],
+      "needs_human": false,
+      "hidden": {
+        "ssn": 5
+      }
+    },
+    "Shop lease signed.docx": {
+      "doc_type": "lease",
+      "years": [],
+      "months": [],
+      "needs_human": false,
+      "hidden": {},
+      "lease_end": "2027-03-31"
+    },
+    "mowing contract - Riverside HOA.docx": {
+      "doc_type": "contract",
+      "years": [],
+      "months": [],
+      "needs_human": false,
+      "hidden": {}
+    },
+    "truck loan docs.pdf": {
+      "doc_type": "other",
+      "years": [],
+      "months": [],
+      "needs_human": true,
+      "hidden": {}
+    },
+    "IMG_4471.jpg": {
+      "doc_type": "other",
+      "years": [],
+      "months": [],
+      "needs_human": true,
+      "hidden": {}
+    },
+    "notes for whoever buys this.txt": {
+      "doc_type": "other",
+      "years": [],
+      "months": [],
+      "needs_human": true,
+      "hidden": {
+        "card": 1,
+        "ssn": 1
+      }
+    }
+  },
+  "expected_missing": [
+    "Profit & loss 2023",
+    "Tax return 2025",
+    "bank 2025-12",
+    "bank 2026-03"
+  ],
+  "expected_warnings": [
+    "two different profit & loss files for 2024",
+    "stmt_2026_05 (1).pdf is the same file as stmt_2026_05.pdf",
+    "lease ends March 2027",
+    "needs a person: truck loan docs.pdf, IMG_4471.jpg, notes for whoever buys this.txt"
+  ],
+  "not_checked_by_intake_yet": [
+    "Riverside Commons HOA is 38% of revenue (customer concentration)",
+    "Owner does almost all estimates (owner dependence)",
+    "Owner personal expenses run through the business (add-backs to verify)",
+    "2024 P&L versions differ by $12,650 in installs revenue",
+    "HOA contract cancellable on 30 days notice"
+  ]
+}

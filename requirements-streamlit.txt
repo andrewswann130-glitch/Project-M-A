@@ -1,0 +1,4 @@
+# Optional: only for the Streamlit intake page (app/intake.py). Kept separate because
+# Streamlit often fails to install on ARM Windows laptops; the Flask site does not need it.
+-r requirements.txt
+streamlit>=1.30

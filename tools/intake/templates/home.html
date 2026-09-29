@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Businesses</h1>
+<p class="sub">Each business gets its own folder of uploads. Everything stays on this computer.</p>
+
+<div class="grid">
+  <div class="box">
+    <h2>1. Who are you?</h2>
+    <form method="post" action="{{ url_for('set_me') }}" class="row">
+      <input type="text" name="who" value="{{ who or '' }}" placeholder="Your name" required>
+      <button class="quiet">{{ 'Change' if who else 'Save' }}</button>
+    </form>
+    <p class="muted">We write your name next to every upload and every look at a file, so there's a record of who saw what.</p>
+  </div>
+  <div class="box">
+    <h2>2. Start a business</h2>
+    <form method="post" action="{{ url_for('new_client') }}" class="row">
+      <input type="text" name="name" placeholder="e.g. SYNTHETIC Hollins Creek Lawn" style="flex:1" required>
+      <button>Start</button>
+    </form>
+    <p class="muted">Practice companies must have SYNTHETIC in the name so fake data can never pass as real.</p>
+  </div>
+</div>
+
+<div class="box">
+  <h2>3. Pick one</h2>
+  {% if clients %}
+  <table>
+    <tr><th>Business</th><th>Files</th><th>Started by</th><th>Started</th></tr>
+    {% for c in clients %}
+    <tr>
+      <td><a href="{{ url_for('client_page', cid=c.id) }}">{{ c.name }}</a>
+        {% if c.is_synthetic %}<span class="tag low">practice data</span>{% endif %}</td>
+      <td>{{ c.n_docs }}</td><td>{{ c.created_by }}</td><td class="muted">{{ c.created_at[:10] }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="muted">No businesses yet. Start one above.</p>
+  {% endif %}
+</div>
+{% endblock %}

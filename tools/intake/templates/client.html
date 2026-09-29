@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}{{ c.name }} · Tieout intake{% endblock %}
+{% block body %}
+<p class="muted"><a href="{{ url_for('home') }}">All businesses</a></p>
+<h1>{{ c.name }}</h1>
+<form method="get" class="sub row">Checking records as of
+  <input type="date" name="as_of" value="{{ as_of.isoformat() }}" onchange="this.form.submit()"></form>
+{% if c.is_synthetic %}<div class="synthetic">Practice company. Everything in here is made up.</div>{% endif %}
+
+<form id="up" class="box" method="post" enctype="multipart/form-data" action="{{ url_for('upload', cid=c.id) }}">
+  <label class="drop" id="drop">
+    <strong>Drop the owner's files here</strong>
+    <span class="muted">or click to pick them. PDF, Excel, Word, CSV or text. Pick as many as you want.</span>
+    <input type="file" name="files" id="files" multiple hidden>
+  </label>
+  <p class="muted" style="margin:10px 0 0">What happens: we read each file, hide SSNs, tax IDs, card, bank account and routing numbers,
+    work out what it is and what dates it covers, then throw the original away and keep only the cleaned-up text.
+    {% if ai_on %}Files the rules can't sort get a second look from Claude (it only sees the cleaned-up text).{% endif %}</p>
+</form>
+
+{% if docs %}
+<div class="box stats">
+  <div class="stat">{{ docs|length }}<small>files received</small></div>
+  <div class="stat">{{ total_hidden }}<small>sensitive numbers hidden</small></div>
+  <div class="stat">{{ n_missing }}<small>things still missing</small></div>
+  <div class="stat">{{ warnings|length }}<small>things to ask the owner</small></div>
+</div>
+
+<div class="grid">
+  <div class="box">
+    <h2>What a buyer package needs</h2>
+    <ul class="check">
+      {% for i in items %}
+      <li><span class="mark {{ 'yes' if i.have else 'no' }}">{{ '✓' if i.have else '✗' }}</span>
+        <span><strong>{{ i.label }}</strong>{% if i.detail %}<br><span class="muted">{{ i.detail }}</span>{% elif not i.have %}<br><span class="muted">Not received</span>{% endif %}</span></li>
+      {% endfor %}
+    </ul>
+  </div>
+  <div class="box">
+    <h2>Things to ask the owner</h2>
+    {% if warnings %}<ul class="warn">{% for w in warnings %}<li>{{ w }}</li>{% endfor %}</ul>
+    {% else %}<p class="muted">Nothing so far.</p>{% endif %}
+  </div>
+</div>
+
+<div class="box">
+  <h2>Every file we got</h2>
+  <table>
+    <tr><th>File</th><th>What it is</th><th>Covers</th><th>Hidden</th><th>How sure</th><th></th></tr>
+    {% for d in docs %}
+    <tr class="{{ 'flag' if d.needs_human else '' }}">
+      <td>{{ d.original_name }}
+        {% if d.duplicate_of %}<br><span class="tag dup">same file as {{ d.duplicate_of }}</span>{% endif %}</td>
+      <td>{{ doc_types[d.doc_type] }}
+        {% if d.needs_human %}<br><span class="muted">{{ d.human_reason }}</span>{% endif %}</td>
+      <td>{{ d|period }}</td>
+      <td>{{ d.redactions|hidden }}</td>
+      <td><span class="tag {{ d.confidence }}">{{ d.confidence }}</span>
+        {% if d.sorted_by != 'rules' %}<br><span class="muted">by {{ d.sorted_by }}</span>{% endif %}</td>
+      <td><a href="{{ url_for('doc_page', cid=c.id, doc_id=d.id) }}">{{ 'Fix' if d.needs_human else 'Open' }}</a></td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+
+<div class="box">
+  <details><summary>Who did what (last 50)</summary>
+  <table style="margin-top:10px">
+    <tr><th>When (UTC)</th><th>Who</th><th>What</th><th>Details</th></tr>
+    {% for l in log %}
+    <tr><td class="muted">{{ l.at[:19].replace('T', ' ') }}</td><td>{{ l.who }}</td><td>{{ l.action }}</td>
+      <td class="muted">{{ l.detail or l.original_name or '' }}</td></tr>
+    {% endfor %}
+  </table></details>
+</div>
+{% endif %}
+
+<script>
+  const drop = document.getElementById('drop'), input = document.getElementById('files'), form = document.getElementById('up');
+  input.addEventListener('change', () => { if (input.files.length) { drop.querySelector('strong').textContent = 'Reading ' + input.files.length + ' file(s)...'; form.submit(); } });
+  ['dragenter', 'dragover'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove('over'); }));
+  drop.addEventListener('drop', ev => { input.files = ev.dataTransfer.files; input.dispatchEvent(new Event('change')); });
+</script>
+{% endblock %}

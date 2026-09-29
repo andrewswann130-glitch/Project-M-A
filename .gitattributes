@@ -1,0 +1,13 @@
+# Never rewrite line endings in these. A PDF with no binary bytes looks like text to git,
+# and turning its LF into CRLF on checkout breaks the byte offsets inside it.
+*.pdf  binary
+*.xlsx binary
+*.xlsm binary
+*.docx binary
+*.pptx binary
+*.jpg  binary
+*.jpeg binary
+*.png  binary
+*.db   binary
+# .bat files must be CRLF for cmd.exe
+*.bat  text eol=crlf

@@ -6,6 +6,7 @@ location for each type of record."
 
 | Record type | Authoritative home | Format | Written by | Derived views |
 |---|---|---|---|---|
+| Owner-uploaded documents (redacted text, type, period) | `intake/intake.db` (tables `clients`, `documents`, `access_log`) | SQLite, **gitignored** | `tools/intake` only (both front ends: Flask `tools/intake/web.py`, Streamlit `app/intake.py`) | intake website checklist |
 | Market & competitor evidence | `evidence/evidence.db` (table `evidence`) | SQLite | `tools/evidence_importer` only | `evidence/evidence.csv` |
 | Raw source snapshots | `evidence/sources/` | HTML/PDF/TXT as captured | importer | — |
 | Customer conversations | `evidence/evidence.db` (table `conversations`) | SQLite | `tools/evidence_importer conversation` | Sept 17 comparison |
@@ -35,7 +36,10 @@ location for each type of record."
    comes out of the store via an export, not out of your memory.
 4. **Append, don't overwrite.** Evidence rows are immutable once written. Corrections add a new row
    with `supersedes` pointing at the old one, so the history of what we believed stays visible.
-5. **Access.** The git repo is the team's; API keys live in each member's local `.env` and are never
+5. **Owner documents.** Originals are never saved. Only redacted text is stored or sent to a model
+   (SSNs, EINs, card, routing and account numbers are replaced first). Every upload, view and
+   relabel is written to `access_log` with the person's name. `intake/` must never be committed.
+6. **Access.** The git repo is the team's; API keys live in each member's local `.env` and are never
    committed. Before launch we add customer-data handling rules here (Oct 29 launch-readiness).
 
 ## Why SQLite and not a spreadsheet
