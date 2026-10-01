@@ -1,0 +1,2 @@
+{#- Icon helper: {{ icon("folder") }} -> inline SVG from the sprite in base.html. -#}
+{% macro icon(name, cls="") %}<svg class="i {{ cls }}" aria-hidden="true"><use href="#i-{{ name }}"/></svg>{% endmacro %}

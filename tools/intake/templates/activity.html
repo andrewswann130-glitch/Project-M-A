@@ -1,0 +1,32 @@
+{% extends "room.html" %}
+{% from "_icons.html" import icon with context %}
+{% block title %}Activity log · {{ c.name }}{% endblock %}
+{% block actions %}<a class="btn quiet" href="{{ url_for('activity_csv', cid=c.id, **filters) }}">{{ icon('download') }}Export CSV</a>{% endblock %}
+{% block room %}
+<p class="explain">Every upload, view, export and change in this room, with who did it and when (UTC). Entries can't be edited or deleted.</p>
+<form class="toolbar" method="get">
+  <span class="search">{{ icon('search') }}<input type="search" name="q" value="{{ filters.q }}" placeholder="Search document or detail" aria-label="Search activity"></span>
+  <select name="who" aria-label="User" onchange="this.form.submit()"><option value="">All users</option>
+    {% for p in people %}<option value="{{ p }}" {{ 'selected' if p == filters.who }}>{{ p }}</option>{% endfor %}</select>
+  <select name="action" aria-label="Action" onchange="this.form.submit()"><option value="">All actions</option>
+    {% for x in actions %}<option value="{{ x }}" {{ 'selected' if x == filters.action }}>{{ action_labels.get(x, x|capitalize) }}</option>{% endfor %}</select>
+  <button class="quiet">{{ icon('filter') }}Apply</button>
+  {% if filters.who or filters.action or filters.q %}<a href="{{ url_for('activity', cid=c.id) }}">Clear</a>{% endif %}
+  <span class="grow"></span><span class="muted">{{ rows|length }} of {{ total }} events</span>
+</form>
+<div class="box flush">
+  <table>
+    <tr><th>Time (UTC)</th><th>User</th><th>Action</th><th>Document</th><th>Detail</th></tr>
+    {% for l in rows[:500] %}
+    <tr><td class="muted" style="white-space:nowrap">{{ l.at[:19].replace('T', ' ') }}</td>
+      <td style="white-space:nowrap"><span class="feed" style="display:inline"><span class="av" style="display:inline-grid;width:20px;height:20px;font-size:9px;margin-right:6px;vertical-align:-5px">{{ l.who|initials }}</span></span>{{ l.who }}</td>
+      <td>{{ action_labels.get(l.action, l.action|capitalize) }}</td>
+      <td>{% if l.document_id and l.original_name %}<a href="{{ url_for('doc_page', cid=c.id, doc_id=l.document_id) }}">{{ l.original_name }}</a>{% endif %}</td>
+      <td class="muted">{{ l.detail or '' }}</td></tr>
+    {% else %}
+    <tr><td colspan="5"><div class="empty">{{ icon('activity') }}<br>No matching activity.</div></td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% if rows|length > 500 %}<p class="caption">Showing the latest 500. Export CSV for all {{ rows|length }}.</p>{% endif %}
+{% endblock %}

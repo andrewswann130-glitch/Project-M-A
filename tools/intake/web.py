@@ -37,7 +37,9 @@ ACTION_LABELS = {"upload": "Uploaded", "view list": "Opened documents", "view fi
                  "edit business facts": "Edited business overview", "edit engagement": "Edited engagement",
                  "add add-back": "Added add-back", "log time": "Logged time",
                  "export buyer summary": "Exported buyer summary", "export owner report": "Exported Sell-Ready Report",
-                 "score against answer key": "Scored against answer key"}
+                 "score against answer key": "Scored against answer key", "search": "Searched",
+                 "export activity log": "Exported activity log", "view overview": "Opened overview",
+                 "upload refused (demo)": "Upload refused (demo)"}
 TABS = [("about", "About"), ("client_page", "Files"), ("numbers", "Numbers"), ("addbacks", "Add-backs"),
         ("issues", "Issues"), ("value", "Value"), ("summary", "Buyer summary")]
 
@@ -47,7 +49,9 @@ SECTIONS = [("about", "1", "Business overview"), ("client_page", "2", "Documents
             ("issues", "5", "Diligence issues"), ("value", "6", "Valuation"), ("summary", "7", "Buyer summary"),
             ("requests", "8", "Requests to owner"), ("owner_report", "9", "Owner report")]
 # Team-only pages under "Room" in the index
-ROOM_PAGES = [("time", "Time & economics"), ("score", "Test scorecard")]
+ROOM_PAGES = [("activity", "Activity log"), ("time", "Time & economics"), ("score", "Test scorecard")]
+# Pages outside the numbered index: (endpoint, title) for breadcrumbs and headings
+OTHER_PAGES = {"overview": "Overview", "search": "Search"}
 # Folders under 2 Documents: (index, name, document types that go in it)
 FOLDERS = [("2.1", "Financial statements", ("pnl", "balance_sheet")), ("2.2", "Tax returns", ("tax_return",)),
            ("2.3", "Bank statements", ("bank_statement",)), ("2.4", "Customers", ("customer_list",)),
@@ -83,6 +87,35 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
         safe = str(escape(text))
         return Markup(re.sub(r"\[(?:SSN|EIN|CARD|ROUTING|ACCOUNT|NUMBER)[^\]]*\]",
                              lambda m: f"<mark>{m.group(0)}</mark>", safe))
+
+    @app.template_filter("hl")
+    def hl(text: str, q: str):
+        """Escape a search snippet, then highlight every case-insensitive match of q."""
+        safe = str(escape(text))
+        if not q:
+            return Markup(safe)
+        return Markup(re.sub(re.escape(str(escape(q))), lambda m: f"<mark>{m.group(0)}</mark>", safe, flags=re.I))
+
+    @app.template_filter("ago")
+    def ago(ts: str) -> str:
+        """'2026-10-01T14:03:00+00:00' -> '3 min ago' / '2 h ago' / 'Sep 29'."""
+        from datetime import datetime, timezone
+        try:
+            t = datetime.fromisoformat(ts)
+        except (TypeError, ValueError):
+            return ts or ""
+        secs = (datetime.now(timezone.utc) - t).total_seconds()
+        if secs < 60:
+            return "just now"
+        if secs < 3600:
+            return f"{int(secs // 60)} min ago"
+        if secs < 86400:
+            return f"{int(secs // 3600)} h ago"
+        return t.strftime("%b %d").replace(" 0", " ")
+
+    @app.template_filter("initials")
+    def initials(name: str) -> str:
+        return "".join(w[0] for w in (name or "?").split()[:2]).upper()
 
     @app.template_filter("period")
     def period(d: dict) -> str:
@@ -134,7 +167,9 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
                 "room_pages": ROOM_PAGES, "tasks": economics.TASKS, "issue_statuses": ISSUE_STATUSES,
                 "request_statuses": requests_owner.STATUSES,
                 "section_of": lambda ep: next((x for x in SECTIONS if x[0] == ep), None)
-                or next(((e, "", l) for e, l in ROOM_PAGES if e == ep), SECTIONS[1]),
+                or next(((e, "", l) for e, l in ROOM_PAGES if e == ep), None)
+                or ((ep, "", OTHER_PAGES[ep]) if ep in OTHER_PAGES else SECTIONS[1]),
+                "rooms": store.clients(conn),
                 "industries": INDUSTRY_CHOICES, "fee_pct": TIEOUT_FEE, "action_labels": ACTION_LABELS,
                 "demo_mode": cfg.demo_mode,
                 "uploads_on": not cfg.demo_mode or cfg.demo_allow_uploads}
@@ -215,6 +250,74 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
             return redirect(url_for("about", cid=cid))
         return page("about.html", cid, "about")
 
+    # ---------- Overview (room dashboard) ----------
+    @app.get("/demo/c/<int:cid>/overview")
+    def overview(cid):
+        load(cid)
+        if (r := need_name()):
+            return r
+        return page("overview.html", cid, "overview", log=store.access_log(conn, cid, limit=8))
+
+    # ---------- Activity log (audit trail) ----------
+    def _activity(cid):
+        rows = store.access_log(conn, cid, limit=2000)
+        f_who, f_act, f_q = request.args.get("who", ""), request.args.get("action", ""), request.args.get("q", "").strip().lower()
+        shown = [x for x in rows if (not f_who or x["who"] == f_who) and (not f_act or x["action"] == f_act)
+                 and (not f_q or f_q in " ".join(str(x.get(k) or "") for k in ("detail", "original_name", "who", "action")).lower())]
+        return rows, shown, dict(who=f_who, action=f_act, q=request.args.get("q", ""))
+
+    @app.get("/demo/c/<int:cid>/activity")
+    def activity(cid):
+        load(cid)
+        if (r := need_name()):
+            return r
+        rows, shown, filters = _activity(cid)
+        return page("activity.html", cid, "activity", rows=shown, total=len(rows), filters=filters,
+                    people=sorted({x["who"] for x in rows}), actions=sorted({x["action"] for x in rows}))
+
+    @app.get("/demo/c/<int:cid>/activity.csv")
+    def activity_csv(cid):
+        c = load(cid)
+        if (r := need_name()):
+            return r
+        import csv
+        import io
+        _, shown, _ = _activity(cid)
+        buf = io.StringIO()
+        w = csv.writer(buf)
+        w.writerow(["time_utc", "user", "action", "document", "detail"])
+        for x in shown:
+            w.writerow([x["at"], x["who"], x["action"], x.get("original_name") or "", x["detail"] or ""])
+        store.log(conn, who(), "export activity log", cid, detail=f"{len(shown)} events")
+        slug = re.sub(r"[^A-Za-z0-9]+", "_", c["name"]).strip("_")
+        return Response(buf.getvalue(), mimetype="text/csv",
+                        headers={"Content-Disposition": f'attachment; filename="Activity_{slug}.csv"'})
+
+    # ---------- Search (document names and redacted text) ----------
+    @app.get("/demo/c/<int:cid>/search")
+    def search(cid):
+        load(cid)
+        if (r := need_name()):
+            return r
+        q = request.args.get("q", "").strip()[:100]
+        hits = []
+        if q:
+            store.log(conn, who(), "search", cid, detail=q)
+            needle = q.lower()
+            for d in store.documents(conn, cid):
+                text = d["redacted_text"] or ""
+                in_name = needle in d["original_name"].lower()
+                spots = [m.start() for m in re.finditer(re.escape(needle), text.lower())]
+                if not (in_name or spots):
+                    continue
+                snippets = []
+                for at in spots[:3]:
+                    lo, hi = max(0, at - 70), min(len(text), at + len(q) + 70)
+                    snippets.append(("…" if lo else "") + text[lo:hi].replace("\n", " ") + ("…" if hi < len(text) else ""))
+                hits.append(dict(doc=d, in_name=in_name, count=len(spots), snippets=snippets))
+            hits.sort(key=lambda h: (not h["in_name"], -h["count"]))
+        return page("search.html", cid, "search", q=q, hits=hits)
+
     # ---------- Files ----------
     @app.get("/demo/c/<int:cid>")
     def client_page(cid):
@@ -270,8 +373,12 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
         fx = next((f for f in FOLDERS if d["doc_type"] in f[2]), FOLDERS[-1])
         live = [x for x in a["docs"] if x["doc_type"] in fx[2]]
         pos = next((i for i, x in enumerate(live, 1) if x["id"] == d["id"]), 0)
+        prev_doc = live[pos - 2] if pos > 1 else None
+        next_doc = live[pos] if 0 < pos < len(live) else None
+        doc_log = [x for x in store.access_log(conn, cid, limit=1000) if x["document_id"] == doc_id][:25]
         return render_template("doc.html", c=c, d=d, a=a, active="client_page", as_of=a["as_of"],
-                               fx=fx, index=f"{fx[0]}.{pos}")
+                               fx=fx, index=f"{fx[0]}.{pos}", pos=pos, total=len(live),
+                               prev_doc=prev_doc, next_doc=next_doc, doc_log=doc_log)
 
     @app.post("/demo/c/<int:cid>/doc/<int:doc_id>/label")
     def relabel(cid, doc_id):

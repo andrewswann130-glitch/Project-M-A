@@ -1,0 +1,31 @@
+{% extends "room.html" %}
+{% from "_icons.html" import icon with context %}
+{% block title %}Search · {{ c.name }}{% endblock %}
+{% block heading %}Search{% if q %} <span class="muted" style="font-size:15px;font-weight:500;margin-left:10px">“{{ q }}”</span>{% endif %}{% endblock %}
+{% block room %}
+<form class="toolbar" method="get">
+  <span class="search">{{ icon('search') }}<input type="search" name="q" value="{{ q }}" placeholder="Search names and text" aria-label="Search" autofocus></span>
+  <button>Search</button>
+  <span class="grow"></span>
+  {% if q %}<span class="muted">{{ hits|length }} document{{ '' if hits|length == 1 else 's' }}</span>{% endif %}
+</form>
+<p class="explain">Searches document names and their redacted text. Hidden identifiers can't be searched: they were removed before anything was stored.</p>
+{% if q %}
+<div class="box flush">
+  {% for h in hits %}
+  {% set d = h.doc %}
+  <div style="padding:12px 16px;border-bottom:1px solid var(--line2)">
+    <div class="row" style="justify-content:space-between">
+      <a class="docname" href="{{ url_for('doc_page', cid=c.id, doc_id=d.id) }}">{{ d.original_name|ft }}{{ d.original_name|hl(q) }}</a>
+      <span class="muted">{{ doc_types[d.doc_type] }} · {{ d|period }} · {{ h.count }} match{{ '' if h.count == 1 else 'es' }} in text</span>
+    </div>
+    {% for s in h.snippets %}<div class="src" style="margin-top:6px;font-size:12px;white-space:normal">{{ s|hl(q) }}</div>{% endfor %}
+  </div>
+  {% else %}
+  <div class="empty">{{ icon('search') }}<br>No documents match “{{ q }}”.</div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="box"><div class="empty">{{ icon('search') }}<br>Type a word or number to search this room, e.g. <a href="?q=lease">lease</a>, <a href="?q=Total+Income">Total Income</a> or <a href="?q=2025">2025</a>.</div></div>
+{% endif %}
+{% endblock %}

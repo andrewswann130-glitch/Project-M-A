@@ -464,7 +464,7 @@ def test_18_flask_site_tabs_and_addback_decisions():
     check("18d. with an amount it's accepted", "$6,400" in r.get_data(as_text=True))
     r = web.get("/demo/c/1/summary.docx")
     check("18e. buyer summary downloads as a Word file and the export is logged",
-          r.status_code == 200 and r.data[:2] == b"PK" and "Exported buyer summary" in web.get("/demo/c/1").get_data(as_text=True))
+          r.status_code == 200 and r.data[:2] == b"PK" and "Exported buyer summary" in web.get("/demo/c/1/activity").get_data(as_text=True))
 
 
 # ---------------------------------------------------------------------------
@@ -625,8 +625,9 @@ def test_27_demo_mode_seeds_hollins_and_shows_the_banner():
     check("27a. demo startup builds the Hollins Creek room with all 25 documents",
           len(rooms) == 1 and rooms[0]["n_docs"] == 25, f"{rooms}")
     cid = rooms[0]["id"]
-    pages = {p: web.get(f"/demo/c/{cid}{p}") for p in ("", "/about", "/numbers", "/addbacks", "/issues", "/value",
-                                                       "/summary", "/requests", "/report", "/time", "/score")}
+    pages = {p: web.get(f"/demo/c/{cid}{p}") for p in ("/overview", "", "/about", "/numbers", "/addbacks", "/issues",
+                                                       "/value", "/summary", "/requests", "/report", "/time", "/score",
+                                                       "/activity", "/search?q=lease", "/doc/1")}
     bad = {p: r.status_code for p, r in pages.items() if r.status_code != 200}
     check("27b. index sections 1-9, time and scorecard load for a visitor who never typed a name", not bad, f"{bad}")
     check("27c. every data-room page carries the synthetic-data banner",
@@ -695,6 +696,33 @@ def test_30_landing_page_reads_the_fee_from_the_model_and_avoids_assurance_words
     check("30c. no accounting-assurance words on the public page (Sept 24 brief: audit, review, compilation)",
           not words, f"{words}")
     check("30d. the no-assurance statement is on the page", "no assurance" in text)
+
+
+def test_31_vdr_pages_overview_activity_search():
+    _, web, d = _site(demo=True)
+    conn = store.connect(d / "intake.db")
+    cid = next(c["id"] for c in store.clients(conn) if c["name"] == "SYNTHETIC Hollins Creek Lawn")
+    conn.close()
+    ov = web.get(f"/demo/c/{cid}/overview")
+    html = ov.get_data(as_text=True)
+    check("31a. room overview loads with documents, required items, issues and activity",
+          ov.status_code == 200 and all(x in html for x in ("Required items", "Diligence issues", "Recent activity", "Folders")))
+    r = web.get(f"/demo/c/{cid}/search?q=Total+Income")
+    page = r.get_data(as_text=True)
+    check("31b. search finds the P&Ls by their text and highlights the term",
+          r.status_code == 200 and "P and L 2025.csv" in page and "<mark>Total Income</mark>" in page)
+    r = web.get(f"/demo/c/{cid}/search?q=" + "219-44-8812")
+    check("31c. a hidden SSN can't be found by search (it was never stored)",
+          r.status_code == 200 and "No documents match" in r.get_data(as_text=True))
+    act = web.get(f"/demo/c/{cid}/activity").get_data(as_text=True)
+    check("31d. the activity log records searches", "Searched" in act and "Total Income" in act)
+    csv_r = web.get(f"/demo/c/{cid}/activity.csv?action=search")
+    body = csv_r.get_data(as_text=True)
+    check("31e. activity exports as CSV, filtered", csv_r.status_code == 200 and body.startswith("time_utc,user,action")
+          and "search" in body and "upload" not in body)
+    doc = web.get(f"/demo/c/{cid}/doc/9").get_data(as_text=True)
+    check("31f. the viewer has previous/next within the folder and the watermark",
+          "/doc/8" in doc and "/doc/10" in doc and "CONFIDENTIAL" in doc and "View only" in doc)
 
 
 # ---------------------------------------------------------------------------
