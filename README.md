@@ -83,7 +83,7 @@ $env:PYTHONPATH="tools"
 ## The hosted site (public demo)
 
 Deployed on Render's free plan from `render.yaml`. Every push to `main` runs the tests in GitHub
-Actions (`.github/workflows/tests.yml`) and Render deploys only if they pass.
+Actions (`.github/workflows/python-package.yml`) and Render deploys only if they pass.
 
 - `/` landing page with the readiness-check request form
 - `/demo` data room in **demo mode**: the SYNTHETIC Hollins Creek room only, rebuilt at every
