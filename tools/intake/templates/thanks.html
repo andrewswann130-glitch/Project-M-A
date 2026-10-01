@@ -1,0 +1,13 @@
+{% extends "site.html" %}
+{% block title %}Thanks · Tieout{% endblock %}
+{% block body %}
+<div class="wrap" style="padding-top:48px">
+  <div class="panel" style="max-width:640px">
+    <h1 style="font-size:24px">Thanks, we got your request.</h1>
+    <p class="muted">We'll reply by email. In the meantime you can look around the demo room, which is built on a
+      made-up company.</p>
+    <a class="btn" href="{{ url_for('home') }}">See the demo room</a>
+    <a class="btn ghost" href="{{ url_for('landing') }}" style="margin-left:8px">Back to home</a>
+  </div>
+</div>
+{% endblock %}

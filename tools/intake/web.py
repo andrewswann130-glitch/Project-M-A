@@ -1,4 +1,4 @@
-"""The Tieout website. Runs only on your own computer (http://127.0.0.1:5050).
+"""The Tieout website: the public landing page (/) and the data room (/demo, hosted in DEMO_MODE).
 
 Pages for each business (the tabs across the top), in the order the work happens:
   About          facts the owner tells us (industry, year founded, why they're selling)
@@ -19,13 +19,25 @@ from flask import (Flask, Response, abort, flash, redirect, render_template, req
                    url_for)
 from markupsafe import Markup, escape
 
-from . import ai_assist, analysis, briefing, economics, pipeline, report, requests_owner, scorecard, store
+from pathlib import Path
+
+from . import (ai_assist, analysis, briefing, config, demo, economics, inquiries, pipeline, report,
+               requests_owner, scorecard, store)
 from .classify import DOC_TYPES
 from .valuation import INDUSTRY_CHOICES, TIEOUT_FEE
 
 ISSUE_STATUSES = {"open": "Open", "fixing": "Owner fixing", "resolved": "Resolved", "accepted": "Accepted as is"}
 REDACTION_WORDS = {"ssn": "SSN", "ein": "EIN", "card": "card", "routing": "routing",
                    "account": "account", "long_number": "long number"}
+# How access-log actions read in the activity table on 2 Documents (client.html). Any action
+# not listed falls back to its own name, capitalized. Defect 5 (build note 2026-09-30): the
+# template used this table before web.py defined it, so the Documents page crashed with a 500.
+ACTION_LABELS = {"upload": "Uploaded", "view list": "Opened documents", "view file": "Viewed document",
+                 "relabel": "Re-filed document", "create client": "Created room",
+                 "edit business facts": "Edited business overview", "edit engagement": "Edited engagement",
+                 "add add-back": "Added add-back", "log time": "Logged time",
+                 "export buyer summary": "Exported buyer summary", "export owner report": "Exported Sell-Ready Report",
+                 "score against answer key": "Scored against answer key"}
 TABS = [("about", "About"), ("client_page", "Files"), ("numbers", "Numbers"), ("addbacks", "Add-backs"),
         ("issues", "Issues"), ("value", "Value"), ("summary", "Buyer summary")]
 
@@ -45,14 +57,18 @@ FILE_BADGES = {"pdf": "pdf", "xlsx": "xls", "xlsm": "xls", "xls": "xls", "csv": 
                "txt": "txt", "md": "txt", "jpg": "img", "jpeg": "img", "png": "img", "heic": "img"}
 
 
-def create_app(db_path=None) -> Flask:
+def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
+    """db_path / settings are for tests; normally everything comes from env vars (config.py)."""
+    cfg = settings or config.load()
     app = Flask(__name__)
-    ai_assist._load_env()   # .env -> os.environ (ANTHROPIC_API_KEY, FLASK_SECRET_KEY, ...)
-    # Signs the session cookie. Set FLASK_SECRET_KEY in .env to keep people signed in across
-    # restarts; without it a random key is made at each start (fine for one local laptop).
-    app.secret_key = os.environ.get("FLASK_SECRET_KEY") or os.urandom(24)
+    app.secret_key = cfg.secret_key
     app.config["MAX_CONTENT_LENGTH"] = 60 * 1024 * 1024   # 60 MB per upload batch
+    db_path = Path(db_path or os.environ.get("INTAKE_DB") or cfg.data_dir / "intake.db")
     conn = store.connect(db_path)
+    leads = inquiries.Store(cfg.database_url, db_path.parent)
+    if cfg.demo_mode:
+        demo.seed(conn)
+    app.config["TIEOUT"] = cfg
 
     # ---------- little display helpers used by the templates ----------
     @app.template_filter("hidden")
@@ -107,7 +123,9 @@ def create_app(db_path=None) -> Flask:
         return "-" if v is None else (f"{v:+.0%}" if signed else f"{v:.0%}")
 
     def who() -> str | None:
-        return session.get("who")
+        # On the public demo nobody has to sign in; visitors are logged as "Demo visitor"
+        # unless they type a name.
+        return session.get("who") or ("Demo visitor" if cfg.demo_mode else None)
 
     @app.context_processor
     def globals_():
@@ -117,7 +135,9 @@ def create_app(db_path=None) -> Flask:
                 "request_statuses": requests_owner.STATUSES,
                 "section_of": lambda ep: next((x for x in SECTIONS if x[0] == ep), None)
                 or next(((e, "", l) for e, l in ROOM_PAGES if e == ep), SECTIONS[1]),
-                "industries": INDUSTRY_CHOICES, "fee_pct": TIEOUT_FEE}
+                "industries": INDUSTRY_CHOICES, "fee_pct": TIEOUT_FEE, "action_labels": ACTION_LABELS,
+                "demo_mode": cfg.demo_mode,
+                "uploads_on": not cfg.demo_mode or cfg.demo_allow_uploads}
 
     def as_of_date() -> date:
         raw = request.args.get("as_of", "")
@@ -129,7 +149,9 @@ def create_app(db_path=None) -> Flask:
             try:
                 return date.fromisoformat(session.get("as_of", ""))
             except ValueError:
-                return date.today()
+                # The demo company's answer key is written for one date; keep the checklist
+                # from drifting as real months pass.
+                return demo.as_of() if cfg.demo_mode else date.today()
 
     def load(cid: int):
         """Common start for every business page: check it exists and someone's signed in."""
@@ -148,18 +170,18 @@ def create_app(db_path=None) -> Flask:
         return None
 
     # ---------- home ----------
-    @app.get("/")
+    @app.get("/demo")
     def home():
         return render_template("home.html", clients=store.clients(conn))
 
-    @app.post("/me")
+    @app.post("/demo/me")
     def set_me():
         name = request.form.get("who", "").strip()
         if name:
             session["who"] = name[:60]
         return redirect(request.form.get("next") or url_for("home"))
 
-    @app.post("/clients")
+    @app.post("/demo/clients")
     def new_client():
         if (r := need_name()):
             return r
@@ -167,11 +189,15 @@ def create_app(db_path=None) -> Flask:
         if not name:
             flash("Give the business a name.")
             return redirect(url_for("home"))
+        if cfg.demo_mode and "synthetic" not in name.lower():
+            flash("This is the public demo: only practice rooms with SYNTHETIC in the name can be created. "
+                  "Real owner rooms run on our own computers, after an NDA.")
+            return redirect(url_for("home"))
         cid = store.add_client(conn, name, who())
         return redirect(url_for("about", cid=cid))
 
     # ---------- About ----------
-    @app.route("/c/<int:cid>/about", methods=["GET", "POST"])
+    @app.route("/demo/c/<int:cid>/about", methods=["GET", "POST"])
     def about(cid):
         load(cid)
         if (r := need_name()):
@@ -190,7 +216,7 @@ def create_app(db_path=None) -> Flask:
         return page("about.html", cid, "about")
 
     # ---------- Files ----------
-    @app.get("/c/<int:cid>")
+    @app.get("/demo/c/<int:cid>")
     def client_page(cid):
         load(cid)
         if (r := need_name()):
@@ -198,11 +224,18 @@ def create_app(db_path=None) -> Flask:
         store.log(conn, who(), "view list", cid)
         return page("client.html", cid, "client_page", log=store.access_log(conn, cid))
 
-    @app.post("/c/<int:cid>/upload")
+    @app.post("/demo/c/<int:cid>/upload")
     def upload(cid):
         c = load(cid)
         if (r := need_name()):
             return r
+        # Public demo: never accept a real owner's documents. Uploads are off entirely unless
+        # DEMO_ALLOW_UPLOADS is set, and even then only into SYNTHETIC rooms.
+        if cfg.demo_mode and (not c["is_synthetic"] or not cfg.demo_allow_uploads):
+            store.log(conn, who(), "upload refused (demo)", cid)
+            flash("Uploads are switched off on the public demo. Its documents are a made-up company's; "
+                  "real owner files are only handled on our own computers, after an NDA.")
+            return redirect(url_for("client_page", cid=cid))
         # Open risk #3: no real owner data before a signed NDA. Practice rooms are exempt.
         if not c["is_synthetic"] and not store.engagement(conn, cid).get("nda_signed_on"):
             flash("Record the signed NDA on 1 Business overview before uploading a real owner's documents.")
@@ -224,7 +257,7 @@ def create_app(db_path=None) -> Flask:
         flash(msg)
         return redirect(url_for("client_page", cid=cid))
 
-    @app.get("/c/<int:cid>/doc/<int:doc_id>")
+    @app.get("/demo/c/<int:cid>/doc/<int:doc_id>")
     def doc_page(cid, doc_id):
         c = load(cid)
         d = store.document(conn, doc_id)
@@ -240,7 +273,7 @@ def create_app(db_path=None) -> Flask:
         return render_template("doc.html", c=c, d=d, a=a, active="client_page", as_of=a["as_of"],
                                fx=fx, index=f"{fx[0]}.{pos}")
 
-    @app.post("/c/<int:cid>/doc/<int:doc_id>/label")
+    @app.post("/demo/c/<int:cid>/doc/<int:doc_id>/label")
     def relabel(cid, doc_id):
         d = store.document(conn, doc_id)
         if not d or d["client_id"] != cid or not who():
@@ -255,7 +288,7 @@ def create_app(db_path=None) -> Flask:
         return redirect(request.form.get("next") or url_for("client_page", cid=cid))
 
     # ---------- Numbers ----------
-    @app.get("/c/<int:cid>/numbers")
+    @app.get("/demo/c/<int:cid>/numbers")
     def numbers(cid):
         load(cid)
         if (r := need_name()):
@@ -263,14 +296,14 @@ def create_app(db_path=None) -> Flask:
         return page("numbers.html", cid, "numbers")
 
     # ---------- Add-backs ----------
-    @app.get("/c/<int:cid>/addbacks")
+    @app.get("/demo/c/<int:cid>/addbacks")
     def addbacks(cid):
         load(cid)
         if (r := need_name()):
             return r
         return page("addbacks.html", cid, "addbacks")
 
-    @app.post("/c/<int:cid>/addbacks/<int:aid>")
+    @app.post("/demo/c/<int:cid>/addbacks/<int:aid>")
     def decide(cid, aid):
         load(cid)
         if (r := need_name()):
@@ -287,7 +320,7 @@ def create_app(db_path=None) -> Flask:
         store.decide_adjustment(conn, aid, status, who(), amount, request.form.get("note") or None)
         return redirect(url_for("addbacks", cid=cid) + f"#a{aid}")
 
-    @app.post("/c/<int:cid>/addbacks/new")
+    @app.post("/demo/c/<int:cid>/addbacks/new")
     def new_addback(cid):
         load(cid)
         if (r := need_name()):
@@ -303,14 +336,14 @@ def create_app(db_path=None) -> Flask:
         return redirect(url_for("addbacks", cid=cid))
 
     # ---------- Issues / Value ----------
-    @app.get("/c/<int:cid>/issues")
+    @app.get("/demo/c/<int:cid>/issues")
     def issues(cid):
         load(cid)
         if (r := need_name()):
             return r
         return page("issues.html", cid, "issues")
 
-    @app.get("/c/<int:cid>/value")
+    @app.get("/demo/c/<int:cid>/value")
     def value(cid):
         load(cid)
         if (r := need_name()):
@@ -322,7 +355,7 @@ def create_app(db_path=None) -> Flask:
         return dict(show_issues=request.args.get("issues", "1") == "1",
                     show_price=request.args.get("price", "0") == "1")
 
-    @app.get("/c/<int:cid>/summary")
+    @app.get("/demo/c/<int:cid>/summary")
     def summary(cid):
         c = load(cid)
         if (r := need_name()):
@@ -333,7 +366,7 @@ def create_app(db_path=None) -> Flask:
         return render_template("summary.html", c=c, a=a, active="summary", as_of=a["as_of"],
                                s=content, opts=opts)
 
-    @app.get("/c/<int:cid>/summary.docx")
+    @app.get("/demo/c/<int:cid>/summary.docx")
     def summary_docx(cid):
         c = load(cid)
         if (r := need_name()):
@@ -349,7 +382,7 @@ def create_app(db_path=None) -> Flask:
                         mimetype="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                         headers={"Content-Disposition": f'attachment; filename="Buyer_Summary_{slug}.docx"'})
 
-    @app.post("/c/<int:cid>/summary/draft")
+    @app.post("/demo/c/<int:cid>/summary/draft")
     def draft(cid):
         c = load(cid)
         if (r := need_name()):
@@ -369,7 +402,7 @@ def create_app(db_path=None) -> Flask:
         return redirect(url_for("summary", cid=cid))
 
     # ---------- Issues: status ----------
-    @app.post("/c/<int:cid>/issues/status")
+    @app.post("/demo/c/<int:cid>/issues/status")
     def issue_status(cid):
         load(cid)
         if (r := need_name()):
@@ -381,7 +414,7 @@ def create_app(db_path=None) -> Flask:
         return redirect(url_for("issues", cid=cid))
 
     # ---------- Requests to owner ----------
-    @app.get("/c/<int:cid>/requests")
+    @app.get("/demo/c/<int:cid>/requests")
     def requests(cid):
         c = load(cid)
         if (r := need_name()):
@@ -390,7 +423,7 @@ def create_app(db_path=None) -> Flask:
         return render_template("requests.html", c=c, a=a, active="requests", as_of=a["as_of"],
                                email=requests_owner.email(c["name"], a["requests"], who()))
 
-    @app.post("/c/<int:cid>/requests/status")
+    @app.post("/demo/c/<int:cid>/requests/status")
     def request_status(cid):
         load(cid)
         if (r := need_name()):
@@ -402,7 +435,7 @@ def create_app(db_path=None) -> Flask:
                           request.form.get("source", "auto"))
         return redirect(url_for("requests", cid=cid))
 
-    @app.post("/c/<int:cid>/requests/new")
+    @app.post("/demo/c/<int:cid>/requests/new")
     def new_request(cid):
         load(cid)
         if (r := need_name()):
@@ -415,14 +448,14 @@ def create_app(db_path=None) -> Flask:
         return redirect(url_for("requests", cid=cid))
 
     # ---------- Owner report ----------
-    @app.get("/c/<int:cid>/report")
+    @app.get("/demo/c/<int:cid>/report")
     def owner_report(cid):
         load(cid)
         if (r := need_name()):
             return r
         return page("report.html", cid, "owner_report")
 
-    @app.get("/c/<int:cid>/report.docx")
+    @app.get("/demo/c/<int:cid>/report.docx")
     def owner_report_docx(cid):
         c = load(cid)
         if (r := need_name()):
@@ -435,7 +468,7 @@ def create_app(db_path=None) -> Flask:
                         headers={"Content-Disposition": f'attachment; filename="Sell_Ready_Report_{slug}.docx"'})
 
     # ---------- Time & economics ----------
-    @app.route("/c/<int:cid>/time", methods=["GET", "POST"])
+    @app.route("/demo/c/<int:cid>/time", methods=["GET", "POST"])
     def time(cid):
         load(cid)
         if (r := need_name()):
@@ -454,7 +487,7 @@ def create_app(db_path=None) -> Flask:
             return redirect(url_for("time", cid=cid))
         return page("time.html", cid, "time", entries=store.time_entries(conn, cid), today=date.today())
 
-    @app.get("/c/<int:cid>/time.csv")
+    @app.get("/demo/c/<int:cid>/time.csv")
     def time_csv(cid):
         c = load(cid)
         if (r := need_name()):
@@ -470,7 +503,7 @@ def create_app(db_path=None) -> Flask:
                         headers={"Content-Disposition": f'attachment; filename="time_{cid}.csv"'})
 
     # ---------- Test scorecard (practice rooms) ----------
-    @app.route("/c/<int:cid>/score", methods=["GET", "POST"])
+    @app.route("/demo/c/<int:cid>/score", methods=["GET", "POST"])
     def score(cid):
         c = load(cid)
         if (r := need_name()):
@@ -488,6 +521,50 @@ def create_app(db_path=None) -> Flask:
             except Exception as exc:
                 flash(f"Couldn't read that answer key ({type(exc).__name__}). It must be a JSON file.")
         return page("score.html", cid, "score", result=result, key_name=key_name)
+
+    # ---------- public front door ----------
+    @app.get("/healthz")
+    def healthz():
+        """Render's health check: the app is up and its database answers."""
+        conn.execute("SELECT 1").fetchone()
+        return {"status": "ok", "demo_mode": cfg.demo_mode}, 200
+
+    @app.get("/")
+    def landing():
+        m, _ = economics.model_inputs()
+        return render_template("landing.html", fee=m["fee"], roles=inquiries.ROLES,
+                               bands=inquiries.REVENUE_BANDS, form={}, error=None)
+
+    @app.post("/request")
+    def request_check():
+        try:
+            leads.add(request.form)
+        except inquiries.InvalidInquiry as exc:
+            m, _ = economics.model_inputs()
+            return render_template("landing.html", fee=m["fee"], roles=inquiries.ROLES,
+                                   bands=inquiries.REVENUE_BANDS, form=request.form, error=str(exc)), 400
+        return redirect(url_for("thanks"))
+
+    @app.get("/thanks")
+    def thanks():
+        return render_template("thanks.html")
+
+    def admin_ok() -> bool:
+        import hmac
+        auth = request.authorization
+        return bool(cfg.admin_password and auth and auth.password is not None
+                    and hmac.compare_digest(auth.password.encode(), cfg.admin_password.encode()))
+
+    @app.get("/admin/inquiries")
+    def admin_inquiries():
+        if not cfg.admin_password:
+            abort(404)   # no password configured: the admin page doesn't exist
+        if not admin_ok():
+            return Response("Sign in to see inquiries.", 401,
+                            {"WWW-Authenticate": 'Basic realm="Tieout admin", charset="UTF-8"'})
+        return render_template("admin_inquiries.html", real=leads.list(is_test=False),
+                               test=leads.list(is_test=True), roles=inquiries.ROLES,
+                               bands=inquiries.REVENUE_BANDS, backend=leads.backend)
 
     @app.errorhandler(413)
     def too_big(_):

@@ -2,7 +2,7 @@
 {% block title %}Data rooms · Tieout{% endblock %}
 {% block body %}
 <div class="panehead" style="margin-top:0"><h1>Data rooms</h1>
-  <span class="muted">One room per business we're getting ready to sell. Everything stays on this computer.</span></div>
+  <span class="muted">One room per business we're getting ready to sell. {% if demo_mode %}Public demo: practice rooms only.{% else %}Everything stays on this computer.{% endif %}</span></div>
 
 <div class="toolbar">
   <form method="post" action="{{ url_for('set_me') }}" class="row">

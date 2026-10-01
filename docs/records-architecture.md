@@ -6,7 +6,7 @@ location for each type of record."
 
 | Record type | Authoritative home | Format | Written by | Derived views |
 |---|---|---|---|---|
-| Owner-uploaded documents (redacted text, type, period) | `intake/intake.db` (tables `clients`, `documents`, `access_log`) | SQLite, **gitignored** | `tools/intake` only (both front ends: Flask `tools/intake/web.py`, Streamlit `app/intake.py`) | intake website checklist |
+| Owner-uploaded documents (redacted text, type, period) | `intake/intake.db` (hosted demo: rebuilt from `practice/` at each start, synthetic only) (tables `clients`, `documents`, `access_log`) | SQLite, **gitignored** | `tools/intake` only (both front ends: Flask `tools/intake/web.py`, Streamlit `app/intake.py`) | intake website checklist |
 | Owner-stated business facts (industry, founded, reason for sale) | `intake/intake.db` (table `profiles`) | SQLite, gitignored | About tab | buyer summary, value |
 | Add-backs and who accepted/rejected them | `intake/intake.db` (table `adjustments`) | SQLite, gitignored | Add-backs tab | SDE, value, buyer summary |
 | Revenue, SDE, tie-outs, issues, value range | **not stored**: recalculated from `documents` + `adjustments` each time | derived | `tools/intake/analysis.py` | every tab |
@@ -27,6 +27,7 @@ location for each type of record."
 | Source code | this git repo | git | everyone, own commits | — |
 | Prices / offers (ours) | `docs/pricing.md` | Markdown, git-versioned | humans | site, proposals |
 | Campaigns | TBD (Oct 20 milestone) | — | — | — |
+| Website inquiries (readiness-check requests; first step toward customers) | Hosted: Neon Postgres via `DATABASE_URL` (table `inquiries`). Local: `DATA_DIR/inquiries.db` | Postgres / SQLite, never committed | landing-page form only (`tools/intake/inquiries.py`) | `/admin/inquiries`, test and real shown apart |
 | Customers & orders | TBD (Oct 29 milestone) | — | — | — |
 | Costs & subscriptions | `finance/costs.csv` | CSV, append-only | whoever buys it | dashboard |
 | Feedback | TBD (Oct 15 milestone) — will be a `feedback` table, not a flag on `conversations` | — | — | — |

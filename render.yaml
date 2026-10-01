@@ -1,0 +1,25 @@
+# Render Blueprint for the public Tieout site (https://render.com/docs/blueprint-spec).
+# Created once from the Render dashboard (New > Blueprint); after that, every push to main
+# redeploys automatically, but only once the GitHub Actions tests have passed.
+services:
+  - type: web
+    name: tieout
+    runtime: python
+    plan: free                       # leaving this out picks a paid plan
+    branch: main
+    autoDeployTrigger: checksPass    # deploy on push to main, only after CI checks pass
+    buildCommand: pip install -r requirements.txt
+    # One worker: the demo room lives in one SQLite file on the instance's own disk.
+    startCommand: gunicorn --chdir tools intake.wsgi:app --bind 0.0.0.0:$PORT --workers 1 --threads 1 --timeout 120
+    healthCheckPath: /healthz
+    envVars:
+      - key: DEMO_MODE
+        value: "true"                # synthetic rooms only, uploads off, banner on
+      - key: SECRET_KEY
+        generateValue: true          # Render makes a random 256-bit key
+      - key: DATA_DIR
+        value: /tmp/tieout           # wiped on every deploy and spin-down; the demo room is rebuilt at startup
+      - key: DATABASE_URL
+        sync: false                  # paste the Neon connection string when Render asks
+      - key: ADMIN_PASSWORD
+        sync: false                  # pick a password when Render asks; protects /admin/inquiries

@@ -60,15 +60,18 @@ Then edit `.env`. Everything in it is optional:
 
 - `ANTHROPIC_API_KEY`: lets intake ask Claude about files the rules can't sort (Claude only ever
   sees redacted text), and powers the evidence importer's `--extractor llm`.
-- `FLASK_SECRET_KEY`: signs the site's session cookie. Without it a random one is made at each start.
+- `SECRET_KEY`: signs the site's session cookie. Without it a random one is made at each start.
+- `ADMIN_PASSWORD`, `DATABASE_URL`, `DEMO_MODE`: only matter for the hosted site (below).
+  All settings are described in `tools/intake/config.py`.
 
 `.env` is gitignored. Never commit it, and never paste a key into code.
 
 ## Run the data room (Flask)
 
 Double-click **`start_intake_site.bat`**. It sets up `.venv` the first time, installs
-`requirements.txt`, and opens http://127.0.0.1:5050. Leave the black window open; closing it stops
-the site. It runs on your computer only.
+`requirements.txt`, and opens the data room at http://127.0.0.1:5050/demo (the public landing page
+is at http://127.0.0.1:5050/). Leave the black window open; closing it stops the site. Locally,
+demo mode is off: real owner rooms are allowed and everything stays on your computer.
 
 Or from PowerShell:
 
@@ -76,6 +79,21 @@ Or from PowerShell:
 $env:PYTHONPATH="tools"
 .venv\Scripts\python.exe -m intake
 ```
+
+## The hosted site (public demo)
+
+Deployed on Render's free plan from `render.yaml`. Every push to `main` runs the tests in GitHub
+Actions (`.github/workflows/tests.yml`) and Render deploys only if they pass.
+
+- `/` landing page with the readiness-check request form
+- `/demo` data room in **demo mode**: the SYNTHETIC Hollins Creek room only, rebuilt at every
+  start, uploads off, banner on every page
+- `/admin/inquiries` form submissions, test and real kept apart (password: `ADMIN_PASSWORD`)
+- `/healthz` health check
+
+Inquiries are stored in Neon Postgres (`DATABASE_URL`) so they survive redeploys. The free site
+sleeps after 15 idle minutes; the first visit after that takes about a minute.
+Setup details and decisions: `docs/build-notes/2026-09-30-deploy.md`.
 
 ## Run the Streamlit front end
 

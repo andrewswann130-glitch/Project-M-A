@@ -1,0 +1,82 @@
+{% extends "site.html" %}
+{% block body %}
+<section style="background:#fff;border-bottom:1px solid var(--line)">
+  <div class="wrap" style="padding:52px 20px 44px">
+    <div class="num">SELL-READY PACKAGES FOR SMALL BUSINESSES</div>
+    <h1>Get your business ready to sell, with every number tied to the tax returns and bank deposits.</h1>
+    <p class="muted" style="max-width:720px;font-size:16px;margin:0 0 24px">
+      Buyers and lenders check the seller's numbers against the tax returns and the bank. We do that check first,
+      so the earnings you present hold up, and you see what a buyer will question before they do.</p>
+    <a class="btn" href="{{ url_for('home') }}">See the demo room</a>
+    <a class="btn ghost" href="#request" style="margin-left:8px">Request a readiness check</a>
+    <p class="note" style="margin-top:14px">The demo room is a made-up landscaping company. All of its documents and numbers are synthetic.</p>
+  </div>
+</section>
+
+<div class="wrap" style="padding-top:32px">
+  <h2>Who it's for</h2>
+  <div class="grid2" style="margin-bottom:32px">
+    <div class="panel"><h3>Business owners</h3>
+      <p class="muted" style="margin:0">Owners of businesses with roughly $1M to $10M in revenue who are thinking about selling
+        in the next few years and want their records to hold up in diligence.</p></div>
+    <div class="panel"><h3>Brokers and CPAs</h3>
+      <p class="muted" style="margin:0">Advisors preparing a client for market who want the earnings recast tied to source
+        documents before the listing goes out.</p></div>
+  </div>
+
+  <h2 id="how">What you get</h2>
+  <div class="grid3" style="margin-bottom:32px">
+    <div class="panel"><div class="num">1</div><h3>Financial tie-out</h3>
+      <p class="muted" style="margin:0">Revenue and profit for each year, checked against the tax returns and the bank
+        deposits. Every figure points to the document and line it came from.</p></div>
+    <div class="panel"><div class="num">2</div><h3>Add-back evidence binder</h3>
+      <p class="muted" style="margin:0">Each add-back to earnings listed with its supporting document. A person accepts or
+        rejects every one; nothing unsupported is counted.</p></div>
+    <div class="panel"><div class="num">3</div><h3>Sell-Ready Report</h3>
+      <p class="muted" style="margin:0">A readiness score, the issues a buyer will raise and how to fix them, what is still
+        missing, and an indicative value range from published sale data.</p></div>
+  </div>
+
+  <h2>Pricing</h2>
+  <div class="panel" style="margin-bottom:32px;display:flex;gap:24px;align-items:center;flex-wrap:wrap">
+    <div style="font-size:32px;font-weight:700">${{ '{:,.0f}'.format(fee) }}</div>
+    <div class="muted" style="flex:1;min-width:240px">Flat fee per business, agreed before any work starts.
+      Pilot pricing while we work with our first clients.</div>
+  </div>
+
+  <h2 id="request">Request a readiness check</h2>
+  <div class="panel" style="max-width:680px">
+    <p class="muted" style="margin-top:0">Tell us a little about the business and we'll get back to you. Please don't send
+      any documents through this form; we sign an NDA before any records change hands.</p>
+    {% if error %}<div class="err" role="alert">{{ error }}</div>{% endif %}
+    <form method="post" action="{{ url_for('request_check') }}">
+      <div class="grid2">
+        <div><label for="name">Name</label>
+          <input type="text" id="name" name="name" maxlength="100" required value="{{ form.get('name', '') }}" autocomplete="name"></div>
+        <div><label for="email">Email</label>
+          <input type="email" id="email" name="email" maxlength="254" required value="{{ form.get('email', '') }}" autocomplete="email"></div>
+        <div><label for="role">Your role</label>
+          <select id="role" name="role" required>
+            <option value="">Choose…</option>
+            {% for k, v in roles.items() %}<option value="{{ k }}" {{ 'selected' if form.get('role') == k }}>{{ v }}</option>{% endfor %}
+          </select></div>
+        <div><label for="revenue_band">Business revenue</label>
+          <select id="revenue_band" name="revenue_band" required>
+            <option value="">Choose…</option>
+            {% for k, v in bands.items() %}<option value="{{ k }}" {{ 'selected' if form.get('revenue_band') == k }}>{{ v }}</option>{% endfor %}
+          </select></div>
+      </div>
+      <label for="heard_from">How did you hear about us?</label>
+      <input type="text" id="heard_from" name="heard_from" maxlength="200" value="{{ form.get('heard_from', '') }}">
+      <label for="message">Anything we should know? <span class="muted" style="font-weight:400">(optional)</span></label>
+      <textarea id="message" name="message" rows="3" maxlength="2000">{{ form.get('message', '') }}</textarea>
+      <div class="hp" aria-hidden="true"><label for="website">Leave this empty</label>
+        <input type="text" id="website" name="website" tabindex="-1" autocomplete="off"></div>
+      <label class="check"><input type="checkbox" name="is_test" value="1" {{ 'checked' if form.get('is_test') }}>
+        This is a test submission (team members and classmates trying the form)</label>
+      <div style="margin-top:16px"><button class="btn" type="submit">Send request</button></div>
+      <p class="note" style="margin-bottom:0">We use these details only to reply to you.</p>
+    </form>
+  </div>
+</div>
+{% endblock %}

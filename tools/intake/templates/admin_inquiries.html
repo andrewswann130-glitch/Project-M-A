@@ -1,0 +1,24 @@
+{% extends "site.html" %}
+{% block title %}Inquiries · Tieout admin{% endblock %}
+{% block body %}
+<div class="wrap" style="padding-top:28px">
+  <h1 style="font-size:24px">Readiness-check requests</h1>
+  <p class="muted">Stored in {{ 'Postgres (DATABASE_URL)' if backend == 'postgres' else 'local SQLite (inquiries.db)' }}.
+    Real and test submissions are kept apart and never counted together.</p>
+
+  {% for title, rows, cls in (("Real", real, "real"), ("Test", test, "test")) %}
+  <h2 style="margin-top:26px">{{ title }} <span class="tag {{ cls }}">{{ rows|length }}</span></h2>
+  {% if title == "Test" %}<p class="note" style="margin-top:-4px">Ticked "test submission", or used an example.com/.org/.net address.</p>{% endif %}
+  <div style="overflow-x:auto"><table>
+    <tr><th>#</th><th>Received (UTC)</th><th>Name</th><th>Email</th><th>Role</th><th>Revenue</th><th>Heard from</th><th>Message</th></tr>
+    {% for r in rows %}
+    <tr><td>{{ r.id }}</td><td style="white-space:nowrap">{{ r.created_at[:16].replace('T', ' ') }}</td><td>{{ r.name }}</td>
+      <td><a href="mailto:{{ r.email }}">{{ r.email }}</a></td><td>{{ roles.get(r.role, r.role) }}</td>
+      <td>{{ bands.get(r.revenue_band, r.revenue_band) }}</td><td>{{ r.heard_from or '' }}</td><td>{{ r.message or '' }}</td></tr>
+    {% else %}
+    <tr><td colspan="8" class="muted">None yet.</td></tr>
+    {% endfor %}
+  </table></div>
+  {% endfor %}
+</div>
+{% endblock %}

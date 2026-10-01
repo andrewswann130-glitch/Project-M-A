@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Tieout · Sell-ready packages for small businesses{% endblock %}</title>
+<meta name="description" content="Tieout prepares small businesses for sale: every number tied to the tax returns and bank deposits.">
+<style>
+  /* Public pages. Same palette and type as the data room (base.html): navy bar, blue accent, square corners. */
+  :root {
+    --bar: #0c1e36; --bar2: #15304f; --bar-ink: #c9d5e3;
+    --canvas: #eceff3; --panel: #ffffff; --line: #d3d9e1; --line2: #e6eaef; --head: #f4f6f9;
+    --ink: #1c2735; --soft: #5d6876; --blue: #1d5fae; --blue-bg: #e8f0fa;
+    --green: #1f6b3c; --green-bg: #e3f1e8; --amber: #8a5a0b; --amber-bg: #fbf0d9; --red: #a12c2c; --red-bg: #f9e5e3;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--canvas); color: var(--ink);
+         font: 15px/1.55 "Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif; }
+  a { color: var(--blue); }
+  .topbar { background: var(--bar); border-bottom: 3px solid var(--blue); }
+  .topbar .in { max-width: 1040px; margin: 0 auto; padding: 0 20px; height: 52px; display: flex; align-items: center; gap: 16px; }
+  .brand { color: #fff; font-weight: 700; font-size: 16px; display: flex; align-items: center; gap: 10px; text-decoration: none; }
+  .brand .logo { width: 24px; height: 24px; border: 2px solid #fff; display: grid; place-items: center; font-size: 12px; font-weight: 800; }
+  .topbar .sp { flex: 1; }
+  .topbar a.nav { color: var(--bar-ink); text-decoration: none; font-size: 14px; }
+  .topbar a.nav:hover { color: #fff; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); padding: 24px; }
+  h1 { font-size: 30px; line-height: 1.2; margin: 0 0 12px; letter-spacing: -.2px; }
+  h2 { font-size: 19px; margin: 0 0 10px; }
+  h3 { font-size: 15px; margin: 0 0 6px; }
+  .muted { color: var(--soft); }
+  .btn { display: inline-block; background: var(--blue); color: #fff; border: 1px solid var(--blue); padding: 10px 18px;
+         font-family: inherit; font-size: 14px; font-weight: 600; line-height: 1.2; text-decoration: none; cursor: pointer; }
+  .btn:hover { background: #174d8e; }
+  .btn.ghost { background: transparent; color: var(--blue); }
+  .btn.ghost:hover { background: var(--blue-bg); }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 760px) { .grid3, .grid2 { grid-template-columns: 1fr; } h1 { font-size: 24px; } }
+  .num { font-size: 11px; font-weight: 700; letter-spacing: .6px; color: var(--blue); margin-bottom: 6px; }
+  label { display: block; font-size: 13px; font-weight: 600; margin: 12px 0 4px; }
+  input[type=text], input[type=email], select, textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--line);
+         font: inherit; font-size: 14px; background: #fff; color: var(--ink); }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--blue-bg); border-color: var(--blue); }
+  .check { display: flex; gap: 8px; align-items: flex-start; font-weight: 400; }
+  .err { background: var(--red-bg); color: var(--red); border-left: 3px solid var(--red); padding: 8px 12px; margin: 0 0 12px; }
+  .note { font-size: 12.5px; color: var(--soft); }
+  .hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+  footer { margin: 40px 0 30px; font-size: 12.5px; color: var(--soft); border-top: 1px solid var(--line); padding-top: 16px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; background: #fff; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line2); vertical-align: top; }
+  th { background: var(--head); font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--soft); }
+  .tag { font-size: 10.5px; font-weight: 700; letter-spacing: .5px; padding: 1px 6px; border: 1px solid; }
+  .tag.test { color: var(--amber); border-color: #e3c98f; background: var(--amber-bg); }
+  .tag.real { color: var(--green); border-color: #a9d3b8; background: var(--green-bg); }
+</style>
+</head>
+<body>
+<header class="topbar"><div class="in">
+  <a class="brand" href="{{ url_for('landing') }}"><span class="logo">T</span>Tieout</a>
+  <span class="sp"></span>
+  <a class="nav" href="{{ url_for('landing') }}#how">How it works</a>
+  <a class="nav" href="{{ url_for('home') }}">Demo room</a>
+  <a class="nav" href="{{ url_for('landing') }}#request">Contact</a>
+</div></header>
+{% block body %}{% endblock %}
+<div class="wrap"><footer>
+  Tieout is a BUS 3221 student company at Washington and Lee University. We organize and cross-check an owner's
+  records; we are not a CPA firm and give no assurance on financial statements. Value ranges are estimates from
+  published sale data, not appraisals, and nothing here is legal, tax or investment advice.
+</footer></div>
+</body>
+</html>

@@ -22,6 +22,6 @@ echo Checking the add-ons are installed...
 .venv\Scripts\python.exe -m pip install -q -r requirements.txt
 set PYTHONPATH=tools
 echo.
-echo Starting Tieout. You should see 7 tabs: About, Files, Numbers, Add-backs, Issues, Value, Buyer summary.
+echo Starting Tieout. Your browser opens the data room at http://127.0.0.1:5050/demo
 .venv\Scripts\python.exe -m intake
 pause

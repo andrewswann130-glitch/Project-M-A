@@ -18,6 +18,12 @@ beautifulsoup4==4.15.0
 # Tests:  .venv\Scripts\python.exe -m pytest tools/tests -q
 pytest==9.1.1
 
+# Hosted site only (Render, Linux): the production web server, and the Postgres driver for
+# website inquiries (DATABASE_URL). Skipped on Windows, where the site runs with Flask's own
+# server and keeps inquiries in SQLite, so start_intake_site.bat never has to install them.
+gunicorn==26.2.0; sys_platform != "win32"
+psycopg[binary]==3.3.6; sys_platform != "win32"
+
 # Only to REBUILD the practice company (tools/intake/make_practice.py); the generated
 # files are already committed, so most people never need these:
 #   pip install reportlab pillow

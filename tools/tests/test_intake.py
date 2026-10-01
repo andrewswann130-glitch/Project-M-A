@@ -369,7 +369,9 @@ def test_13_addback_candidates_match_the_answer_key():
         check(f"13-{year}. add-back candidates match the answer key", got == want[f"addback_candidates_{year}"], f"{got}")
     mentions = [x for x in a["adjustments"] if x["amount"] is None]
     check("13b. the two personal costs the owner only mentioned in notes show up, with no amount",
-          len(mentions) == 2 and all(x["label"].startswith("Owner mentioned") for x in mentions), f"{mentions}")
+          # Checked by where they came from, not by wording (labels were reworded on Sept 29).
+          len(mentions) == 2 and all(x["source"].startswith("notes for whoever buys this.txt")
+                                     for x in mentions), f"{mentions}")
     check("13c. nothing is accepted until a person accepts it",
           all(x["status"] == "proposed" for x in a["adjustments"]))
 
@@ -385,12 +387,13 @@ def test_14_sde_only_counts_accepted_addbacks():
 
 def test_15_issues_match_the_answer_key():
     _, _, _, a = _analysed()
-    titles = [i.title for i in a["issues"]]
-    need = ("One customer is 38% of revenue", "The biggest customer can cancel on 30 days' notice",
-            "The business depends on the owner", "The lease ends March 2027",
-            "Two different P&Ls for 2024", "Personal spending runs through the business")
-    check("15a. every planted issue is found", all(n in titles for n in need),
-          f"missing {[n for n in need if n not in titles]}")
+    # Matched by issue kind, not title: titles are display text and were reworded on Sept 29.
+    kinds = {i.kind for i in a["issues"]}
+    need = ("concentration", "contract", "owner", "lease", "pnl_versions:2024", "personal")
+    check("15a. every planted issue is found", all(k in kinds for k in need),
+          f"missing {[k for k in need if k not in kinds]}")
+    conc = next(i for i in a["issues"] if i.kind == "concentration")
+    check("15c. the concentration issue names the 38% share", "38%" in conc.title, conc.title)
     order = ["high", "medium", "low"]
     check("15b. issues are sorted most serious first",
           [i.severity for i in a["issues"]] == sorted((i.severity for i in a["issues"]), key=order.index))
@@ -421,9 +424,11 @@ def test_17_regression_buyer_summary_is_blind_and_leaves_out_the_mess():
     check("17a. blind check passes and no real names appear",
           not s["leaks"] and not any(n in text for n in ("Hollins", "Riverside", "Dale", "Marco", "Tuckahoe", "Mill Pond")),
           f"{s['leaks']}")
+    by_kind = {i.kind.split(":")[0]: i.title for i in a["issues"]}
+    cleanup = [by_kind[k] for k in ("pnl_versions", "personal", "missing") if k in by_kind]
     check("17b. REGRESSION: clean-up items are not advertised to buyers",
-          not any("P&L" in k or "Personal spending" in k or "missing" in k for k in s["known"])
-          and "One customer is 38% of revenue" in s["known"], f"{s['known']}")
+          cleanup and not any(t in s["known"] for t in cleanup)
+          and by_kind["concentration"] in s["known"], f"{s['known']}")
     check("17c. REGRESSION: a year whose add-backs nobody reviewed shows no SDE",
           next(r for r in s["fin"] if r["year"] == 2024)["sde"] is None)
     xml = zipfile.ZipFile(io.BytesIO(briefing.to_docx(s))).read("word/document.xml").decode()
@@ -440,26 +445,26 @@ def test_18_flask_site_tabs_and_addback_decisions():
     key = json.loads(KEY_FILE.read_text(encoding="utf-8"))
     app = create_app(Path(tempfile.mkdtemp(prefix="intake_web_")) / "intake.db")
     web = app.test_client()
-    web.post("/me", data={"who": "Andrew"})
-    web.post("/clients", data={"name": "SYNTHETIC tabs test"})
+    web.post("/demo/me", data={"who": "Andrew"})
+    web.post("/demo/clients", data={"name": "SYNTHETIC tabs test"})
     files = [(io.BytesIO((PRACTICE / n).read_bytes()), n) for n in key["files"]]
-    r = web.post("/c/1/upload", data={"files": files}, content_type="multipart/form-data", follow_redirects=True)
+    r = web.post("/demo/c/1/upload", data={"files": files}, content_type="multipart/form-data", follow_redirects=True)
     check("18a. upload of all 25 files reports 34 hidden",
           "Read 25 files. Hid 34 sensitive numbers." in r.get_data(as_text=True))
-    web.post("/c/1/about", data={"industry": "landscaping", "founded": "2004"})
-    codes = {t: web.get(f"/c/1/{t}").status_code for t in ("about", "numbers", "addbacks", "issues", "value", "summary")}
+    web.post("/demo/c/1/about", data={"industry": "landscaping", "founded": "2004"})
+    codes = {t: web.get(f"/demo/c/1/{t}").status_code for t in ("about", "numbers", "addbacks", "issues", "value", "summary")}
     check("18b. every tab loads", set(codes.values()) == {200}, f"{codes}")
-    page = web.get("/c/1/addbacks").get_data(as_text=True)
+    page = web.get("/demo/c/1/addbacks").get_data(as_text=True)
     rows = re.findall(r'<tr id="a(\d+)"(.*?)</tr>', page, re.S)
-    unpriced = [i for i, body in rows if "ask owner" in body]
-    r = web.post(f"/c/1/addbacks/{unpriced[0]}", data={"status": "accepted", "amount": ""}, follow_redirects=True)
+    unpriced = [i for i, body in rows if "TBD" in body]     # no amount yet (was "ask owner")
+    r = web.post(f"/demo/c/1/addbacks/{unpriced[0]}", data={"status": "accepted", "amount": ""}, follow_redirects=True)
     check("18c. accepting an add-back with no amount is refused",
           "Type an amount before accepting" in r.get_data(as_text=True))
-    r = web.post(f"/c/1/addbacks/{unpriced[0]}", data={"status": "accepted", "amount": "6,400"}, follow_redirects=True)
+    r = web.post(f"/demo/c/1/addbacks/{unpriced[0]}", data={"status": "accepted", "amount": "6,400"}, follow_redirects=True)
     check("18d. with an amount it's accepted", "$6,400" in r.get_data(as_text=True))
-    r = web.get("/c/1/summary.docx")
+    r = web.get("/demo/c/1/summary.docx")
     check("18e. buyer summary downloads as a Word file and the export is logged",
-          r.status_code == 200 and r.data[:2] == b"PK" and "export buyer summary" in web.get("/c/1").get_data(as_text=True))
+          r.status_code == 200 and r.data[:2] == b"PK" and "Exported buyer summary" in web.get("/demo/c/1").get_data(as_text=True))
 
 
 # ---------------------------------------------------------------------------
@@ -471,12 +476,12 @@ def test_19_no_real_owner_uploads_before_an_nda():
     from intake.web import create_app
     app = create_app(Path(tempfile.mkdtemp(prefix="intake_nda_")) / "intake.db")
     web = app.test_client()
-    web.post("/me", data={"who": "Andrew"})
-    web.post("/clients", data={"name": "Real Plumbing Co"})
-    up = lambda: web.post("/c/1/upload", data={"files": [(io.BytesIO(b"Profit and Loss " * 10), "pl.txt")]},
+    web.post("/demo/me", data={"who": "Andrew"})
+    web.post("/demo/clients", data={"name": "Real Plumbing Co"})
+    up = lambda: web.post("/demo/c/1/upload", data={"files": [(io.BytesIO(b"Profit and Loss " * 10), "pl.txt")]},
                           content_type="multipart/form-data", follow_redirects=True).get_data(as_text=True)
     check("19a. a real (non-SYNTHETIC) room refuses uploads until an NDA is recorded", "Record the signed NDA" in up())
-    web.post("/c/1/about", data={"form": "engagement", "nda_signed_on": "2026-09-30", "nda_signer": "Owner",
+    web.post("/demo/c/1/about", data={"form": "engagement", "nda_signed_on": "2026-09-30", "nda_signer": "Owner",
                                  "letter_signed_on": "2026-09-30", "fee": "3500"})
     check("19b. once the NDA is recorded, uploads go through", "Read 1 file" in up())
 
@@ -538,8 +543,10 @@ def test_23_owner_report_is_complete_and_says_it_is_not_an_audit():
     c = store.client(conn, cid)
     xml = zipfile.ZipFile(io.BytesIO(report.to_docx(a, c, "Andrew"))).read("word/document.xml").decode()
     check("23a. report has readiness, value, issues, requests and next steps",
-          all(x in xml for x in ("Readiness", "Likely sale price today", "What a buyer will worry about",
-                                 "What we still need from you", "Next steps")))
+          # Section headings as reworded on Sept 29 (professional tone).
+          all(x in xml for x in ("Readiness score", "Indicative value, current",
+                                 "Diligence findings and recommended actions", "Outstanding items",
+                                 "Next steps")))
     check("23b. report carries the no-assurance statement", "no assurance" in xml and "not an appraisal" in xml)
     check("23c. no SSN or card number in the report", not leaks(re.sub(r"<[^>]+>", " ", xml)))
     r = a["readiness"]
@@ -559,6 +566,135 @@ def test_24_scorecard_passes_only_when_sde_and_must_finds_match():
           after["passed"] and after["must_pct"] == 1.0 and after["sde_ok"], f"{after['sde_rows']} {after['missed']}")
     check("24c. every file filed and redacted exactly as the key says",
           after["type_pct"] == 1.0 and after["hidden_pct"] == 1.0 and after["missing_ok"])
+
+
+# ---------------------------------------------------------------------------
+# 25-30: public site (Sept 30): demo mode, landing page, inquiries, health check, admin
+# ---------------------------------------------------------------------------
+
+def _site(demo=True, allow_uploads=False, admin_password=None, data_dir=None):
+    """A fresh app on throwaway SQLite files, with settings passed in (no env vars)."""
+    from intake import config
+    from intake.web import create_app
+    d = data_dir or Path(tempfile.mkdtemp(prefix="intake_site_"))
+    cfg = config.Settings(secret_key="test-only", demo_mode=demo, demo_allow_uploads=allow_uploads,
+                          data_dir=d, port=0, admin_password=admin_password, database_url=None)
+    app = create_app(d / "intake.db", settings=cfg)
+    return app, app.test_client(), d
+
+
+def test_25_healthz_returns_200():
+    _, web, _ = _site(demo=False)
+    r = web.get("/healthz")
+    check("25. /healthz returns 200 with status ok", r.status_code == 200 and r.get_json()["status"] == "ok",
+          f"{r.status_code} {r.get_data(as_text=True)[:100]}")
+
+
+def test_26_demo_mode_rejects_a_non_synthetic_upload():
+    import io
+    _, web, d = _site(demo=True, allow_uploads=True)
+    conn = store.connect(d / "intake.db")
+    real = store.add_client(conn, "Acme Plumbing LLC", "test-runner")   # as if made before demo mode was on
+    store.save_engagement(conn, real, "test-runner", "2026-09-01", "Owner", None, None)   # even with an NDA
+    r = web.post(f"/demo/c/{real}/upload",
+                 data={"files": [(io.BytesIO(b"Profit and loss 2025 " * 5), "pl.txt")]},
+                 content_type="multipart/form-data", follow_redirects=True)
+    docs = store.documents(conn, real)
+    check("26a. demo mode rejects an upload to a non-SYNTHETIC room",
+          not docs and "switched off on the public demo" in r.get_data(as_text=True), f"{len(docs)} docs stored")
+    r = web.post("/demo/clients", data={"name": "Acme Plumbing LLC"}, follow_redirects=True)
+    names = [c["name"] for c in store.clients(conn)]
+    check("26b. demo mode refuses to create a non-SYNTHETIC room",
+          names.count("Acme Plumbing LLC") == 1 and "only practice rooms" in r.get_data(as_text=True), f"{names}")
+    conn.close()
+    _, web2, d2 = _site(demo=True, allow_uploads=False)
+    conn2 = store.connect(d2 / "intake.db")
+    hollins = next(c["id"] for c in store.clients(conn2) if c["name"] == "SYNTHETIC Hollins Creek Lawn")
+    before = len(store.documents(conn2, hollins))
+    web2.post(f"/demo/c/{hollins}/upload", data={"files": [(io.BytesIO(b"x" * 100), "SYNTHETIC_note.txt")]},
+              content_type="multipart/form-data")
+    check("26c. uploads are off in demo mode by default, even into SYNTHETIC rooms",
+          len(store.documents(conn2, hollins)) == before)
+    conn2.close()
+
+
+def test_27_demo_mode_seeds_hollins_and_shows_the_banner():
+    _, web, d = _site(demo=True)
+    conn = store.connect(d / "intake.db")
+    rooms = [c for c in store.clients(conn) if c["name"] == "SYNTHETIC Hollins Creek Lawn"]
+    check("27a. demo startup builds the Hollins Creek room with all 25 documents",
+          len(rooms) == 1 and rooms[0]["n_docs"] == 25, f"{rooms}")
+    cid = rooms[0]["id"]
+    pages = {p: web.get(f"/demo/c/{cid}{p}") for p in ("", "/about", "/numbers", "/addbacks", "/issues", "/value",
+                                                       "/summary", "/requests", "/report", "/time", "/score")}
+    bad = {p: r.status_code for p, r in pages.items() if r.status_code != 200}
+    check("27b. index sections 1-9, time and scorecard load for a visitor who never typed a name", not bad, f"{bad}")
+    check("27c. every data-room page carries the synthetic-data banner",
+          all("Demo: all companies and numbers are synthetic." in r.get_data(as_text=True) for r in pages.values()))
+    for path in (f"/demo/c/{cid}/summary.docx", f"/demo/c/{cid}/report.docx"):
+        r = web.get(path)
+        check(f"27d. {path.rsplit('/', 1)[-1]} downloads as a Word file",
+              r.status_code == 200 and r.data[:2] == b"PK", f"{r.status_code}")
+    conn.close()
+    _site(demo=True, data_dir=d)        # a second start on the same data (Render restart without a wipe)
+    conn = store.connect(d / "intake.db")
+    n = len([c for c in store.clients(conn) if c["name"] == "SYNTHETIC Hollins Creek Lawn"])
+    conn.close()
+    check("27e. restarting demo mode on the same data doesn't build a second room", n == 1, f"{n} rooms")
+
+
+def test_28_inquiry_form_saves_a_row_with_the_test_flag():
+    from intake import inquiries
+    _, web, d = _site(demo=True)
+    form = {"name": "Test Person", "email": "andrew.test@wlu.edu", "role": "broker", "revenue_band": "1m_3m",
+            "heard_from": "class demo", "is_test": "1"}
+    r = web.post("/request", data=form)
+    leads = inquiries.Store(None, d)
+    test_rows, real_rows = leads.list(is_test=True), leads.list(is_test=False)
+    check("28a. the inquiry form saves a row flagged as a test",
+          r.status_code == 302 and len(test_rows) == 1 and test_rows[0]["email"] == "andrew.test@wlu.edu"
+          and test_rows[0]["is_test"] == 1 and not real_rows, f"{r.status_code} {test_rows} {real_rows}")
+    web.post("/request", data={**form, "is_test": "", "email": "owner@acme-plumbing.com"})
+    web.post("/request", data={**form, "is_test": "", "email": "someone@example.com"})
+    check("28b. without the box ticked it's real; example.com addresses are always test",
+          len(leads.list(is_test=False)) == 1 and len(leads.list(is_test=True)) == 2)
+    r = web.post("/request", data={**form, "email": "not-an-email"})
+    check("28c. a bad email is refused with a message and nothing is saved",
+          r.status_code == 400 and "valid email" in r.get_data(as_text=True) and len(leads.list(True)) == 2)
+    web.post("/request", data={**form, "website": "http://spam.example"})
+    check("28d. the spam trap drops bot submissions", len(leads.list(True)) + len(leads.list(False)) == 3)
+
+
+def test_29_admin_inquiries_needs_the_password_and_separates_test_from_real():
+    import base64
+    _, off, _ = _site(demo=True, admin_password=None)
+    check("29a. with no ADMIN_PASSWORD the admin page doesn't exist", off.get("/admin/inquiries").status_code == 404)
+    _, web, _ = _site(demo=True, admin_password="correct horse")
+    web.post("/request", data={"name": "A", "email": "a@example.com", "role": "cpa", "revenue_band": "not_sure"})
+    web.post("/request", data={"name": "B", "email": "b@realfirm.com", "role": "owner", "revenue_band": "5m_10m"})
+
+    def auth(pw):
+        return {"Authorization": "Basic " + base64.b64encode(f"admin:{pw}".encode()).decode()}
+    check("29b. no password or a wrong one is refused", web.get("/admin/inquiries").status_code == 401
+          and web.get("/admin/inquiries", headers=auth("wrong")).status_code == 401)
+    page = web.get("/admin/inquiries", headers=auth("correct horse")).get_data(as_text=True)
+    real_part, _, test_part = page.partition("<h2 style=\"margin-top:26px\">Test")
+    check("29c. real and test submissions are listed separately",
+          "b@realfirm.com" in real_part and "a@example.com" in test_part and "a@example.com" not in real_part)
+
+
+def test_30_landing_page_reads_the_fee_from_the_model_and_avoids_assurance_words():
+    _, web, _ = _site(demo=True)
+    html = web.get("/").get_data(as_text=True)
+    fee = economics.model_inputs()[0]["fee"]
+    text = re.sub(r"<[^>]+>", " ", html)
+    check("30a. the price shown is the flat fee from finance/build_model.py", f"${fee:,.0f}" in html, f"fee {fee}")
+    check("30b. landing page links to the demo room and has the request form",
+          'href="/demo"' in html and 'action="/request"' in html and 'name="is_test"' in html)
+    words = re.findall(r"(?i)\b(audit\w*|review\w*|compilation\w*)", text)
+    check("30c. no accounting-assurance words on the public page (Sept 24 brief: audit, review, compilation)",
+          not words, f"{words}")
+    check("30d. the no-assurance statement is on the page", "no assurance" in text)
 
 
 # ---------------------------------------------------------------------------
