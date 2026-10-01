@@ -16,6 +16,11 @@ on:
 permissions:
   contents: read
 
+# Only the newest commit matters: a new push cancels the run still waiting for the old one.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest

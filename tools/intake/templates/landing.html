@@ -1,53 +1,128 @@
 {% extends "site.html" %}
 {% block body %}
-<section style="background:#fff;border-bottom:1px solid var(--line)">
-  <div class="wrap" style="padding:52px 20px 44px">
-    <div class="num">SELL-READY PACKAGES FOR SMALL BUSINESSES</div>
-    <h1>Get your business ready to sell, with every number tied to the tax returns and bank deposits.</h1>
-    <p class="muted" style="max-width:720px;font-size:16px;margin:0 0 24px">
-      Buyers and lenders check the seller's numbers against the tax returns and the bank. We do that check first,
-      so the earnings you present hold up, and you see what a buyer will question before they do.</p>
-    <a class="btn" href="{{ url_for('home') }}">See the demo room</a>
-    <a class="btn ghost" href="#request" style="margin-left:8px">Request a readiness check</a>
-    <p class="note" style="margin-top:14px">The demo room is a made-up landscaping company. All of its documents and numbers are synthetic.</p>
+{# ---------------- masthead ---------------- #}
+<section class="mast">
+  <div class="wrap mast-grid">
+    <div>
+      <div class="kicker">Sell-side preparation for owner-run businesses</div>
+      <h1>Every number in your sale package, tied to the tax return and the bank.</h1>
+      <p class="lede">Buyers and their lenders will check the seller's earnings against the tax returns and the bank
+        deposits. We do that check first, write down every difference we find, and tell you what a buyer will ask
+        about before they ask it.</p>
+      <p class="cta"><a class="btn" href="{{ url_for('home') }}">Open the demo data room</a>
+        <a class="btn ghost" href="#request">Request a readiness check</a></p>
+      <p class="note">The demo room holds a made-up landscaping company. Its documents and numbers are synthetic.</p>
+    </div>
+    <aside class="docket" aria-label="What we check">
+      <div class="docket-h">What we check</div>
+      <ol>
+        <li><span>Revenue per P&amp;L</span><span>against the tax return</span></li>
+        <li><span>Bank deposits</span><span>against reported revenue</span></li>
+        <li><span>Each add-back</span><span>against a document</span></li>
+        <li><span>Records on file</span><span>against a buyer's request list</span></li>
+        <li><span>Customers, contracts, lease</span><span>against what a buyer will worry about</span></li>
+      </ol>
+    </aside>
   </div>
 </section>
 
-<div class="wrap" style="padding-top:32px">
-  <h2>Who it's for</h2>
-  <div class="grid2" style="margin-bottom:32px">
-    <div class="panel"><h3>Business owners</h3>
-      <p class="muted" style="margin:0">Owners of businesses with roughly $1M to $10M in revenue who are thinking about selling
-        in the next few years and want their records to hold up in diligence.</p></div>
-    <div class="panel"><h3>Brokers and CPAs</h3>
-      <p class="muted" style="margin:0">Advisors preparing a client for market who want the earnings recast tied to source
-        documents before the listing goes out.</p></div>
+<div class="wrap">
+{# ---------------- Exhibit A ---------------- #}
+{% if ex %}
+<section class="exhibit" aria-labelledby="exa">
+  <div class="ex-head">
+    <div><div class="kicker">Exhibit A</div><h2 id="exa">Revenue tie-out, as the data room shows it</h2></div>
+    <div class="ex-meta">SYNTHETIC Hollins Creek Lawn &amp; Landscape (practice company)<br>
+      {{ ex.n_docs }} documents · records as of {{ ex.as_of.strftime('%B %d, %Y').replace(' 0', ' ') }}</div>
   </div>
-
-  <h2 id="how">What you get</h2>
-  <div class="grid3" style="margin-bottom:32px">
-    <div class="panel"><div class="num">1</div><h3>Financial tie-out</h3>
-      <p class="muted" style="margin:0">Revenue and profit for each year, checked against the tax returns and the bank
-        deposits. Every figure points to the document and line it came from.</p></div>
-    <div class="panel"><div class="num">2</div><h3>Add-back evidence binder</h3>
-      <p class="muted" style="margin:0">Each add-back to earnings listed with its supporting document. A person accepts or
-        rejects every one; nothing unsupported is counted.</p></div>
-    <div class="panel"><div class="num">3</div><h3>Sell-Ready Report</h3>
-      <p class="muted" style="margin:0">A readiness score, the issues a buyer will raise and how to fix them, what is still
-        missing, and an indicative value range from published sale data.</p></div>
+  <div class="table-scroll"><table class="ledger">
+    <thead><tr><th>FY</th><th>Source document</th><th class="r">Revenue per P&amp;L</th><th class="r">Per tax return</th><th class="r">Difference</th><th>Finding</th></tr></thead>
+    <tbody>
+    {% for r in ex.rows %}
+    <tr class="{{ r.cls }}"><td class="mono">{{ r.year }}</td><td>{{ r.source }}</td>
+      <td class="r mono">{{ '{:,.0f}'.format(r.pnl) if r.pnl is not none else '—' }}</td>
+      <td class="r mono">{{ '{:,.0f}'.format(r.tax) if r.tax is not none else '—' }}</td>
+      <td class="r mono">{% if r.diff is not none %}{{ '({:,.0f})'.format(-r.diff) if r.diff < 0 else '{:,.0f}'.format(r.diff) }}{% else %}—{% endif %}</td>
+      <td><span class="finding {{ r.cls }}">{{ r.note }}</span></td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <div class="footnotes">
+    <p>Two files for 2024 were both named “FINAL”. One agrees to the return to the dollar; the other is
+      ${{ '{:,.0f}'.format(-(ex.rows|selectattr('cls', 'equalto', 'bad')|map(attribute='diff')|first|default(0))) }} short. A buyer who is sent the wrong one stops trusting the rest.</p>
+    {% for b in ex.bank %}<p>FY{{ b.year }} bank deposits, {{ b.months }} months on file: {{ '{:,.0f}'.format(b.deposits) }},
+      {{ '{:+.1%}'.format(b.pct) }} against reported revenue for the same months, {{ 'within' if b.ok else 'outside' }} our ±15% tolerance.</p>{% endfor %}
+    <p>Computed by the Tieout pipeline from the practice company's files. In the demo room every figure links back to
+      the line it came from: <a href="{{ url_for('numbers', cid=ex.room.id) }}">3 Financial tie-out</a>.</p>
   </div>
+</section>
+{% endif %}
 
-  <h2>Pricing</h2>
-  <div class="panel" style="margin-bottom:32px;display:flex;gap:24px;align-items:center;flex-wrap:wrap">
-    <div style="font-size:32px;font-weight:700">${{ '{:,.0f}'.format(fee) }}</div>
-    <div class="muted" style="flex:1;min-width:240px">Flat fee per business, agreed before any work starts.
-      Pilot pricing while we work with our first clients.</div>
+{# ---------------- who ---------------- #}
+<section class="two" aria-label="Who it's for">
+  <div><div class="kicker">For owners</div>
+    <p>Businesses with roughly $1M to $10M in revenue, run by the person who built them, with a sale somewhere in the
+      next few years. You get a clear list of what is in order and what is not, while there is still time to fix it.</p></div>
+  <div><div class="kicker">For brokers and CPAs</div>
+    <p>Advisors taking a client to market who want the recast tied to source documents before the listing goes out,
+      without spending their own week reconciling QuickBooks exports.</p></div>
+</section>
+
+{# ---------------- process ---------------- #}
+<section id="how" aria-labelledby="how-h">
+  <h2 id="how-h" class="sec">How an engagement runs</h2>
+  <ol class="steps">
+    <li><span class="n">01</span><div><h3>NDA and request list</h3>
+      <p>We sign an NDA, then ask for three years of P&amp;Ls and tax returns, twelve months of bank statements, revenue by
+        customer, payroll by role, the lease and key contracts. We don't ask for Social Security numbers or personnel files.</p></div></li>
+    <li><span class="n">02</span><div><h3>Intake and redaction</h3>
+      <p>Files go into a private data room. Social Security, account, routing and card numbers are hidden on upload,
+        before anything is stored, and the original files are not kept.</p></div></li>
+    <li><span class="n">03</span><div><h3>Tie-out</h3>
+      <p>Revenue for each year is checked against the tax return and the bank deposits. Differences are listed with the
+        documents they came from, not smoothed over.</p></div></li>
+    <li><span class="n">04</span><div><h3>Add-backs</h3>
+      <p>Each proposed add-back is matched to a supporting document. A person accepts or rejects every one; anything
+        without support is left out of the earnings figure.</p></div></li>
+    <li><span class="n">05</span><div><h3>Sell-Ready Report</h3>
+      <p>You receive the report and a blind buyer summary. Nothing goes to anyone else until you approve it.</p></div></li>
+  </ol>
+</section>
+
+{# ---------------- report contents + fees ---------------- #}
+<section class="two" aria-label="Report contents and fees">
+  <div>
+    <h2 class="sec">Contents of the Sell-Ready Report</h2>
+    <ol class="toc">
+      <li><span>Summary and readiness score</span></li>
+      <li><span>Financial verification, year by year</span></li>
+      <li><span>Adjusted earnings and accepted add-backs</span></li>
+      <li><span>Diligence findings and recommended actions</span></li>
+      <li><span>Outstanding items</span></li>
+      <li><span>Next steps</span></li>
+    </ol>
+    <p class="note">Plus a two-page blind summary a broker can send to buyers, with names removed.</p>
   </div>
+  <div>
+    <h2 class="sec">Schedule of fees</h2>
+    <table class="fees">
+      <tr><td>Sell-ready package, per business<br><span class="note">Data room, tie-out, add-back binder, Sell-Ready Report, buyer summary</span></td>
+        <td class="r price">${{ '{:,.0f}'.format(fee) }}</td></tr>
+      <tr><td>Basis</td><td class="r">Flat fee, agreed before work starts</td></tr>
+      <tr><td>Status</td><td class="r">Pilot pricing</td></tr>
+    </table>
+    <p class="note">We don't find buyers, negotiate, take a percentage of the sale, or give legal or tax advice.</p>
+  </div>
+</section>
 
-  <h2 id="request">Request a readiness check</h2>
-  <div class="panel" style="max-width:680px">
-    <p class="muted" style="margin-top:0">Tell us a little about the business and we'll get back to you. Please don't send
-      any documents through this form; we sign an NDA before any records change hands.</p>
+{# ---------------- request form ---------------- #}
+<section id="request" class="request" aria-labelledby="req-h">
+  <div>
+    <h2 id="req-h" class="sec" style="border:0;padding:0">Request a readiness check</h2>
+    <p>Tell us about the business and we'll reply by email. Please don't attach documents here; records only change
+      hands after an NDA.</p>
+  </div>
+  <div class="panel">
     {% if error %}<div class="err" role="alert">{{ error }}</div>{% endif %}
     <form method="post" action="{{ url_for('request_check') }}">
       <div class="grid2">
@@ -68,7 +143,7 @@
       </div>
       <label for="heard_from">How did you hear about us?</label>
       <input type="text" id="heard_from" name="heard_from" maxlength="200" value="{{ form.get('heard_from', '') }}">
-      <label for="message">Anything we should know? <span class="muted" style="font-weight:400">(optional)</span></label>
+      <label for="message">Anything we should know? <span class="note">(optional)</span></label>
       <textarea id="message" name="message" rows="3" maxlength="2000">{{ form.get('message', '') }}</textarea>
       <div class="hp" aria-hidden="true"><label for="website">Leave this empty</label>
         <input type="text" id="website" name="website" tabindex="-1" autocomplete="off"></div>
@@ -78,5 +153,6 @@
       <p class="note" style="margin-bottom:0">We use these details only to reply to you.</p>
     </form>
   </div>
+</section>
 </div>
 {% endblock %}

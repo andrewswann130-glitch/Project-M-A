@@ -725,6 +725,33 @@ def test_31_vdr_pages_overview_activity_search():
           "/doc/8" in doc and "/doc/10" in doc and "CONFIDENTIAL" in doc and "View only" in doc)
 
 
+def test_32_exhibit_a_index_export_error_page_and_icon():
+    import csv as _csv
+    import io
+    _, web, d = _site(demo=True)
+    html = web.get("/").get_data(as_text=True)
+    check("32a. Exhibit A on the landing page is computed from the practice room: the 2024 P&L that is $12,650 short",
+          "Exhibit A" in html and "QB export FINAL v2.xlsx" in html and "(12,650)" in html
+          and "1,157,750" in html and "Does not agree to the return" in html)
+    _, web_local, _ = _site(demo=False)
+    check("32b. with no practice room (a fresh local install) the landing page still loads, without the exhibit",
+          web_local.get("/").status_code == 200 and "Exhibit A" not in web_local.get("/").get_data(as_text=True))
+    conn = store.connect(d / "intake.db")
+    cid = next(c["id"] for c in store.clients(conn) if c["name"] == "SYNTHETIC Hollins Creek Lawn")
+    conn.close()
+    r = web.get(f"/demo/c/{cid}/index.csv")
+    rows = list(_csv.DictReader(io.StringIO(r.get_data(as_text=True))))
+    check("32c. the document index exports as CSV, one row per document, numbered like the room",
+          r.status_code == 200 and len(rows) == 25 and rows[0]["index"] == "2.1.1"
+          and {"folder", "document", "status", "redactions"} <= set(rows[0]), f"{len(rows)} rows")
+    check("32d. the export is logged", "Exported document index" in web.get(f"/demo/c/{cid}/activity").get_data(as_text=True))
+    r = web.get("/no/such/page")
+    check("32e. unknown pages get the styled 404, not the server default",
+          r.status_code == 404 and "Page not found" in r.get_data(as_text=True) and "Tieout home" in r.get_data(as_text=True))
+    r = web.get("/favicon.svg")
+    check("32f. the site has its own icon", r.status_code == 200 and r.mimetype == "image/svg+xml" and b"<svg" in r.data)
+
+
 # ---------------------------------------------------------------------------
 # Pruitt Heating & Air (skips until the files are in the repo)
 # ---------------------------------------------------------------------------

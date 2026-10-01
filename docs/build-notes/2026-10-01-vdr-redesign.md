@@ -65,3 +65,24 @@ documents rather than software:
 
 One bug caught while checking it: the room name is an `h2`, so it picked up the small-caps label
 style and rendered in capitals. Fixed by exempting the room name and the buyer-summary headings.
+
+## Landing page as a brochure, index export, finishing touches (third pass)
+
+- **Landing page rewritten.** The old one was the standard template (big headline, three cards, a
+  button). Now: a masthead with a "What we check" docket; **Exhibit A**, the practice company's
+  revenue tie-out computed live by `tools/intake/exhibit.py` from the demo room (it shows the
+  second "FINAL" 2024 P&L that is $12,650 short of the return), with numbered footnotes; "How an
+  engagement runs" in five steps; the contents of the Sell-Ready Report with dotted leaders; a
+  schedule of fees (still read from `finance/build_model.py`). The exhibit is cached for five
+  minutes and is simply left out when there is no practice room (a fresh local install).
+- **Document index export** (`/demo/c/<id>/index.csv`, button on 2 Documents): one row per
+  document with its index number, folder, type, period, status, redactions, size and who added it.
+  The export is logged.
+- **Own icon** (`/favicon.svg`, a framed serif T with the brass rule), **styled 404 and 500 pages**,
+  and a **print stylesheet**: printing any data-room page drops the navigation and controls.
+- **CI:** a newer push now cancels the older queued run (`concurrency` in the workflow).
+
+Bugs caught while checking: the masthead inherited the 56px section margin and left a gap under
+the top bar; and with no practice room the nav still offered an "Exhibit A" link that went nowhere
+(test 32b). Both fixed. Test 32 covers the exhibit, the index export, the 404 page and the icon.
+69 pass, 3 Pruitt tests skip.

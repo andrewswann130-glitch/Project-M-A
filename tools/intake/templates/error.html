@@ -1,0 +1,11 @@
+{% extends "site.html" %}
+{% block title %}{{ title }} · Tieout{% endblock %}
+{% block body %}
+<div class="wrap" style="padding:72px 24px 40px">
+  <div class="kicker">Error {{ code }}</div>
+  <h1 style="font-size:34px;margin:0 0 12px">{{ title }}</h1>
+  <p class="lede" style="font-size:16px">{{ text }}</p>
+  <p class="cta"><a class="btn" href="{{ url_for('landing') }}">Tieout home</a>
+    <a class="btn ghost" href="{{ url_for('home') }}">Demo data room</a></p>
+</div>
+{% endblock %}

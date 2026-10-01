@@ -2,6 +2,7 @@
 {% from "_icons.html" import icon with context %}
 {% block title %}{{ 'Documents' if not folder else (folders|selectattr(0, 'equalto', folder)|first)[1] }} · {{ c.name }}{% endblock %}
 {% block actions %}
+  <a class="btn quiet" href="{{ url_for('index_csv', cid=c.id) }}" title="Download the document index as a spreadsheet (CSV)">{{ icon('download') }}Export index</a>
   {% if uploads_on %}<label class="btn" for="files" style="cursor:pointer">{{ icon('upload') }}Upload</label>
   {% else %}<span class="btn disabled" title="Uploads are switched off on the public demo">{{ icon('lock') }}Upload disabled</span>{% endif %}
 {% endblock %}

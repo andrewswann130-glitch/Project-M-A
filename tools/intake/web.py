@@ -21,7 +21,7 @@ from markupsafe import Markup, escape
 
 from pathlib import Path
 
-from . import (ai_assist, analysis, briefing, config, demo, economics, inquiries, pipeline, report,
+from . import (ai_assist, analysis, briefing, config, demo, economics, exhibit, inquiries, pipeline, report,
                requests_owner, scorecard, store)
 from .classify import DOC_TYPES
 from .valuation import INDUSTRY_CHOICES, TIEOUT_FEE
@@ -39,7 +39,7 @@ ACTION_LABELS = {"upload": "Uploaded", "view list": "Opened documents", "view fi
                  "export buyer summary": "Exported buyer summary", "export owner report": "Exported Sell-Ready Report",
                  "score against answer key": "Scored against answer key", "search": "Searched",
                  "export activity log": "Exported activity log", "view overview": "Opened overview",
-                 "upload refused (demo)": "Upload refused (demo)"}
+                 "upload refused (demo)": "Upload refused (demo)", "export index": "Exported document index"}
 TABS = [("about", "About"), ("client_page", "Files"), ("numbers", "Numbers"), ("addbacks", "Add-backs"),
         ("issues", "Issues"), ("value", "Value"), ("summary", "Buyer summary")]
 
@@ -636,21 +636,53 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
         conn.execute("SELECT 1").fetchone()
         return {"status": "ok", "demo_mode": cfg.demo_mode}, 200
 
+    # Exhibit A on the landing page is computed from the practice room, then kept for five
+    # minutes: the free server has a tenth of a CPU and the landing page is the busiest page.
+    exhibit_cache = {"at": 0.0, "ex": None}
+
+    def landing_exhibit():
+        import time as _t
+        if _t.monotonic() - exhibit_cache["at"] > 300:
+            try:
+                exhibit_cache["ex"] = exhibit.build(conn)
+            except Exception:          # never let the exhibit take the front page down
+                app.logger.exception("Exhibit A could not be built")
+                exhibit_cache["ex"] = None
+            exhibit_cache["at"] = _t.monotonic()
+        return exhibit_cache["ex"]
+
+    def render_landing(form, error, status=200):
+        m, _ = economics.model_inputs()
+        return render_template("landing.html", fee=m["fee"], roles=inquiries.ROLES, bands=inquiries.REVENUE_BANDS,
+                               form=form, error=error, ex=landing_exhibit()), status
+
     @app.get("/")
     def landing():
-        m, _ = economics.model_inputs()
-        return render_template("landing.html", fee=m["fee"], roles=inquiries.ROLES,
-                               bands=inquiries.REVENUE_BANDS, form={}, error=None)
+        return render_landing({}, None)
 
     @app.post("/request")
     def request_check():
         try:
             leads.add(request.form)
         except inquiries.InvalidInquiry as exc:
-            m, _ = economics.model_inputs()
-            return render_template("landing.html", fee=m["fee"], roles=inquiries.ROLES,
-                                   bands=inquiries.REVENUE_BANDS, form=request.form, error=str(exc)), 400
+            return render_landing(request.form, str(exc), 400)
         return redirect(url_for("thanks"))
+
+    # Square serif "T" in a frame: the same mark as the top bar.
+    FAVICON = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
+               '<rect width="64" height="64" fill="#12161d"/>'
+               '<rect x="8" y="8" width="48" height="48" fill="none" stroke="#fff" stroke-width="3"/>'
+               '<text x="32" y="45" text-anchor="middle" font-family="Georgia,serif" font-size="34" '
+               'font-weight="700" fill="#fff">T</text>'
+               '<rect x="8" y="58" width="48" height="3" fill="#a8822f"/></svg>')
+
+    @app.get("/favicon.svg")
+    def favicon():
+        return Response(FAVICON, mimetype="image/svg+xml", headers={"Cache-Control": "public, max-age=86400"})
+
+    @app.get("/favicon.ico")
+    def favicon_ico():
+        return redirect(url_for("favicon"), 301)
 
     @app.get("/thanks")
     def thanks():
@@ -672,6 +704,41 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
         return render_template("admin_inquiries.html", real=leads.list(is_test=False),
                                test=leads.list(is_test=True), roles=inquiries.ROLES,
                                bands=inquiries.REVENUE_BANDS, backend=leads.backend)
+
+    # ---------- document index export (every VDR has one) ----------
+    @app.get("/demo/c/<int:cid>/index.csv")
+    def index_csv(cid):
+        c = load(cid)
+        if (r := need_name()):
+            return r
+        import csv
+        import io
+        a = analysis.run(conn, cid, as_of_date())
+        buf = io.StringIO()
+        w = csv.writer(buf)
+        w.writerow(["index", "folder", "document", "type", "period", "status", "redactions", "size_kb",
+                    "added_utc", "added_by"])
+        for fx, fname, types in FOLDERS:
+            for n, d in enumerate([x for x in a["docs"] if x["doc_type"] in types], 1):
+                status = "Needs review" if d["needs_human"] else ("Duplicate" if d["duplicate_of"] else "Filed")
+                period = ", ".join(d["months"]) or ", ".join(map(str, d["years"])) or (d.get("lease_end") or "")
+                w.writerow([f"{fx}.{n}", f"{fx} {fname}", d["original_name"], DOC_TYPES[d["doc_type"]], period,
+                            status, sum(d["redactions"].values()), round(d["bytes"] / 1024, 1),
+                            d["uploaded_at"], d["uploaded_by"]])
+        store.log(conn, who(), "export index", cid, detail=f"{len(a['docs'])} documents")
+        slug = re.sub(r"[^A-Za-z0-9]+", "_", c["name"]).strip("_")
+        return Response(buf.getvalue(), mimetype="text/csv",
+                        headers={"Content-Disposition": f'attachment; filename="Index_{slug}.csv"'})
+
+    @app.errorhandler(404)
+    def not_found(_):
+        return render_template("error.html", code=404, title="Page not found",
+                               text="That page isn't here. It may have moved when the data room was reorganized."), 404
+
+    @app.errorhandler(500)
+    def server_error(_):
+        return render_template("error.html", code=500, title="Something went wrong on our side",
+                               text="The error has been logged. Try again in a minute."), 500
 
     @app.errorhandler(413)
     def too_big(_):
