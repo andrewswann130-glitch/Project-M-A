@@ -12,6 +12,11 @@
     DATA_DIR           folder for the SQLite files (intake.db, inquiries.db). Default: intake/.
     PORT               port to listen on. Render sets it; locally 5050.
     ADMIN_PASSWORD     password for /admin/inquiries. If unset, the admin page is switched off.
+    SECURE_COOKIES     "true" to send session cookies over HTTPS only. On automatically in DEMO_MODE
+                       (the hosted site is HTTPS); off locally so http://127.0.0.1 still works.
+    DEMO_STAFF_PASSWORD, DEMO_OWNER_PASSWORD
+                       passwords for the demo logins created in DEMO_MODE (see README). Defaults are
+                       documented there; set your own on any server people outside the team can reach.
     DATABASE_URL       Postgres for website inquiries (Neon). If unset, inquiries go to
                        DATA_DIR/inquiries.db. Use Postgres anywhere the disk is wiped on
                        redeploy (Render free), or inquiries are lost.
@@ -40,6 +45,9 @@ class Settings:
     port: int
     admin_password: str | None
     database_url: str | None
+    secure_cookies: bool = False
+    demo_staff_password: str = "tieout-demo-staff"
+    demo_owner_password: str = "hollins-demo-owner"
 
 
 def load() -> Settings:
@@ -53,4 +61,7 @@ def load() -> Settings:
         port=int(os.environ.get("PORT") or 5050),
         admin_password=os.environ.get("ADMIN_PASSWORD") or None,
         database_url=os.environ.get("DATABASE_URL") or None,
+        secure_cookies=_flag("SECURE_COOKIES") or _flag("DEMO_MODE"),
+        demo_staff_password=os.environ.get("DEMO_STAFF_PASSWORD") or "tieout-demo-staff",
+        demo_owner_password=os.environ.get("DEMO_OWNER_PASSWORD") or "hollins-demo-owner",
     )

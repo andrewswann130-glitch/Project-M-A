@@ -1,0 +1,99 @@
+{% extends "room.html" %}
+{% from "_icons.html" import icon with context %}
+{% block title %}Client portal · {{ c.name }}{% endblock %}
+{% block heading %}Client portal{% endblock %}
+{% block actions %}
+  <form method="post" action="{{ url_for('view_as_client', cid=c.id) }}"><button class="quiet">{{ icon('eye') }}View as client</button></form>
+  <a class="btn quiet" href="{{ url_for('checklist_admin', cid=c.id) }}">{{ icon('check2') }}Owner checklist</a>
+  <a class="btn quiet" href="{{ url_for('releases_admin', cid=c.id) }}">{{ icon('upload') }}Releases</a>
+{% endblock %}
+{% block room %}
+{% if invite_link %}
+<div class="flash">{{ icon('info') }}<span><b>Invitation created.</b> This link is shown once (only a fingerprint of it is stored).
+  It's also in the outbox below. It works once and expires in 7 days:<br>
+  <code style="user-select:all;word-break:break-all">{{ invite_link }}</code></span></div>
+{% endif %}
+
+<div class="kpis">
+  <div class="kpi"><div class="k">New uploads</div><div class="v">{{ new_files|length }}</div>
+    <div class="d">{{ 'since you last looked, ' ~ last_seen[:16].replace('T', ' ') ~ ' UTC' if last_seen else 'first visit to this page' }}</div></div>
+  <div class="kpi"><div class="k">Waiting on owner</div><div class="v">{{ waiting|length }}</div><div class="d">questions sent, not answered</div></div>
+  <div class="kpi"><div class="k">Owner replies</div><div class="v">{{ unanswered|length }}</div><div class="d">waiting for our response</div></div>
+  <div class="kpi"><div class="k">Owner-proposed add-backs</div><div class="v">{{ proposed|length }}</div><div class="d">to review in section 4</div></div>
+</div>
+
+<div class="grid">
+  <div class="box flush">
+    <div class="panelhead"><span>New uploads</span><span class="muted">{{ files|length }} active owner file{{ '' if files|length == 1 else 's' }}</span></div>
+    <table>
+      <tr><th>File</th><th>Checklist item</th><th>Sent</th></tr>
+      {% for f in new_files[:12] %}
+      <tr><td><a href="{{ url_for('staff_file', cid=c.id, fid=f.id) }}">{{ f.original_name }}</a>{% if f.version > 1 %} <span class="tag">v{{ f.version }}</span>{% endif %}</td>
+        <td class="muted">{{ items[f.item_id].label if f.item_id in items else 'Not tagged' }}{% if f.year %} · {{ f.year }}{% endif %}</td>
+        <td class="muted" style="white-space:nowrap">{{ f.uploaded_at|ago }}<br>{{ f.uploaded_by }}</td></tr>
+      {% else %}<tr><td colspan="3" class="muted">Nothing new.</td></tr>{% endfor %}
+    </table>
+  </div>
+  <div class="box flush">
+    <div class="panelhead"><span>Questions</span><a href="{{ url_for('requests', cid=c.id) }}">Section 8</a></div>
+    <table>
+      <tr><th>Question</th><th class="num">Waiting</th></tr>
+      {% for r in unanswered %}<tr><td><a href="{{ url_for('requests', cid=c.id) }}#q{{ r.id }}">{{ r.client_text }}</a>
+        <br><span class="st info">Owner replied {{ r.last.created_at|ago }}</span></td><td class="num">reply due</td></tr>{% endfor %}
+      {% for r in waiting %}<tr><td><a href="{{ url_for('requests', cid=c.id) }}#q{{ r.id }}">{{ r.client_text }}</a></td>
+        <td class="num {{ 'bad' if r.days and r.days >= 7 }}">{{ r.days }} day{{ '' if r.days == 1 else 's' }}</td></tr>{% endfor %}
+      {% if not waiting and not unanswered %}<tr><td colspan="2" class="muted">No open questions.</td></tr>{% endif %}
+    </table>
+  </div>
+</div>
+
+{% if proposed %}
+<div class="box flush" style="margin-top:16px">
+  <div class="panelhead"><span>Owner-proposed add-backs</span><a href="{{ url_for('addbacks', cid=c.id) }}">Review in section 4</a></div>
+  <table><tr><th>Year</th><th>Expense</th><th class="num">Amount</th><th>Owner's explanation</th></tr>
+    {% for x in proposed %}<tr><td>{{ x.year }}</td><td>{{ x.label }}</td><td class="num">{{ x.amount|money }}</td><td class="muted">{{ x.source }}</td></tr>{% endfor %}
+  </table>
+</div>
+{% endif %}
+
+<div class="grid" style="margin-top:16px">
+  <div class="box">
+    <div class="panelhead"><span>Owner accounts</span></div>
+    {% for o in owners %}<p style="margin:0 0 6px"><b>{{ o.name }}</b> · {{ o.email }}<br><span class="muted">Last sign-in: {{ o.last_login|ago if o.last_login else 'never' }}</span></p>
+    {% else %}<p class="muted">No owner has a login yet.</p>{% endfor %}
+    <form method="post" action="{{ url_for('invite', cid=c.id) }}" style="margin-top:12px">
+      <label class="f" for="iname">Invite an owner</label>
+      <div class="row"><input type="text" id="iname" name="name" placeholder="Full name" required style="flex:1;min-width:140px">
+        <input type="text" name="email" placeholder="Email" required style="flex:1;min-width:160px">
+        <button>Create invitation</button></div>
+      <p class="caption">One-time link, valid 7 days. The owner chooses their own password. There is no public sign-up.</p>
+    </form>
+    {% if invites %}<table style="margin-top:10px"><tr><th>Invited</th><th>Status</th><th></th></tr>
+      {% for i in invites[:6] %}<tr><td>{{ i.name }}<br><span class="muted">{{ i.email }}</span></td>
+        <td class="muted">{{ 'Used ' ~ i.used_at[:10] if i.used_at else ('Revoked' if i.revoked_at else 'Expires ' ~ i.expires_at[:10]) }}</td>
+        <td>{% if not i.used_at and not i.revoked_at %}<form method="post" action="{{ url_for('revoke_invite', cid=c.id, iid=i.id) }}"><button class="quiet" style="font-size:12px;padding:3px 9px">Revoke</button></form>{% endif %}</td></tr>{% endfor %}
+    </table>{% endif %}
+  </div>
+  <div class="box flush">
+    <div class="panelhead"><span>Outbox</span><span class="muted">not sent: no email provider yet</span></div>
+    <table><tr><th>To</th><th>Subject</th><th>When</th></tr>
+      {% for m in outbox %}<tr><td class="muted">{{ m.to_email }}</td><td><details><summary style="color:var(--ink)">{{ m.subject }}</summary><pre class="email" style="margin-top:6px">{{ m.body }}</pre></details></td><td class="muted" style="white-space:nowrap">{{ m.created_at|ago }}</td></tr>
+      {% else %}<tr><td colspan="3" class="muted">Empty.</td></tr>{% endfor %}
+    </table>
+  </div>
+</div>
+
+<div class="box flush" style="margin-top:16px">
+  <div class="panelhead"><span>All owner files, including withdrawn and replaced</span><span class="muted">purging deletes the original for good</span></div>
+  <table><tr><th>File</th><th>Version</th><th>State</th><th>Sent</th><th style="width:230px"></th></tr>
+    {% for f in all_files %}
+    <tr><td>{% if f.stored_path %}<a href="{{ url_for('staff_file', cid=c.id, fid=f.id) }}">{{ f.original_name }}</a>{% else %}{{ f.original_name }}{% endif %}</td>
+      <td>{{ f.version }}</td>
+      <td>{% if f.purged_at %}<span class="st bad">Purged {{ f.purged_at[:10] }} by {{ f.purged_by }}</span>{% elif f.withdrawn_at %}<span class="st warn">Withdrawn by owner</span>{% elif f.superseded_at %}<span class="st">Replaced</span>{% else %}<span class="st ok">Active</span>{% endif %}</td>
+      <td class="muted" style="white-space:nowrap">{{ f.uploaded_at[:10] }} · {{ f.uploaded_by }}</td>
+      <td>{% if not f.purged_at %}<form method="post" action="{{ url_for('purge_file', cid=c.id, fid=f.id) }}" class="row" style="gap:4px;flex-wrap:nowrap">
+        <input type="text" name="confirm" placeholder="type PURGE" size="10" aria-label="Type PURGE to confirm"><button class="quiet" style="font-size:12px;padding:3px 9px">Purge</button></form>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="5" class="muted">No owner files.</td></tr>{% endfor %}
+  </table>
+</div>
+{% endblock %}

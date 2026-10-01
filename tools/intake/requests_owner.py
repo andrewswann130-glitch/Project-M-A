@@ -51,13 +51,16 @@ def auto(a: dict) -> list[dict]:
 def merged(a: dict, rows: dict[str, dict]) -> list[dict]:
     """Auto requests + typed-in ones, each with its saved status."""
     out = []
+    def portal(saved):   # client-portal fields: sent to the owner? in what words?
+        return {"id": saved.get("id"), "sent_at": saved.get("sent_at"), "client_text": saved.get("client_text")}
     for r in auto(a):
         saved = rows.get(r["key"], {})
-        out.append({**r, "status": saved.get("status", "open"), "who": saved.get("who"), "at": saved.get("at")})
+        out.append({**r, "status": saved.get("status", "open"), "who": saved.get("who"), "at": saved.get("at"),
+                    **portal(saved)})
     for key, row in rows.items():
         if row["source"] == "manual":
             out.append({"key": key, "text": row["text"], "why": "Added by hand", "source": "manual",
-                        "status": row["status"], "who": row["who"], "at": row["at"]})
+                        "status": row["status"], "who": row["who"], "at": row["at"], **portal(row)})
     order = {s: i for i, s in enumerate(STATUSES)}
     return sorted(out, key=lambda r: order.get(r["status"], 0))
 

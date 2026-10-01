@@ -13,13 +13,12 @@
     <div class="d">{{ clients|selectattr('is_synthetic')|list|length }} practice</div></div>
   <div class="kpi"><div class="k">{{ icon('file') }}Documents</div><div class="v">{{ clients|sum(attribute='n_docs') }}</div><div class="d">across all rooms</div></div>
   <div class="kpi"><div class="k">{{ icon('shield') }}Safeguards</div><div class="v" style="font-size:14px;font-weight:600;margin-top:8px">Redaction on upload</div>
-    <div class="d">Originals not retained · views logged</div></div>
+    <div class="d">Originals behind sign-in · every view logged</div></div>
 </div>
 
 <div class="toolbar">
   <span class="search">{{ icon('search') }}<input type="search" id="rq" placeholder="Filter rooms" aria-label="Filter rooms"></span>
   <span class="grow"></span>
-  {% if not who %}<span class="muted">Sign in (top right) to create a room.</span>{% endif %}
   <form method="post" action="{{ url_for('new_client') }}" class="row">
     <input type="text" name="name" placeholder="{{ 'SYNTHETIC Practice Co' if demo_mode else 'Business name (SYNTHETIC for practice)' }}" size="34" required aria-label="New data room name">
     <button>{{ icon('plus') }}New data room</button>

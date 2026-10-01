@@ -19,7 +19,8 @@
       <button class="vb" type="button" data-z="1" title="Larger text">{{ icon('zin') }}</button>
       <span style="margin-left:auto;display:inline-flex;gap:8px;align-items:center">
         <span title="This is the redacted text layer. The original file was not kept.">{{ icon('eye') }} View only · redacted text</span>
-        <span class="vb" aria-disabled="true" title="Originals are not retained, so there is nothing to download">{{ icon('download') }}</span>
+        {% if d.owner_file_id %}<a class="vb" href="{{ url_for('staff_file', cid=c.id, fid=d.owner_file_id) }}" title="Download the original the owner uploaded (logged)">{{ icon('download') }}</a>
+        {% else %}<span class="vb" aria-disabled="true" title="Uploaded by staff: only the redacted text is kept">{{ icon('download') }}</span>{% endif %}
       </span>
     </div>
     <div class="viewer">

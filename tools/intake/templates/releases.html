@@ -1,0 +1,28 @@
+{% extends "room.html" %}
+{% from "_icons.html" import icon with context %}
+{% block title %}Releases · {{ c.name }}{% endblock %}
+{% block heading %}Releases to the owner{% endblock %}
+{% block actions %}<a class="btn quiet" href="{{ url_for('client_admin', cid=c.id) }}">{{ icon('grid') }}Client portal</a>{% endblock %}
+{% block room %}
+<p class="explain">The owner sees nothing from sections 3, 5, 6 or 9 until you release it. Releasing saves that exact version: later
+  changes in the room don't change what the owner already has. Un-release removes it from the portal at once.</p>
+<div class="box">
+  <div class="panelhead"><span>Release now</span></div>
+  <form method="post" action="{{ url_for('release_create', cid=c.id) }}" class="row">
+    <select name="kind" aria-label="What to release">{% for k, v in kinds.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+    <button onclick="return confirm('Release this to the owner? They will be notified.')">{{ icon('upload') }}Release to owner</button>
+  </form>
+  <p class="caption">Expense review results show the owner Accepted / Not included for each expense they proposed. Your reasoning stays internal.</p>
+</div>
+<div class="box flush">
+  <table>
+    <tr><th>Deliverable</th><th>Released</th><th>State</th><th></th></tr>
+    {% for r in releases %}
+    <tr><td>{% if r.stored_path %}<a href="{{ url_for('release_file', cid=c.id, rid=r.id) }}">{{ r.title }}</a>{% else %}{{ r.title }}{% endif %}</td>
+      <td class="muted">{{ r.released_at[:16].replace('T', ' ') }} · {{ r.released_by }}</td>
+      <td>{% if r.unreleased_at %}<span class="st">Un-released {{ r.unreleased_at[:10] }}</span>{% else %}<span class="st ok">Visible to owner</span>{% endif %}</td>
+      <td>{% if not r.unreleased_at %}<form method="post" action="{{ url_for('release_withdraw', cid=c.id, rid=r.id) }}"><button class="quiet" style="font-size:12px;padding:3px 9px">Un-release</button></form>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="4" class="muted">Nothing released yet. The owner's Reports page is empty.</td></tr>{% endfor %}
+  </table>
+</div>
+{% endblock %}

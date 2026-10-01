@@ -1,0 +1,79 @@
+{% extends "portal/base.html" %}
+{% block title %}Send documents{% endblock %}
+{% block body %}
+<h1>{% if replace %}Replace “{{ replace.name }}”{% else %}Send documents{% endif %}</h1>
+<p class="lead">PDF, photos, Excel, CSV or Word. Up to {{ max_mb }} MB each. A clear phone photo of a paper page is fine.</p>
+
+{% if blocked %}
+<div class="card" style="border-left:4px solid var(--brass)"><b>Not quite yet.</b><p style="margin:6px 0 0">{{ blocked }}</p>
+  <p class="muted" style="margin:10px 0 0">Questions? <a href="mailto:{{ contact.email }}">{{ contact.email }}</a></p></div>
+{% else %}
+<form method="post" action="{{ url_for('portal_upload_post') }}" enctype="multipart/form-data" id="up">
+  {% if replace %}<input type="hidden" name="replace" value="{{ replace.id }}">{% endif %}
+  <label class="drop" id="drop" for="files">
+    <b style="font-size:19px">Tap to choose files</b><br>
+    <span class="muted">or drag them here from your computer</span>
+    <input type="file" id="files" name="files" multiple accept="{{ accept }}" style="display:block;margin:14px auto 0;max-width:100%">
+  </label>
+
+  <div id="rows" hidden>
+    <h2>Tell us what each file is</h2>
+    <p class="muted">We made a guess from each file name. Please check it.</p>
+    <div id="rowlist"></div>
+  </div>
+
+  <noscript>
+    <label for="item">Which item is this for?</label>
+    <select name="item" id="item"><option value="">Not sure</option>
+      {% for i in items %}<option value="{{ i.id }}" {{ 'selected' if pre == i.id }}>{{ i.label }}</option>{% endfor %}</select>
+    <label for="year">Which year? <span class="hint">(if it covers one year)</span></label>
+    <input type="number" name="year" id="year" min="1990" max="{{ this_year }}" placeholder="e.g. {{ this_year - 1 }}">
+  </noscript>
+
+  <p style="margin-top:24px"><button id="go" disabled>Send</button>
+    <a class="btn quiet" href="{{ url_for('portal_documents') }}" style="margin-left:8px">Cancel</a></p>
+</form>
+
+<template id="rowtpl">
+  <div class="card" style="padding:14px 16px">
+    <b class="fname" style="overflow-wrap:anywhere"></b>
+    <div class="grid2">
+      <div><label>Which item is this?</label><select class="item"><option value="">Not sure</option>
+        {% for i in items %}<option value="{{ i.id }}">{{ i.label }}</option>{% endfor %}</select></div>
+      <div><label>Which year?</label><input type="number" class="year" min="1990" max="{{ this_year }}" placeholder="If it covers one year"></div>
+    </div>
+  </div>
+</template>
+<script>
+(() => {
+  const input = document.getElementById('files'), drop = document.getElementById('drop'), go = document.getElementById('go');
+  const rows = document.getElementById('rows'), list = document.getElementById('rowlist'), tpl = document.getElementById('rowtpl');
+  const preItem = {{ (replace_item or pre or 'null')|tojson }}, replacing = {{ 'true' if replace else 'false' }};
+  async function build() {
+    const files = [...input.files]; list.innerHTML = ''; go.disabled = !files.length;
+    rows.hidden = !files.length || replacing;
+    let guesses = [];
+    try {
+      const r = await fetch('{{ url_for("portal_upload_guess") }}', {method: 'POST', headers: {'Content-Type': 'application/json',
+        'X-CSRF-Token': '{{ csrf_token() }}'}, body: JSON.stringify({names: files.map(f => f.name)})});
+      if (r.ok) guesses = await r.json();
+    } catch (e) {}
+    files.forEach((f, n) => {
+      const row = tpl.content.cloneNode(true), g = guesses[n] || {};
+      row.querySelector('.fname').textContent = f.name;
+      const item = row.querySelector('.item'), year = row.querySelector('.year');
+      item.name = 'item_' + n; year.name = 'year_' + n;
+      item.value = preItem || g.item_id || ''; if (g.year) year.value = g.year;
+      list.appendChild(row);
+    });
+    go.textContent = files.length > 1 ? 'Send ' + files.length + ' files' : 'Send';
+  }
+  input.addEventListener('change', build);
+  ['dragenter', 'dragover'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove('over'); }));
+  drop.addEventListener('drop', ev => { input.files = ev.dataTransfer.files; build(); });
+  document.getElementById('up').addEventListener('submit', () => { go.disabled = true; go.textContent = 'Sending…'; });
+})();
+</script>
+{% endif %}
+{% endblock %}

@@ -12,6 +12,8 @@ Pages for each business (the tabs across the top), in the order the work happens
 from __future__ import annotations
 
 import os
+
+import click
 import re
 from datetime import date
 
@@ -21,8 +23,11 @@ from markupsafe import Markup, escape
 
 from pathlib import Path
 
-from . import (ai_assist, analysis, briefing, config, demo, economics, exhibit, inquiries, pipeline, report,
-               requests_owner, scorecard, store)
+from flask_login import current_user, login_user, logout_user
+
+from . import (ai_assist, analysis, auth, briefing, config, demo, economics, exhibit, inquiries, notify, pipeline,
+               portal, portal_db, report, requests_owner, scorecard, staff_portal, store)
+from .auth import access
 from .classify import DOC_TYPES
 from .valuation import INDUSTRY_CHOICES, TIEOUT_FEE
 
@@ -49,7 +54,8 @@ SECTIONS = [("about", "1", "Business overview"), ("client_page", "2", "Documents
             ("issues", "5", "Diligence issues"), ("value", "6", "Valuation"), ("summary", "7", "Buyer summary"),
             ("requests", "8", "Requests to owner"), ("owner_report", "9", "Owner report")]
 # Team-only pages under "Room" in the index
-ROOM_PAGES = [("activity", "Activity log"), ("time", "Time & economics"), ("score", "Test scorecard")]
+ROOM_PAGES = [("client_admin", "Client portal"), ("checklist_admin", "Owner checklist"), ("releases_admin", "Releases"),
+              ("activity", "Activity log"), ("time", "Time & economics"), ("score", "Test scorecard")]
 # Pages outside the numbered index: (endpoint, title) for breadcrumbs and headings
 OTHER_PAGES = {"overview": "Overview", "search": "Search"}
 # Folders under 2 Documents: (index, name, document types that go in it)
@@ -64,14 +70,26 @@ FILE_BADGES = {"pdf": "pdf", "xlsx": "xls", "xlsm": "xls", "xls": "xls", "csv": 
 def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
     """db_path / settings are for tests; normally everything comes from env vars (config.py)."""
     cfg = settings or config.load()
-    app = Flask(__name__)
+    # static_folder=None: nothing on disk is ever served directly. Uploaded originals are only
+    # readable through the auth-checked download routes.
+    app = Flask(__name__, static_folder=None)
     app.secret_key = cfg.secret_key
-    app.config["MAX_CONTENT_LENGTH"] = 60 * 1024 * 1024   # 60 MB per upload batch
+    app.config.update(
+        MAX_CONTENT_LENGTH=60 * 1024 * 1024,           # 60 MB per upload batch (25 MB per file, uploads.py)
+        SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
+        SESSION_COOKIE_SECURE=cfg.secure_cookies, REMEMBER_COOKIE_SECURE=cfg.secure_cookies,
+        REMEMBER_COOKIE_HTTPONLY=True, CSRF_ENABLED=True)
     db_path = Path(db_path or os.environ.get("INTAKE_DB") or cfg.data_dir / "intake.db")
     conn = store.connect(db_path)
+    app.url_map.converters["room"] = auth.room_converter(conn)
+    auth.init_login(app, conn)
+    limiter = auth.RateLimiter()
+    app.before_request(auth.check_csrf)
+    app.before_request(lambda: auth.enforce(conn))
+    app.after_request(auth.inject_csrf)
     leads = inquiries.Store(cfg.database_url, db_path.parent)
     if cfg.demo_mode:
-        demo.seed(conn)
+        demo.seed_portal(conn, cfg.data_dir, cfg.demo_staff_password, cfg.demo_owner_password)
     app.config["TIEOUT"] = cfg
 
     # ---------- little display helpers used by the templates ----------
@@ -156,9 +174,8 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
         return "-" if v is None else (f"{v:+.0%}" if signed else f"{v:.0%}")
 
     def who() -> str | None:
-        # On the public demo nobody has to sign in; visitors are logged as "Demo visitor"
-        # unless they type a name.
-        return session.get("who") or ("Demo visitor" if cfg.demo_mode else None)
+        # The signed-in person: stamped on every log entry and watermark.
+        return auth.display_name()
 
     @app.context_processor
     def globals_():
@@ -169,10 +186,11 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
                 "section_of": lambda ep: next((x for x in SECTIONS if x[0] == ep), None)
                 or next(((e, "", l) for e, l in ROOM_PAGES if e == ep), None)
                 or ((ep, "", OTHER_PAGES[ep]) if ep in OTHER_PAGES else SECTIONS[1]),
-                "rooms": store.clients(conn),
+                "rooms": store.clients(conn) if current_user.is_authenticated and current_user.is_staff else [],
                 "industries": INDUSTRY_CHOICES, "fee_pct": TIEOUT_FEE, "action_labels": ACTION_LABELS,
                 "demo_mode": cfg.demo_mode,
-                "uploads_on": not cfg.demo_mode or cfg.demo_allow_uploads}
+                "uploads_on": not cfg.demo_mode or cfg.demo_allow_uploads,
+                "csrf_token": auth.csrf_token, "me": current_user}
 
     def as_of_date() -> date:
         raw = request.args.get("as_of", "")
@@ -199,24 +217,82 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
         return render_template(template, c=c, a=a, active=active, as_of=a["as_of"], **extra)
 
     def need_name():
-        if not who():
-            flash("Type your name first so we know who's doing what.")
-            return redirect(url_for("home"))
+        # Kept so the room views read the same; signing in is now enforced by @access before any view runs.
         return None
 
     # ---------- home ----------
     @app.get("/demo")
+    @access("staff")
     def home():
         return render_template("home.html", clients=store.clients(conn))
 
-    @app.post("/demo/me")
-    def set_me():
-        name = request.form.get("who", "").strip()
-        if name:
-            session["who"] = name[:60]
-        return redirect(request.form.get("next") or url_for("home"))
+    # ---------- sign in / sign out / invitations ----------
+    def safe_next(target: str | None, fallback: str) -> str:
+        return target if target and target.startswith("/") and not target.startswith("//") else fallback
+
+    @app.route("/login", methods=["GET", "POST"])
+    @access("public")
+    def login():
+        if request.method == "GET":
+            return render_template("login.html", error=None, email="", next=request.args.get("next") or "")
+        email = (request.form.get("email") or "").strip().lower()
+        keys = ("ip:" + auth.client_ip(), "email:" + email)
+        if limiter.blocked(*keys):
+            store.log(conn, email or "?", "login blocked (rate limit)", detail=auth.client_ip())
+            return render_template("login.html", error="Too many attempts. Wait 15 minutes and try again.",
+                                   email=email, next=request.form.get("next") or ""), 429
+        row = auth.verify(conn, email, request.form.get("password") or "")
+        if not row:
+            limiter.fail(*keys)
+            store.log(conn, email or "?", "login failed", detail=auth.client_ip())
+            return render_template("login.html", error="That email and password don't match.", email=email,
+                                   next=request.form.get("next") or ""), 401
+        limiter.clear(*keys)
+        session.clear()                                   # new session id on sign-in
+        login_user(auth.User(row))
+        conn.execute("UPDATE users SET last_login=? WHERE id=?", (portal_db.now(), row["id"]))
+        conn.commit()
+        store.log(conn, row["name"], "login", row["client_id"])
+        if row["role"] == "owner":
+            return redirect(url_for("portal_home"))
+        return redirect(safe_next(request.form.get("next"), url_for("home")))
+
+    @app.post("/logout")
+    @access("public")
+    def logout():
+        if current_user.is_authenticated:
+            store.log(conn, current_user.name, "logout", current_user.client_id)
+        logout_user()
+        session.clear()
+        return redirect(url_for("login"))
+
+    @app.route("/invite/<token>", methods=["GET", "POST"])
+    @access("public")
+    def accept_invite(token):
+        inv = portal_db.invite_by_token(conn, token)
+        problem = portal_db.invite_problem(inv)
+        if problem:
+            return render_template("invite.html", error=problem, inv=None), 410 if inv else 404
+        c = store.client(conn, inv["client_id"])
+        if request.method == "GET":
+            return render_template("invite.html", error=None, inv=inv, room=c["name"])
+        pw = request.form.get("password") or ""
+        bad = auth.password_problem(pw, request.form.get("confirm"))
+        if bad:
+            return render_template("invite.html", error=bad, inv=inv, room=c["name"]), 400
+        try:
+            uid = portal_db.use_invite(conn, inv, auth.hash_password(pw))
+        except ValueError:
+            return render_template("invite.html", error="This invitation can't be used. Ask Tieout for a new one.",
+                                   inv=None), 409
+        logout_user()
+        session.clear()
+        login_user(auth.User(portal_db.user_by_id(conn, uid)))
+        store.log(conn, inv["name"], "invite accepted", inv["client_id"], detail=inv["email"])
+        return redirect(url_for("portal_home"))
 
     @app.post("/demo/clients")
+    @access("staff")
     def new_client():
         if (r := need_name()):
             return r
@@ -232,7 +308,8 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
         return redirect(url_for("about", cid=cid))
 
     # ---------- About ----------
-    @app.route("/demo/c/<int:cid>/about", methods=["GET", "POST"])
+    @app.route("/demo/c/<room:cid>/about", methods=["GET", "POST"])
+    @access("staff")
     def about(cid):
         load(cid)
         if (r := need_name()):
@@ -251,7 +328,8 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
         return page("about.html", cid, "about")
 
     # ---------- Overview (room dashboard) ----------
-    @app.get("/demo/c/<int:cid>/overview")
+    @app.get("/demo/c/<room:cid>/overview")
+    @access("staff")
     def overview(cid):
         load(cid)
         if (r := need_name()):
@@ -266,7 +344,8 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
                  and (not f_q or f_q in " ".join(str(x.get(k) or "") for k in ("detail", "original_name", "who", "action")).lower())]
         return rows, shown, dict(who=f_who, action=f_act, q=request.args.get("q", ""))
 
-    @app.get("/demo/c/<int:cid>/activity")
+    @app.get("/demo/c/<room:cid>/activity")
+    @access("staff")
     def activity(cid):
         load(cid)
         if (r := need_name()):
@@ -275,7 +354,8 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
         return page("activity.html", cid, "activity", rows=shown, total=len(rows), filters=filters,
                     people=sorted({x["who"] for x in rows}), actions=sorted({x["action"] for x in rows}))
 
-    @app.get("/demo/c/<int:cid>/activity.csv")
+    @app.get("/demo/c/<room:cid>/activity.csv")
+    @access("staff")
     def activity_csv(cid):
         c = load(cid)
         if (r := need_name()):
@@ -294,7 +374,8 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
                         headers={"Content-Disposition": f'attachment; filename="Activity_{slug}.csv"'})
 
     # ---------- Search (document names and redacted text) ----------
-    @app.get("/demo/c/<int:cid>/search")
+    @app.get("/demo/c/<room:cid>/search")
+    @access("staff")
     def search(cid):
         load(cid)
         if (r := need_name()):
@@ -319,7 +400,8 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
         return page("search.html", cid, "search", q=q, hits=hits)
 
     # ---------- Files ----------
-    @app.get("/demo/c/<int:cid>")
+    @app.get("/demo/c/<room:cid>")
+    @access("staff")
     def client_page(cid):
         load(cid)
         if (r := need_name()):
@@ -327,7 +409,8 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
         store.log(conn, who(), "view list", cid)
         return page("client.html", cid, "client_page", log=store.access_log(conn, cid))
 
-    @app.post("/demo/c/<int:cid>/upload")
+    @app.post("/demo/c/<room:cid>/upload")
+    @access("staff")
     def upload(cid):
         c = load(cid)
         if (r := need_name()):
@@ -360,7 +443,8 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
         flash(msg)
         return redirect(url_for("client_page", cid=cid))
 
-    @app.get("/demo/c/<int:cid>/doc/<int:doc_id>")
+    @app.get("/demo/c/<room:cid>/doc/<int:doc_id>")
+    @access("staff")
     def doc_page(cid, doc_id):
         c = load(cid)
         d = store.document(conn, doc_id)
@@ -380,7 +464,8 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
                                fx=fx, index=f"{fx[0]}.{pos}", pos=pos, total=len(live),
                                prev_doc=prev_doc, next_doc=next_doc, doc_log=doc_log)
 
-    @app.post("/demo/c/<int:cid>/doc/<int:doc_id>/label")
+    @app.post("/demo/c/<room:cid>/doc/<int:doc_id>/label")
+    @access("staff")
     def relabel(cid, doc_id):
         d = store.document(conn, doc_id)
         if not d or d["client_id"] != cid or not who():
@@ -395,7 +480,8 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
         return redirect(request.form.get("next") or url_for("client_page", cid=cid))
 
     # ---------- Numbers ----------
-    @app.get("/demo/c/<int:cid>/numbers")
+    @app.get("/demo/c/<room:cid>/numbers")
+    @access("staff")
     def numbers(cid):
         load(cid)
         if (r := need_name()):
@@ -403,14 +489,16 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
         return page("numbers.html", cid, "numbers")
 
     # ---------- Add-backs ----------
-    @app.get("/demo/c/<int:cid>/addbacks")
+    @app.get("/demo/c/<room:cid>/addbacks")
+    @access("staff")
     def addbacks(cid):
         load(cid)
         if (r := need_name()):
             return r
         return page("addbacks.html", cid, "addbacks")
 
-    @app.post("/demo/c/<int:cid>/addbacks/<int:aid>")
+    @app.post("/demo/c/<room:cid>/addbacks/<int:aid>")
+    @access("staff")
     def decide(cid, aid):
         load(cid)
         if (r := need_name()):
@@ -427,7 +515,8 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
         store.decide_adjustment(conn, aid, status, who(), amount, request.form.get("note") or None)
         return redirect(url_for("addbacks", cid=cid) + f"#a{aid}")
 
-    @app.post("/demo/c/<int:cid>/addbacks/new")
+    @app.post("/demo/c/<room:cid>/addbacks/new")
+    @access("staff")
     def new_addback(cid):
         load(cid)
         if (r := need_name()):
@@ -443,14 +532,16 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
         return redirect(url_for("addbacks", cid=cid))
 
     # ---------- Issues / Value ----------
-    @app.get("/demo/c/<int:cid>/issues")
+    @app.get("/demo/c/<room:cid>/issues")
+    @access("staff")
     def issues(cid):
         load(cid)
         if (r := need_name()):
             return r
         return page("issues.html", cid, "issues")
 
-    @app.get("/demo/c/<int:cid>/value")
+    @app.get("/demo/c/<room:cid>/value")
+    @access("staff")
     def value(cid):
         load(cid)
         if (r := need_name()):
@@ -462,7 +553,8 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
         return dict(show_issues=request.args.get("issues", "1") == "1",
                     show_price=request.args.get("price", "0") == "1")
 
-    @app.get("/demo/c/<int:cid>/summary")
+    @app.get("/demo/c/<room:cid>/summary")
+    @access("staff")
     def summary(cid):
         c = load(cid)
         if (r := need_name()):
@@ -473,7 +565,8 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
         return render_template("summary.html", c=c, a=a, active="summary", as_of=a["as_of"],
                                s=content, opts=opts)
 
-    @app.get("/demo/c/<int:cid>/summary.docx")
+    @app.get("/demo/c/<room:cid>/summary.docx")
+    @access("staff")
     def summary_docx(cid):
         c = load(cid)
         if (r := need_name()):
@@ -489,7 +582,8 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
                         mimetype="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                         headers={"Content-Disposition": f'attachment; filename="Buyer_Summary_{slug}.docx"'})
 
-    @app.post("/demo/c/<int:cid>/summary/draft")
+    @app.post("/demo/c/<room:cid>/summary/draft")
+    @access("staff")
     def draft(cid):
         c = load(cid)
         if (r := need_name()):
@@ -509,7 +603,8 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
         return redirect(url_for("summary", cid=cid))
 
     # ---------- Issues: status ----------
-    @app.post("/demo/c/<int:cid>/issues/status")
+    @app.post("/demo/c/<room:cid>/issues/status")
+    @access("staff")
     def issue_status(cid):
         load(cid)
         if (r := need_name()):
@@ -521,16 +616,19 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
         return redirect(url_for("issues", cid=cid))
 
     # ---------- Requests to owner ----------
-    @app.get("/demo/c/<int:cid>/requests")
+    @app.get("/demo/c/<room:cid>/requests")
+    @access("staff")
     def requests(cid):
         c = load(cid)
         if (r := need_name()):
             return r
         a = analysis.run(conn, cid, as_of_date())
-        return render_template("requests.html", c=c, a=a, active="requests", as_of=a["as_of"],
+        threads = {q["id"]: portal_db.thread(conn, q["id"]) for q in a["requests"] if q.get("id")}
+        return render_template("requests.html", c=c, a=a, active="requests", as_of=a["as_of"], threads=threads,
                                email=requests_owner.email(c["name"], a["requests"], who()))
 
-    @app.post("/demo/c/<int:cid>/requests/status")
+    @app.post("/demo/c/<room:cid>/requests/status")
+    @access("staff")
     def request_status(cid):
         load(cid)
         if (r := need_name()):
@@ -542,7 +640,8 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
                           request.form.get("source", "auto"))
         return redirect(url_for("requests", cid=cid))
 
-    @app.post("/demo/c/<int:cid>/requests/new")
+    @app.post("/demo/c/<room:cid>/requests/new")
+    @access("staff")
     def new_request(cid):
         load(cid)
         if (r := need_name()):
@@ -555,14 +654,16 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
         return redirect(url_for("requests", cid=cid))
 
     # ---------- Owner report ----------
-    @app.get("/demo/c/<int:cid>/report")
+    @app.get("/demo/c/<room:cid>/report")
+    @access("staff")
     def owner_report(cid):
         load(cid)
         if (r := need_name()):
             return r
         return page("report.html", cid, "owner_report")
 
-    @app.get("/demo/c/<int:cid>/report.docx")
+    @app.get("/demo/c/<room:cid>/report.docx")
+    @access("staff")
     def owner_report_docx(cid):
         c = load(cid)
         if (r := need_name()):
@@ -575,7 +676,8 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
                         headers={"Content-Disposition": f'attachment; filename="Sell_Ready_Report_{slug}.docx"'})
 
     # ---------- Time & economics ----------
-    @app.route("/demo/c/<int:cid>/time", methods=["GET", "POST"])
+    @app.route("/demo/c/<room:cid>/time", methods=["GET", "POST"])
+    @access("staff")
     def time(cid):
         load(cid)
         if (r := need_name()):
@@ -594,7 +696,8 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
             return redirect(url_for("time", cid=cid))
         return page("time.html", cid, "time", entries=store.time_entries(conn, cid), today=date.today())
 
-    @app.get("/demo/c/<int:cid>/time.csv")
+    @app.get("/demo/c/<room:cid>/time.csv")
+    @access("staff")
     def time_csv(cid):
         c = load(cid)
         if (r := need_name()):
@@ -610,7 +713,8 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
                         headers={"Content-Disposition": f'attachment; filename="time_{cid}.csv"'})
 
     # ---------- Test scorecard (practice rooms) ----------
-    @app.route("/demo/c/<int:cid>/score", methods=["GET", "POST"])
+    @app.route("/demo/c/<room:cid>/score", methods=["GET", "POST"])
+    @access("staff")
     def score(cid):
         c = load(cid)
         if (r := need_name()):
@@ -631,6 +735,7 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
 
     # ---------- public front door ----------
     @app.get("/healthz")
+    @access("public")
     def healthz():
         """Render's health check: the app is up and its database answers."""
         conn.execute("SELECT 1").fetchone()
@@ -653,14 +758,17 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
 
     def render_landing(form, error, status=200):
         m, _ = economics.model_inputs()
-        return render_template("landing.html", fee=m["fee"], roles=inquiries.ROLES, bands=inquiries.REVENUE_BANDS,
+        # No dollar fee on the public page (Oct 1 decision); the share of the sale comes from the model.
+        return render_template("landing.html", pct=m["pct"], roles=inquiries.ROLES, bands=inquiries.REVENUE_BANDS,
                                form=form, error=error, ex=landing_exhibit()), status
 
     @app.get("/")
+    @access("public")
     def landing():
         return render_landing({}, None)
 
     @app.post("/request")
+    @access("public")
     def request_check():
         try:
             leads.add(request.form)
@@ -677,14 +785,17 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
                '<rect x="8" y="58" width="48" height="3" fill="#a8822f"/></svg>')
 
     @app.get("/favicon.svg")
+    @access("public")
     def favicon():
         return Response(FAVICON, mimetype="image/svg+xml", headers={"Cache-Control": "public, max-age=86400"})
 
     @app.get("/favicon.ico")
+    @access("public")
     def favicon_ico():
         return redirect(url_for("favicon"), 301)
 
     @app.get("/thanks")
+    @access("public")
     def thanks():
         return render_template("thanks.html")
 
@@ -695,6 +806,7 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
                     and hmac.compare_digest(auth.password.encode(), cfg.admin_password.encode()))
 
     @app.get("/admin/inquiries")
+    @access("public")
     def admin_inquiries():
         if not cfg.admin_password:
             abort(404)   # no password configured: the admin page doesn't exist
@@ -706,7 +818,8 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
                                bands=inquiries.REVENUE_BANDS, backend=leads.backend)
 
     # ---------- document index export (every VDR has one) ----------
-    @app.get("/demo/c/<int:cid>/index.csv")
+    @app.get("/demo/c/<room:cid>/index.csv")
+    @access("staff")
     def index_csv(cid):
         c = load(cid)
         if (r := need_name()):
@@ -739,6 +852,30 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
     def server_error(_):
         return render_template("error.html", code=500, title="Something went wrong on our side",
                                text="The error has been logged. Try again in a minute."), 500
+
+    # ---------- client portal (owner side) and its staff pages ----------
+    portal.register(app, conn, cfg)
+    staff_portal.register(app, conn, cfg, {"load": load, "as_of_date": as_of_date})
+
+    @app.cli.command("create-staff")
+    @click.option("--email", prompt=True)
+    @click.option("--name", prompt=True)
+    @click.password_option()
+    def create_staff(email, name, password):
+        """Create a Tieout staff account (there is no public sign-up)."""
+        bad = auth.password_problem(password)
+        if bad:
+            raise click.ClickException(bad)
+        if portal_db.user_by_email(conn, email):
+            raise click.ClickException("That email already has an account.")
+        portal_db.create_user(conn, email, name, "staff", auth.hash_password(password))
+        store.log(conn, name, "staff account created", detail=email)
+        click.echo(f"Staff account created for {name} <{email}>.")
+
+    @app.errorhandler(403)
+    def forbidden(_):
+        return render_template("error.html", code=403, title="Not available",
+                               text="This page isn't part of your access. If you think that's a mistake, ask the Tieout team."), 403
 
     @app.errorhandler(413)
     def too_big(_):

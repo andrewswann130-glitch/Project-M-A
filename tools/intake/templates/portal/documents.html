@@ -1,0 +1,41 @@
+{% extends "portal/base.html" %}
+{% block title %}Documents{% endblock %}
+{% block body %}
+<div style="display:flex;justify-content:space-between;gap:16px;align-items:flex-end;flex-wrap:wrap">
+  <div><h1>Your documents</h1>
+    <p class="lead" style="margin:0">{{ progress.done }} of {{ progress.total }} received. Send what you have; it doesn't need to be perfect.</p></div>
+  <a class="btn" href="{{ url_for('portal_upload') }}">Send documents</a>
+</div>
+
+{% for (fx, fname), items in folders %}
+<h2>{{ fname }}</h2>
+<div class="card">
+  {% for i in items %}
+  <div class="item" id="item{{ i.id }}">
+    <div><b>{{ i.label }}</b><br><span class="status {{ i.tone }}">{{ i.status_words }}</span>
+      {% if i.help %}<p class="muted" style="margin:6px 0 0">{{ i.help }}</p>{% endif %}</div>
+    {% if i.status != 'accepted' %}<a class="btn small {{ 'quiet' if i.status in ('received', 'uploaded') }}" href="{{ url_for('portal_upload', item=i.id) }}">{{ 'Send a new copy' if i.status == 'needs_replacement' else ('Send more' if i.files else 'Send this') }}</a>{% else %}<span></span>{% endif %}
+    {% if i.reason %}<div class="reason"><b>Why we need a new copy:</b> {{ i.reason }}</div>{% endif %}
+    {% if i.files %}<ul class="files">
+      {% for f in i.files %}<li><span class="nm">{{ f.name }}{% if f.year %} · {{ f.year }}{% endif %}{% if f.version > 1 %} · version {{ f.version }}{% endif %}<br><span class="muted">Sent {{ f.uploaded }}</span></span>
+        <a class="btn small quiet" href="{{ url_for('portal_file', fid=f.id) }}">Download</a>
+        <a class="btn small quiet" href="{{ url_for('portal_upload', replace=f.id) }}">Replace</a>
+        {% if f.version > 1 %}<a href="{{ url_for('portal_file_history', fid=f.id) }}">Earlier versions</a>{% endif %}
+        <form method="post" action="{{ url_for('portal_withdraw', fid=f.id) }}" onsubmit="return confirm('Withdraw this file? We will stop using it.')"><button class="small quiet">Withdraw</button></form>
+      </li>{% endfor %}
+    </ul>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endfor %}
+
+{% if loose %}
+<h2>Other files you sent</h2>
+<div class="card"><ul class="files" style="grid-column:auto">
+  {% for f in loose %}<li><span class="nm">{{ f.name }}<br><span class="muted">Sent {{ f.uploaded }}</span></span>
+    <a class="btn small quiet" href="{{ url_for('portal_file', fid=f.id) }}">Download</a>
+    <form method="post" action="{{ url_for('portal_withdraw', fid=f.id) }}" onsubmit="return confirm('Withdraw this file? We will stop using it.')"><button class="small quiet">Withdraw</button></form></li>{% endfor %}
+</ul></div>
+{% endif %}
+<p class="muted">Withdrawing a file means we stop using it. If you sent something by mistake, call us and we can delete it for good.</p>
+{% endblock %}

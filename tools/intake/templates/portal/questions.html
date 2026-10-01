@@ -1,0 +1,18 @@
+{% extends "portal/base.html" %}
+{% block title %}Questions{% endblock %}
+{% block body %}
+<h1>Questions from Tieout</h1>
+<p class="lead">When something doesn't add up, we ask here. Short answers are fine, and you can attach a file.</p>
+{% for q in questions %}
+<div class="card {{ 'top' if q.waiting }}">
+  <span class="status {{ 'todo' if q.waiting else 'ok' }}">{{ q.status_words }}</span>
+  <p style="margin:8px 0 12px;font-size:18px">{{ q.text }}</p>
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+    <span class="muted">Asked {{ q.asked }}{% if q.messages %} · {{ q.messages|length }} message{{ '' if q.messages|length == 1 else 's' }}{% endif %}</span>
+    <a class="btn {{ '' if q.waiting else 'quiet' }} small" href="{{ url_for('portal_question', rid=q.id) }}">{{ 'Answer' if q.waiting else 'Open' }}</a>
+  </div>
+</div>
+{% else %}
+<div class="card"><p style="margin:0">No questions right now.</p></div>
+{% endfor %}
+{% endblock %}

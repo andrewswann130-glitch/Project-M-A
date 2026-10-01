@@ -1,0 +1,24 @@
+{% extends "site.html" %}
+{% block title %}Your invitation · Tieout{% endblock %}
+{% block body %}
+<div class="wrap" style="padding:56px 24px 40px;max-width:560px">
+  <div class="kicker">Your private Tieout portal</div>
+  {% if not inv %}
+    <h1 style="font-size:30px;margin:0 0 14px">This link can't be used</h1>
+    <p class="lede" style="font-size:17px">{{ error }}</p>
+    <p><a class="btn" href="{{ url_for('login') }}">Go to sign in</a></p>
+  {% else %}
+    <h1 style="font-size:30px;margin:0 0 8px">Welcome, {{ inv.name.split()[0] }}.</h1>
+    <p class="lede" style="font-size:17px">Choose a password for your {{ room }} portal. You'll sign in with
+      <b>{{ inv.email }}</b>.</p>
+    {% if error %}<div class="err" role="alert">{{ error }}</div>{% endif %}
+    <form method="post" class="panel" style="border-top:3px solid var(--ink)">
+      <label for="password" style="margin-top:0">Password <span class="note">(at least 10 characters; a short sentence works well)</span></label>
+      <input type="password" id="password" name="password" autocomplete="new-password" required minlength="10">
+      <label for="confirm">Type it again</label>
+      <input type="password" id="confirm" name="confirm" autocomplete="new-password" required minlength="10">
+      <div style="margin-top:18px"><button class="btn" type="submit" style="width:100%">Set password and continue</button></div>
+    </form>
+  {% endif %}
+</div>
+{% endblock %}

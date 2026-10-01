@@ -10,7 +10,7 @@
     <tr><th>Adjustment</th><th class="num">Amount</th><th>Basis</th><th>Source</th><th style="width:230px">Status</th></tr>
     {% for x in a.adjustments if x.year == y %}
     <tr id="a{{ x.id }}">
-      <td><strong>{{ x.label }}</strong></td>
+      <td><strong>{{ x.label }}</strong>{% if x.kind == 'owner' %} <span class="tag new" title="Proposed by the owner in the client portal">Owner-proposed</span>{% endif %}</td>
       <td class="num">{% if x.amount is none %}<span class="muted">TBD</span>{% else %}{{ x.amount|money }}{% endif %}</td>
       <td class="muted" style="max-width:260px">{{ x.reason }}</td>
       <td class="src" style="max-width:240px">{{ x.source }}</td>

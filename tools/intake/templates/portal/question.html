@@ -1,0 +1,23 @@
+{% extends "portal/base.html" %}
+{% block title %}Question{% endblock %}
+{% block body %}
+<p><a href="{{ url_for('portal_questions') }}">All questions</a></p>
+<div class="card top">
+  <span class="status {{ 'todo' if q.waiting else 'ok' }}">{{ q.status_words }}</span>
+  <p style="margin:8px 0 0;font-size:19px">{{ q.text }}</p>
+  <p class="muted" style="margin:6px 0 0">Asked {{ q.asked }}</p>
+</div>
+{% for m in q.messages %}
+<div class="msg {{ 'mine' if m.mine }}"><div class="who">{{ m.who }} · {{ m.when }}</div>{{ m.body }}
+  {% if m.file %}<div style="margin-top:6px"><a href="{{ url_for('portal_file', fid=m.file.id) }}">{{ m.file.name }}</a></div>{% endif %}</div>
+{% endfor %}
+
+<h2>Your answer</h2>
+<form method="post" action="{{ url_for('portal_answer', rid=q.id) }}" enctype="multipart/form-data">
+  <label for="body" class="sr-only" style="position:absolute;left:-9999px">Your answer</label>
+  <textarea id="body" name="body" placeholder="Type your answer here" maxlength="5000"></textarea>
+  <label for="file">Attach a file <span class="hint">(optional)</span></label>
+  <input type="file" id="file" name="file" accept="{{ accept }}">
+  <p style="margin-top:20px"><button>Send answer</button></p>
+</form>
+{% endblock %}

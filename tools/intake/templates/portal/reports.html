@@ -1,0 +1,16 @@
+{% extends "portal/base.html" %}
+{% block title %}Reports{% endblock %}
+{% block body %}
+<h1>Your reports</h1>
+<p class="lead">When we finish a report, it appears here for you to read. Nothing is shared with anyone else until you approve it.</p>
+{% for r in reports %}
+<div class="card top">
+  <h3>{{ r.title }}</h3>
+  <p class="muted" style="margin:0 0 14px">Ready {{ r.released }}</p>
+  {% if r.has_file %}<a class="btn" href="{{ url_for('portal_report_file', rid=r.id) }}">Download (Word)</a>
+  {% else %}<a class="btn quiet" href="{{ url_for('portal_addbacks') }}">See the results</a>{% endif %}
+</div>
+{% else %}
+<div class="card"><p style="margin:0">No reports yet. We'll email you when your first one is ready.</p></div>
+{% endfor %}
+{% endblock %}

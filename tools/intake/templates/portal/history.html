@@ -1,0 +1,15 @@
+{% extends "portal/base.html" %}
+{% block title %}Versions{% endblock %}
+{% block body %}
+<h1>Versions of “{{ file.name }}”</h1>
+<p class="lead">When you replace a file, we keep the earlier copies so nothing is lost.</p>
+<div class="card"><table class="rows">
+  <tr><th>Version</th><th>File</th><th>Sent</th><th></th></tr>
+  {% for v in versions %}
+  <tr><td>{{ v.version }}{% if v.current %} <span class="status ok">current</span>{% endif %}</td><td style="overflow-wrap:anywhere">{{ v.name }}</td>
+    <td class="muted">{{ v.uploaded }}</td>
+    <td>{% if v.available %}<a class="btn small quiet" href="{{ url_for('portal_file', fid=v.id) }}">Download</a>{% else %}<span class="muted">Deleted</span>{% endif %}</td></tr>
+  {% endfor %}
+</table></div>
+<p><a href="{{ url_for('portal_documents') }}">Back to your documents</a></p>
+{% endblock %}

@@ -110,6 +110,31 @@ def hollins():
     return key, docs, db, log
 
 
+TEST_STAFF = ("test-staff@tieout.example", "Test Staff", "test-staff-password-1")
+
+
+def _signed_in(app, db_path, csrf=False):
+    """A test client signed in as staff. The CSRF check is switched off for these older tests
+    (they post forms directly); tools/tests/test_portal.py tests CSRF itself."""
+    from intake import auth, portal_db
+    app.config["CSRF_ENABLED"] = csrf
+    conn = store.connect(db_path)
+    if not portal_db.user_by_email(conn, TEST_STAFF[0]):
+        portal_db.create_user(conn, TEST_STAFF[0], TEST_STAFF[1], "staff", auth.hash_password(TEST_STAFF[2]))
+    conn.close()
+    web = app.test_client()
+    r = web.post("/login", data={"email": TEST_STAFF[0], "password": TEST_STAFF[2]})
+    assert r.status_code == 302, r.status_code
+    return web
+
+
+def _uid(data_dir, cid) -> str:
+    conn = store.connect(Path(data_dir) / "intake.db")
+    uid = store.client(conn, cid)["uid"]
+    conn.close()
+    return uid
+
+
 def _bank_missing(items) -> list[str]:
     """Checklist items -> the answer key's wording ('Tax return 2025', 'bank 2025-12')."""
     out = []
@@ -216,7 +241,7 @@ def test_6_originals_never_stored_and_every_upload_logged():
     # naturally contain long digit runs like '386557028').
     found = []
     for (table,) in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall():
-        cols = [r["name"] for r in conn.execute(f"PRAGMA table_info({table})") if r["name"] != "sha256"]
+        cols = [r["name"] for r in conn.execute(f"PRAGMA table_info({table})") if r["name"] not in ("sha256", "uid")]
         for row in conn.execute(f"SELECT {', '.join(cols)} FROM {table}"):
             found += [(table, l) for v in row if isinstance(v, str) for l in leaks(v)]
     conn.close()
@@ -443,28 +468,29 @@ def test_18_flask_site_tabs_and_addback_decisions():
     import io
     from intake.web import create_app
     key = json.loads(KEY_FILE.read_text(encoding="utf-8"))
-    app = create_app(Path(tempfile.mkdtemp(prefix="intake_web_")) / "intake.db")
-    web = app.test_client()
-    web.post("/demo/me", data={"who": "Andrew"})
+    db = Path(tempfile.mkdtemp(prefix="intake_web_")) / "intake.db"
+    app = create_app(db)
+    web = _signed_in(app, db)
     web.post("/demo/clients", data={"name": "SYNTHETIC tabs test"})
+    R = f"/demo/c/{_uid(db.parent, 1)}"
     files = [(io.BytesIO((PRACTICE / n).read_bytes()), n) for n in key["files"]]
-    r = web.post("/demo/c/1/upload", data={"files": files}, content_type="multipart/form-data", follow_redirects=True)
+    r = web.post(R + "/upload", data={"files": files}, content_type="multipart/form-data", follow_redirects=True)
     check("18a. upload of all 25 files reports 34 hidden",
           "Read 25 files. Hid 34 sensitive numbers." in r.get_data(as_text=True))
-    web.post("/demo/c/1/about", data={"industry": "landscaping", "founded": "2004"})
-    codes = {t: web.get(f"/demo/c/1/{t}").status_code for t in ("about", "numbers", "addbacks", "issues", "value", "summary")}
+    web.post(R + "/about", data={"industry": "landscaping", "founded": "2004"})
+    codes = {t: web.get(f"{R}/{t}").status_code for t in ("about", "numbers", "addbacks", "issues", "value", "summary")}
     check("18b. every tab loads", set(codes.values()) == {200}, f"{codes}")
-    page = web.get("/demo/c/1/addbacks").get_data(as_text=True)
+    page = web.get(R + "/addbacks").get_data(as_text=True)
     rows = re.findall(r'<tr id="a(\d+)"(.*?)</tr>', page, re.S)
     unpriced = [i for i, body in rows if "TBD" in body]     # no amount yet (was "ask owner")
-    r = web.post(f"/demo/c/1/addbacks/{unpriced[0]}", data={"status": "accepted", "amount": ""}, follow_redirects=True)
+    r = web.post(f"{R}/addbacks/{unpriced[0]}", data={"status": "accepted", "amount": ""}, follow_redirects=True)
     check("18c. accepting an add-back with no amount is refused",
           "Type an amount before accepting" in r.get_data(as_text=True))
-    r = web.post(f"/demo/c/1/addbacks/{unpriced[0]}", data={"status": "accepted", "amount": "6,400"}, follow_redirects=True)
+    r = web.post(f"{R}/addbacks/{unpriced[0]}", data={"status": "accepted", "amount": "6,400"}, follow_redirects=True)
     check("18d. with an amount it's accepted", "$6,400" in r.get_data(as_text=True))
-    r = web.get("/demo/c/1/summary.docx")
+    r = web.get(R + "/summary.docx")
     check("18e. buyer summary downloads as a Word file and the export is logged",
-          r.status_code == 200 and r.data[:2] == b"PK" and "Exported buyer summary" in web.get("/demo/c/1/activity").get_data(as_text=True))
+          r.status_code == 200 and r.data[:2] == b"PK" and "Exported buyer summary" in web.get(R + "/activity").get_data(as_text=True))
 
 
 # ---------------------------------------------------------------------------
@@ -474,14 +500,15 @@ def test_18_flask_site_tabs_and_addback_decisions():
 def test_19_no_real_owner_uploads_before_an_nda():
     import io
     from intake.web import create_app
-    app = create_app(Path(tempfile.mkdtemp(prefix="intake_nda_")) / "intake.db")
-    web = app.test_client()
-    web.post("/demo/me", data={"who": "Andrew"})
+    db = Path(tempfile.mkdtemp(prefix="intake_nda_")) / "intake.db"
+    app = create_app(db)
+    web = _signed_in(app, db)
     web.post("/demo/clients", data={"name": "Real Plumbing Co"})
-    up = lambda: web.post("/demo/c/1/upload", data={"files": [(io.BytesIO(b"Profit and Loss " * 10), "pl.txt")]},
+    R = f"/demo/c/{_uid(db.parent, 1)}"
+    up = lambda: web.post(R + "/upload", data={"files": [(io.BytesIO(b"Profit and Loss " * 10), "pl.txt")]},
                           content_type="multipart/form-data", follow_redirects=True).get_data(as_text=True)
     check("19a. a real (non-SYNTHETIC) room refuses uploads until an NDA is recorded", "Record the signed NDA" in up())
-    web.post("/demo/c/1/about", data={"form": "engagement", "nda_signed_on": "2026-09-30", "nda_signer": "Owner",
+    web.post(R + "/about", data={"form": "engagement", "nda_signed_on": "2026-09-30", "nda_signer": "Owner",
                                  "letter_signed_on": "2026-09-30", "fee": "3500"})
     check("19b. once the NDA is recorded, uploads go through", "Read 1 file" in up())
 
@@ -580,7 +607,7 @@ def _site(demo=True, allow_uploads=False, admin_password=None, data_dir=None):
     cfg = config.Settings(secret_key="test-only", demo_mode=demo, demo_allow_uploads=allow_uploads,
                           data_dir=d, port=0, admin_password=admin_password, database_url=None)
     app = create_app(d / "intake.db", settings=cfg)
-    return app, app.test_client(), d
+    return app, _signed_in(app, d / "intake.db"), d
 
 
 def test_25_healthz_returns_200():
@@ -596,7 +623,7 @@ def test_26_demo_mode_rejects_a_non_synthetic_upload():
     conn = store.connect(d / "intake.db")
     real = store.add_client(conn, "Acme Plumbing LLC", "test-runner")   # as if made before demo mode was on
     store.save_engagement(conn, real, "test-runner", "2026-09-01", "Owner", None, None)   # even with an NDA
-    r = web.post(f"/demo/c/{real}/upload",
+    r = web.post(f"/demo/c/{_uid(d, real)}/upload",
                  data={"files": [(io.BytesIO(b"Profit and loss 2025 " * 5), "pl.txt")]},
                  content_type="multipart/form-data", follow_redirects=True)
     docs = store.documents(conn, real)
@@ -611,7 +638,7 @@ def test_26_demo_mode_rejects_a_non_synthetic_upload():
     conn2 = store.connect(d2 / "intake.db")
     hollins = next(c["id"] for c in store.clients(conn2) if c["name"] == "SYNTHETIC Hollins Creek Lawn")
     before = len(store.documents(conn2, hollins))
-    web2.post(f"/demo/c/{hollins}/upload", data={"files": [(io.BytesIO(b"x" * 100), "SYNTHETIC_note.txt")]},
+    web2.post(f"/demo/c/{_uid(d2, hollins)}/upload", data={"files": [(io.BytesIO(b"x" * 100), "SYNTHETIC_note.txt")]},
               content_type="multipart/form-data")
     check("26c. uploads are off in demo mode by default, even into SYNTHETIC rooms",
           len(store.documents(conn2, hollins)) == before)
@@ -625,14 +652,14 @@ def test_27_demo_mode_seeds_hollins_and_shows_the_banner():
     check("27a. demo startup builds the Hollins Creek room with all 25 documents",
           len(rooms) == 1 and rooms[0]["n_docs"] == 25, f"{rooms}")
     cid = rooms[0]["id"]
-    pages = {p: web.get(f"/demo/c/{cid}{p}") for p in ("/overview", "", "/about", "/numbers", "/addbacks", "/issues",
+    pages = {p: web.get(f"/demo/c/{_uid(d, cid)}{p}") for p in ("/overview", "", "/about", "/numbers", "/addbacks", "/issues",
                                                        "/value", "/summary", "/requests", "/report", "/time", "/score",
                                                        "/activity", "/search?q=lease", "/doc/1")}
     bad = {p: r.status_code for p, r in pages.items() if r.status_code != 200}
-    check("27b. index sections 1-9, time and scorecard load for a visitor who never typed a name", not bad, f"{bad}")
+    check("27b. index sections 1-9, time and scorecard load for signed-in staff", not bad, f"{bad}")
     check("27c. every data-room page carries the synthetic-data banner",
-          all("Demo: all companies and numbers are synthetic." in r.get_data(as_text=True) for r in pages.values()))
-    for path in (f"/demo/c/{cid}/summary.docx", f"/demo/c/{cid}/report.docx"):
+          all("Demo: synthetic company and data." in r.get_data(as_text=True) for r in pages.values()))
+    for path in (f"/demo/c/{_uid(d, cid)}/summary.docx", f"/demo/c/{_uid(d, cid)}/report.docx"):
         r = web.get(path)
         check(f"27d. {path.rsplit('/', 1)[-1]} downloads as a Word file",
               r.status_code == 200 and r.data[:2] == b"PK", f"{r.status_code}")
@@ -687,9 +714,11 @@ def test_29_admin_inquiries_needs_the_password_and_separates_test_from_real():
 def test_30_landing_page_reads_the_fee_from_the_model_and_avoids_assurance_words():
     _, web, _ = _site(demo=True)
     html = web.get("/").get_data(as_text=True)
-    fee = economics.model_inputs()[0]["fee"]
+    m = economics.model_inputs()[0]
     text = re.sub(r"<[^>]+>", " ", html)
-    check("30a. the price shown is the flat fee from finance/build_model.py", f"${fee:,.0f}" in html, f"fee {fee}")
+    check("30a. the share of the sale shown is the one in finance/build_model.py, and no dollar fee is shown",
+          f"{m['pct'] * 100:g}%" in text and f"${m['fee']:,.0f}" not in html and "of the sale price" in text,
+          f"pct {m['pct']}")
     check("30b. landing page links to the demo room and has the request form",
           'href="/demo"' in html and 'action="/request"' in html and 'name="is_test"' in html)
     words = re.findall(r"(?i)\b(audit\w*|review\w*|compilation\w*)", text)
@@ -703,24 +732,24 @@ def test_31_vdr_pages_overview_activity_search():
     conn = store.connect(d / "intake.db")
     cid = next(c["id"] for c in store.clients(conn) if c["name"] == "SYNTHETIC Hollins Creek Lawn")
     conn.close()
-    ov = web.get(f"/demo/c/{cid}/overview")
+    ov = web.get(f"/demo/c/{_uid(d, cid)}/overview")
     html = ov.get_data(as_text=True)
     check("31a. room overview loads with documents, required items, issues and activity",
           ov.status_code == 200 and all(x in html for x in ("Required items", "Diligence issues", "Recent activity", "Folders")))
-    r = web.get(f"/demo/c/{cid}/search?q=Total+Income")
+    r = web.get(f"/demo/c/{_uid(d, cid)}/search?q=Total+Income")
     page = r.get_data(as_text=True)
     check("31b. search finds the P&Ls by their text and highlights the term",
           r.status_code == 200 and "P and L 2025.csv" in page and "<mark>Total Income</mark>" in page)
-    r = web.get(f"/demo/c/{cid}/search?q=" + "219-44-8812")
+    r = web.get(f"/demo/c/{_uid(d, cid)}/search?q=" + "219-44-8812")
     check("31c. a hidden SSN can't be found by search (it was never stored)",
           r.status_code == 200 and "No documents match" in r.get_data(as_text=True))
-    act = web.get(f"/demo/c/{cid}/activity").get_data(as_text=True)
+    act = web.get(f"/demo/c/{_uid(d, cid)}/activity").get_data(as_text=True)
     check("31d. the activity log records searches", "Searched" in act and "Total Income" in act)
-    csv_r = web.get(f"/demo/c/{cid}/activity.csv?action=search")
+    csv_r = web.get(f"/demo/c/{_uid(d, cid)}/activity.csv?action=search")
     body = csv_r.get_data(as_text=True)
     check("31e. activity exports as CSV, filtered", csv_r.status_code == 200 and body.startswith("time_utc,user,action")
           and "search" in body and "upload" not in body)
-    doc = web.get(f"/demo/c/{cid}/doc/9").get_data(as_text=True)
+    doc = web.get(f"/demo/c/{_uid(d, cid)}/doc/9").get_data(as_text=True)
     check("31f. the viewer has previous/next within the folder and the watermark",
           "/doc/8" in doc and "/doc/10" in doc and "CONFIDENTIAL" in doc and "View only" in doc)
 
@@ -739,12 +768,12 @@ def test_32_exhibit_a_index_export_error_page_and_icon():
     conn = store.connect(d / "intake.db")
     cid = next(c["id"] for c in store.clients(conn) if c["name"] == "SYNTHETIC Hollins Creek Lawn")
     conn.close()
-    r = web.get(f"/demo/c/{cid}/index.csv")
+    r = web.get(f"/demo/c/{_uid(d, cid)}/index.csv")
     rows = list(_csv.DictReader(io.StringIO(r.get_data(as_text=True))))
     check("32c. the document index exports as CSV, one row per document, numbered like the room",
           r.status_code == 200 and len(rows) == 25 and rows[0]["index"] == "2.1.1"
           and {"folder", "document", "status", "redactions"} <= set(rows[0]), f"{len(rows)} rows")
-    check("32d. the export is logged", "Exported document index" in web.get(f"/demo/c/{cid}/activity").get_data(as_text=True))
+    check("32d. the export is logged", "Exported document index" in web.get(f"/demo/c/{_uid(d, cid)}/activity").get_data(as_text=True))
     r = web.get("/no/such/page")
     check("32e. unknown pages get the styled 404, not the server default",
           r.status_code == 404 and "Page not found" in r.get_data(as_text=True) and "Tieout home" in r.get_data(as_text=True))

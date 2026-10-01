@@ -95,6 +95,47 @@ Inquiries are stored in Neon Postgres (`DATABASE_URL`) so they survive redeploys
 sleeps after 15 idle minutes; the first visit after that takes about a minute.
 Setup details and decisions: `docs/build-notes/2026-09-30-deploy.md`.
 
+## Sign-in, roles and the client portal
+
+The data room needs a sign-in. There is no public sign-up.
+
+- **Staff** (the Tieout team) see every room. Create a staff account from PowerShell:
+
+  ```powershell
+  $env:PYTHONPATH="tools"
+  .venv\Scripts\python.exe -m flask --app intake.wsgi create-staff
+  ```
+
+  It asks for an email, a name and a password (at least 10 characters).
+- **Owners** see only their own room's client portal (`/portal`): what we need, uploads, our questions,
+  a short questionnaire, personal expenses, and the reports we release to them. Staff invite an owner
+  from the room's **Client portal** page; the one-time link is valid for 7 days. Until real email is
+  set up, invitations and notifications go to the outbox on that page.
+
+Every route declares who may use it, and anything undeclared is refused. Details and the list of
+gaps to close before a real owner uses it: `docs/build-notes/2026-10-01-client-portal.md`.
+Outside-user test script: `docs/test-scripts/owner-portal.md`.
+
+### Demo logins
+
+In demo mode (`DEMO_MODE=true`, which the hosted site uses) the SYNTHETIC Hollins Creek room comes with
+two logins. Everything in that room is made up.
+
+| Role | Email | Password |
+|---|---|---|
+| Staff | `demo-staff@tieout.example` | `tieout-demo-staff` |
+| Owner (Hollins Creek) | `owner@hollinscreek.example` | `hollins-demo-owner` |
+
+These are the defaults. Override them with `DEMO_STAFF_PASSWORD` / `DEMO_OWNER_PASSWORD` on any server
+people outside the team can reach, and never reuse them for a real room.
+
+To try demo mode locally:
+
+```powershell
+$env:PYTHONPATH="tools"; $env:DEMO_MODE="true"; $env:DATA_DIR="$env:TEMP\tieout_demo"
+.venv\Scripts\python.exe -m intake
+```
+
 ## Run the Streamlit front end
 
 Double-click **`start_intake_streamlit.bat`**, or:

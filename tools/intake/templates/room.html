@@ -3,7 +3,8 @@
 {% block layout %}
 {% set section_icons = {'about': 'info', 'client_page': 'folder', 'numbers': 'check2', 'addbacks': 'plusminus',
                         'issues': 'alert', 'value': 'tag', 'summary': 'book', 'requests': 'inbox', 'owner_report': 'clipboard',
-                        'activity': 'activity', 'time': 'clock', 'score': 'target'} %}
+                        'activity': 'activity', 'time': 'clock', 'score': 'target',
+                        'client_admin': 'user', 'checklist_admin': 'check2', 'releases_admin': 'upload'} %}
 {% set cur = section_of(active) %}
 {% set curfolder = (folders|selectattr(0, 'equalto', folder)|first) if folder else None %}
 
@@ -62,7 +63,7 @@
     <a href="{{ url_for('home') }}">{{ icon('layers') }}<span class="nm">All data rooms</span></a>
     <div class="foot" aria-label="How this room protects documents">
       <div>{{ icon('shield') }}Identifiers redacted on upload</div>
-      <div>{{ icon('lock') }}Original files not retained</div>
+      <div>{{ icon('lock') }}Originals open only after sign-in</div>
       <div>{{ icon('eye') }}Views logged and watermarked</div>
     </div>
   </nav>

@@ -454,11 +454,10 @@
         {% else %}<span class="avatar">{{ icon('user') }}</span><span class="nm">Sign in</span>{% endif %}{{ icon('down') }}</summary>
       <div class="pop">
         <div class="sect">{{ 'Signed in as ' ~ who if who else 'Not signed in' }}</div>
-        <form method="post" action="{{ url_for('set_me') }}">
-          <input type="hidden" name="next" value="{{ request.full_path if request.method == 'GET' else url_for('home') }}">
-          <input type="text" name="who" placeholder="Your name" value="{{ who or '' }}" required aria-label="Your name">
-          <button class="quiet">{{ 'Switch' if who else 'Sign in' }}</button></form>
+        {% if me and me.is_authenticated %}<div class="item muted" style="font-size:11.5px;padding-top:0">{{ me.email }} · Tieout staff</div>
         <div class="item muted" style="font-size:11.5px;padding-top:0">Your name is stamped on every view, change and watermark.</div>
+        <form method="post" action="{{ url_for('logout') }}"><button class="quiet" style="width:100%">Sign out</button></form>
+        {% else %}<a href="{{ url_for('login') }}">{{ icon('user') }}Sign in</a>{% endif %}
         <hr>
         <a href="{{ url_for('home') }}">{{ icon('grid') }}All data rooms</a>
         <a href="{{ url_for('landing') }}">{{ icon('home') }}Tieout home</a>
@@ -466,7 +465,7 @@
     </details>
   </div>
 </header>
-{% if demo_mode %}<div class="demo-banner" role="note">Demo: all companies and numbers are synthetic. <a href="{{ url_for('landing') }}">About Tieout</a></div>{% endif %}
+{% if demo_mode %}<div class="demo-banner" role="note">Demo: synthetic company and data. <a href="{{ url_for('landing') }}">About Tieout</a></div>{% endif %}
 {% block layout %}
 <main class="wrap">
   {% for m in get_flashed_messages() %}<div class="flash">{{ icon('info') }}<span>{{ m }}</span></div>{% endfor %}

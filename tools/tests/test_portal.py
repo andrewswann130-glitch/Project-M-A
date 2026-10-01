@@ -1,0 +1,443 @@
+"""Tests for the client portal: who can reach what, what owners can never see, releases,
+uploads and invites.
+
+Run:  .venv\\Scripts\\python.exe tools\\tests\\test_portal.py      (or python -m pytest tools/tests -q)
+
+The world every test runs in (built once, see world()):
+  room A  SYNTHETIC Hollins Creek Lawn (the demo room), owner A = the demo owner login
+  room B  SYNTHETIC Other Co, with its own owner B and one uploaded file
+  room C  a real (non-SYNTHETIC) room with owner C, no NDA recorded yet
+  staff   the demo staff login
+Internal data in room A is seeded with unique LEAK-MARK strings so the leak test can't pass by luck.
+"""
+from __future__ import annotations
+
+import io
+import re
+import sys
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "tools"))
+
+from intake import analysis, auth, config, demo, portal_db, store   # noqa: E402
+
+failures, passed = [], []
+
+
+def check(name, cond, detail=""):
+    if cond:
+        print(f"PASS  {name}")
+        passed.append(name)
+    else:
+        print(f"FAIL  {name}  {detail}")
+        failures.append(name)
+    assert cond, f"{name}  {detail}"
+
+
+PW = "correct-horse-battery"
+MARKS = {
+    "item_note": "LEAK-MARK-INTERNAL-NOTE-7f3",
+    "message": "LEAK-MARK-INTERNAL-MSG-9a1",
+    "issue_note": "LEAK-MARK-ISSUE-NOTE-2c4",
+    "addback_reason": "LEAK-MARK-ADDBACK-REASON-5d8",
+    "time_note": "LEAK-MARK-TIME-6e2",
+}
+PDF = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n" + b"Profit and loss statement 2025 " * 20
+
+_W: dict = {}
+
+
+def _settings(d: Path, demo_mode=True):
+    return config.Settings(secret_key="test-secret", demo_mode=demo_mode, demo_allow_uploads=False, data_dir=d, port=0,
+                           admin_password=None, database_url=None, secure_cookies=False,
+                           demo_staff_password=PW, demo_owner_password=PW)
+
+
+def _client(app, email, pw=PW):
+    c = app.test_client()
+    r = c.post("/login", data={"email": email, "password": pw})
+    assert r.status_code == 302, (email, r.status_code)
+    return c
+
+
+def world():
+    if _W:
+        return _W
+    from intake.web import create_app
+    d = Path(tempfile.mkdtemp(prefix="portal_"))
+    app = create_app(d / "intake.db", settings=_settings(d))
+    app.config["CSRF_ENABLED"] = False          # enabled and tested on its own in test_8
+    conn = store.connect(d / "intake.db")
+    a = next(c for c in store.clients(conn) if c["name"] == demo.ROOM_NAME)
+    b = store.add_client(conn, "SYNTHETIC Other Co", "setup")
+    cc = store.add_client(conn, "Acme Plumbing LLC", "setup")
+    portal_db.create_user(conn, "ownerb@example.com", "Owner B", "owner", auth.hash_password(PW), client_id=b)
+    portal_db.create_user(conn, "ownerc@example.com", "Owner C", "owner", auth.hash_password(PW), client_id=cc)
+    # internal data in room A, each carrying a unique marker
+    item = portal_db.checklist(conn, a["id"])[0]
+    portal_db.save_item(conn, a["id"], "setup", item_id=item["id"], internal_note=MARKS["item_note"], help=item["help"])
+    rid = portal_db.sent_requests(conn, a["id"])[0]["id"]
+    portal_db.add_message(conn, a["id"], rid, "setup", "staff", MARKS["message"], "internal")
+    an = analysis.run(conn, a["id"], demo.as_of())
+    store.set_issue_status(conn, a["id"], an["issues"][0].kind, "fixing", MARKS["issue_note"], "setup")
+    owner_prop = next(x for x in store.adjustments(conn, a["id"]) if x["kind"] == "owner")
+    store.decide_adjustment(conn, owner_prop["id"], "accepted", "setup", None, MARKS["addback_reason"])
+    store.add_time(conn, a["id"], "setup", "Add-back review", 30, MARKS["time_note"], "2026-09-30")
+    an = analysis.run(conn, a["id"], demo.as_of())
+    staff = _client(app, demo.DEMO_STAFF[0])
+    owner_a = _client(app, demo.DEMO_OWNER[0])
+    owner_b = _client(app, "ownerb@example.com")
+    owner_c = _client(app, "ownerc@example.com")
+    owner_b.post("/portal/upload", data={"files": [(io.BytesIO(PDF), "b_pl_2025.pdf")]}, content_type="multipart/form-data")
+    fb = portal_db.files(conn, b)[0]
+    fa = portal_db.files(conn, a["id"])[0]
+    _W.update(app=app, d=d, conn=conn, a=a, b=store.client(conn, b), c=store.client(conn, cc), an=an, rid=rid,
+              staff=staff, owner_a=owner_a, owner_b=owner_b, owner_c=owner_c, fa=fa, fb=fb)
+    return _W
+
+
+def _url(rule, w, room_key="a"):
+    """Fill in a rule's parameters with real ids from room A (or room_key)."""
+    room = w[room_key]
+    vals = {"cid": room["uid"], "fid": w["fa"]["id"], "token": "not-a-real-token", "rid": w["rid"],
+            "doc_id": store.documents(w["conn"], w["a"]["id"])[0]["id"], "aid": 1, "iid": 1}
+    url = rule.rule
+    for arg in rule.arguments:
+        url = re.sub(r"<(?:[a-z]+:)?" + arg + ">", str(vals.get(arg, 1)), url)
+    return url
+
+
+# ---------------------------------------------------------------------------
+# 1. permission matrix: every route x every role
+# ---------------------------------------------------------------------------
+
+def test_1_permission_matrix():
+    w = world()
+    app = w["app"]
+    undeclared = [r.rule for r in app.url_map.iter_rules()
+                  if getattr(app.view_functions[r.endpoint], "_access", None) is None]
+    check("1a. every registered route declares who may use it (public / staff / owner)", not undeclared, f"{undeclared}")
+    anon = app.test_client()
+    bad = []
+    rules = sorted(app.url_map.iter_rules(), key=lambda r: (r.rule == "/logout", r.rule))
+    for rule in rules:
+        level = getattr(app.view_functions[rule.endpoint], "_access")
+        for method in sorted(rule.methods - {"HEAD", "OPTIONS"}):
+            url = _url(rule, w)
+            for who, client in (("anon", anon), ("owner_a", w["owner_a"]), ("owner_b", w["owner_b"]), ("staff", w["staff"])):
+                if rule.rule == "/logout" and who != "anon":
+                    continue                       # signing out would end the test clients' sessions
+                r = getattr(client, method.lower())(url)
+                code, loc = r.status_code, r.headers.get("Location", "")
+                to_login = code == 302 and "/login" in loc
+                if code >= 500:
+                    bad.append((method, rule.rule, who, code, "server error"))
+                elif level == "public":
+                    if code == 403 or (to_login and rule.rule != "/logout"):   # signing out lands on sign-in by design
+                        bad.append((method, rule.rule, who, code, "public route refused"))
+                elif who == "anon":
+                    if not to_login:
+                        bad.append((method, rule.rule, who, code, "anonymous not sent to sign-in"))
+                elif level == "staff":
+                    if who.startswith("owner") and code not in (403, 404):
+                        bad.append((method, rule.rule, who, code, "owner reached a staff route"))
+                    if who == "staff" and (code == 403 or to_login):
+                        bad.append((method, rule.rule, who, code, "staff refused"))
+                elif level == "owner":
+                    if who == "staff" and code != 403:
+                        bad.append((method, rule.rule, who, code, "staff reached the portal without View as client"))
+                    if who == "owner_a" and (code == 403 or to_login):
+                        bad.append((method, rule.rule, who, code, "owner refused own portal"))
+                    if who == "owner_b" and any(a in rule.arguments for a in ("fid", "rid")) and code != 404:
+                        bad.append((method, rule.rule, who, code, "owner B reached room A's file/question/report"))
+    check("1b. matrix: anonymous -> sign-in, owners -> 403/404 on staff routes and on room A's items, staff -> allowed, no 500s",
+          not bad, "\n      " + "\n      ".join(map(str, bad[:20])))
+    # room B's staff URLs for owner A
+    rb = [r for r in app.url_map.iter_rules() if "cid" in r.arguments and "GET" in r.methods]
+    leaks = [r.rule for r in rb if w["owner_a"].get(_url(r, w, "b")).status_code not in (403, 404)]
+    check("1c. owner A gets 403/404 on every room-B URL", not leaks, f"{leaks}")
+
+
+def test_2_a_route_without_a_declaration_is_refused_and_caught():
+    from intake.web import create_app
+    d = Path(tempfile.mkdtemp(prefix="portal_undeclared_"))
+    app = create_app(d / "intake.db", settings=_settings(d, demo_mode=False))
+
+    @app.get("/forgot-to-declare")
+    def forgot():
+        return "secret"
+    r = app.test_client().get("/forgot-to-declare")
+    found = [r2.rule for r2 in app.url_map.iter_rules() if getattr(app.view_functions[r2.endpoint], "_access", None) is None]
+    check("2a. a new route with no @access is refused (default deny)", r.status_code == 403 and b"secret" not in r.data, r.status_code)
+    check("2b. the declaration scan used by test 1 catches it", found == ["/forgot-to-declare"], f"{found}")
+
+
+# ---------------------------------------------------------------------------
+# 3. leak test: owner pages contain no internal data
+# ---------------------------------------------------------------------------
+
+def _owner_pages(w, client):
+    pages = ["/portal", "/portal/documents", "/portal/upload", "/portal/questions", "/portal/about", "/portal/expenses",
+             "/portal/reports"]
+    pages += [f"/portal/questions/{r['id']}" for r in portal_db.sent_requests(w["conn"], w["a"]["id"])]
+    pages += [f"/portal/files/{f['id']}/history" for f in portal_db.files(w["conn"], w["a"]["id"])[:5]]
+    out = {p: client.get(p) for p in pages}
+    out["/portal/upload/guess (json)"] = client.post("/portal/upload/guess", json={"names": ["taxes 2024 final.pdf"]})
+    return out
+
+
+def _forbidden_strings(w):
+    an = w["an"]
+    s = list(MARKS.values())
+    s += [i.title for i in an["issues"]]
+    for k in ("likely_low", "likely_high", "point", "market_low", "market_high"):
+        if an["value"] and an["value"].get(k):
+            s.append(f"{an['value'][k]:,.0f}")
+    s += [f"{y['sde']:,.0f}" for y in an["sde"].values() if y.get("sde")]
+    s += ["HIDDEN]", "[ACCOUNT", "sensitive number", "redaction", "Redaction", "Owner-proposed. Needs supporting",
+          "Internal:", "landlord consent is a likely buyer condition"]
+    return s
+
+
+def test_3_owner_pages_leak_nothing_internal():
+    w = world()
+    pages = _owner_pages(w, w["owner_a"])
+    bad_status = {p: r.status_code for p, r in pages.items() if r.status_code != 200}
+    check("3a. every owner page renders for the owner", not bad_status, f"{bad_status}")
+    forbidden = _forbidden_strings(w)
+    hits = [(p, s) for p, r in pages.items() for s in forbidden if s in r.get_data(as_text=True)]
+    check(f"3b. no internal string ({len(forbidden)} checked: markers, issue titles, value and SDE figures, redaction details) "
+          "appears in any owner page, comment, hidden field or JSON", not hits, f"{hits[:10]}")
+    lease_q = next(r["id"] for r in portal_db.sent_requests(w["conn"], w["a"]["id"]) if r["key"] == "lease")
+    q = w["owner_a"].get(f"/portal/questions/{lease_q}").get_data(as_text=True)
+    check("3c. the owner sees the staff reply marked client-visible, and not the internal note on the same thread",
+          "This is the one open question on it." in q and "likely buyer condition" not in q)
+    exp = w["owner_a"].get("/portal/expenses").get_data(as_text=True)
+    check("3d. an add-back we already decided still reads 'under review' until results are released",
+          "Submitted, under review" in exp and "Accepted" not in exp)
+
+
+# ---------------------------------------------------------------------------
+# 4. releases
+# ---------------------------------------------------------------------------
+
+def test_4_release_unrelease():
+    w = world()
+    staff, owner, uid = w["staff"], w["owner_a"], w["a"]["uid"]
+    before = owner.get("/portal/reports").get_data(as_text=True)
+    check("4a. before release the owner's Reports page is empty", "Sell-Ready Report" not in before and "No reports yet" in before)
+    staff.post(f"/demo/c/{uid}/releases", data={"kind": "sell_ready_report"})
+    rel = portal_db.releases(w["conn"], w["a"]["id"], active_only=True)[0]
+    page = owner.get("/portal/reports").get_data(as_text=True)
+    dl = owner.get(f"/portal/reports/{rel['id']}")
+    check("4b. released: the owner sees it with its release date and can download that exact file",
+          "Sell-Ready Report (version 1)" in page and "Ready " in page and dl.status_code == 200 and dl.data[:2] == b"PK")
+    check("4c. other owners can't download it", w["owner_b"].get(f"/portal/reports/{rel['id']}").status_code == 404)
+    staff.post(f"/demo/c/{uid}/releases/{rel['id']}/unrelease")
+    check("4d. un-released: gone from the page and the download",
+          "Sell-Ready Report" not in owner.get("/portal/reports").get_data(as_text=True)
+          and owner.get(f"/portal/reports/{rel['id']}").status_code == 404)
+    staff.post(f"/demo/c/{uid}/releases", data={"kind": "addback_results"})
+    exp = owner.get("/portal/expenses").get_data(as_text=True)
+    check("4e. releasing expense results shows Accepted, still without our reasoning",
+          "Accepted" in exp and MARKS["addback_reason"] not in exp)
+    outbox = [r["kind"] for r in w["conn"].execute("SELECT kind FROM outbox")]
+    check("4f. releases write an owner notification to the outbox", "released" in outbox)
+
+
+# ---------------------------------------------------------------------------
+# 5. uploads
+# ---------------------------------------------------------------------------
+
+def _up(client, files, **form):
+    return client.post("/portal/upload", data={"files": files, **form}, content_type="multipart/form-data",
+                       follow_redirects=True)
+
+
+def test_5_uploads():
+    w = world()
+    ob, conn, b = w["owner_b"], w["conn"], w["b"]["id"]
+    n0 = len(portal_db.files(conn, b))
+    r = _up(ob, [(io.BytesIO(b"MZ\x90\x00 not a pdf"), "invoice.pdf"), (io.BytesIO(b"MZ\x90"), "setup.exe")])
+    t = r.get_data(as_text=True)
+    check("5a. blocked: a program renamed .pdf, and an .exe", len(portal_db.files(conn, b)) == n0
+          and "doesn&#39;t look like a real PDF" in t and "isn&#39;t a type we can take" in t, t[-400:])
+    ok = [(io.BytesIO(b"\x89PNG\r\n\x1a\n" + b"0" * 200), "receipt photo.png"),
+          (io.BytesIO(b"PK\x03\x04" + b"0" * 300), "payroll 2025.xlsx"), (io.BytesIO(b"Customer,Revenue\nA,100\n"), "customers.csv")]
+    _up(ob, ok)
+    check("5b. allowed: PNG, XLSX and CSV", len(portal_db.files(conn, b)) == n0 + 3)
+    big = io.BytesIO(b"%PDF-1.4\n" + b"0" * (25 * 1024 * 1024 + 10))
+    t = _up(ob, [(big, "huge.pdf")]).get_data(as_text=True)
+    check("5c. over 25 MB is refused with a plain explanation", "The limit is 25 MB" in t and len(portal_db.files(conn, b)) == n0 + 3)
+    t = _up(ob, [(io.BytesIO(PDF), "same file renamed.pdf")]).get_data(as_text=True)
+    check("5d. duplicate detected by content, whatever the name", "is the same file you sent" in t
+          and len(portal_db.files(conn, b)) == n0 + 3)
+    old = w["fb"]
+    _up(ob, [(io.BytesIO(PDF + b" corrected"), "b_pl_2025 corrected.pdf")], replace=old["id"])
+    new = next(f for f in portal_db.files(conn, b) if f["original_name"] == "b_pl_2025 corrected.pdf")
+    hist = ob.get(f"/portal/files/{new['id']}/history").get_data(as_text=True)
+    check("5e. replacing keeps version history (v2 current, v1 still downloadable)",
+          new["version"] == 2 and new["replaces_id"] == old["id"] and "b_pl_2025.pdf" in hist
+          and ob.get(f"/portal/files/{old['id']}").status_code == 200)
+    ob.post(f"/portal/files/{new['id']}/withdraw")
+    row = portal_db.file(conn, new["id"])
+    check("5f. owners withdraw (soft delete): file kept, out of the analysis",
+          row["withdrawn_at"] and row["stored_path"] and store.document(conn, row["document_id"])["withdrawn_at"])
+    check("5g. owner A can't download owner B's file by changing the id",
+          w["owner_a"].get(f"/portal/files/{old['id']}").status_code == 404
+          and w["owner_a"].get(f"/portal/files/{old['id']}/history").status_code == 404)
+    w["staff"].post(f"/demo/c/{w['b']['uid']}/files/{old['id']}/purge", data={"confirm": "PURGE"})
+    gone = portal_db.file(conn, old["id"])
+    check("5h. only staff purge: original deleted from disk, record kept",
+          gone["purged_at"] and not gone["stored_path"] and ob.get(f"/portal/files/{old['id']}").status_code == 404)
+    oc, cc = w["owner_c"], w["c"]
+    t = _up(oc, [(io.BytesIO(PDF), "pl.pdf")]).get_data(as_text=True)
+    check("5i. NDA gate: a real room refuses uploads until an NDA is recorded, and says why",
+          not portal_db.files(conn, cc["id"]) and "confidentiality agreement" in t)
+    store.save_engagement(conn, cc["id"], "setup", "2026-09-30", "Owner C", None, None)
+    _up(oc, [(io.BytesIO(PDF), "pl.pdf")])
+    check("5j. after the NDA date is recorded the same upload goes through", len(portal_db.files(conn, cc["id"])) == 1)
+    check("5k. uploads are never served as static files", w["app"].test_client().get(
+        f"/uploads/{w['b']['uid']}/{new['id']}").status_code == 404 and "static" not in w["app"].view_functions)
+
+
+# ---------------------------------------------------------------------------
+# 6. invites
+# ---------------------------------------------------------------------------
+
+def test_6_invites():
+    w = world()
+    app, conn, uid = w["app"], w["conn"], w["b"]["uid"]
+    w["staff"].post(f"/demo/c/{uid}/invite", data={"name": "New Owner", "email": "new.owner@example.com"})
+    with w["staff"].session_transaction() as s:
+        link = s.get("invite_link") or ""
+    page = w["staff"].get(f"/demo/c/{uid}/client").get_data(as_text=True)
+    token = re.search(r"/invite/([A-Za-z0-9_-]+)", page)
+    token = token.group(1) if token else link.rsplit("/", 1)[-1]
+    stored = [r[0] for r in conn.execute("SELECT token_hash FROM invites")]
+    check("6a. only a hash of the token is stored", token and token not in stored and len(stored[-1]) == 64)
+    c1 = app.test_client()
+    short = c1.post(f"/invite/{token}", data={"password": "short", "confirm": "short"})
+    check("6b. a weak password is refused", short.status_code == 400)
+    r = c1.post(f"/invite/{token}", data={"password": PW, "confirm": PW})
+    check("6c. the invite sets a password and signs the owner in to their own room",
+          r.status_code == 302 and c1.get("/portal").status_code == 200
+          and portal_db.user_by_email(conn, "new.owner@example.com")["client_id"] == w["b"]["id"])
+    r2 = app.test_client().post(f"/invite/{token}", data={"password": PW + "x", "confirm": PW + "x"})
+    check("6d. one-time: the same link can't be used again", r2.status_code == 410)
+    w["staff"].post(f"/demo/c/{uid}/invite", data={"name": "Late Owner", "email": "late@example.com"})
+    late = portal_db.invites(conn, w["b"]["id"])[0]
+    conn.execute("UPDATE invites SET expires_at=? WHERE id=?",
+                 ((datetime.now(timezone.utc) - timedelta(days=1)).isoformat(), late["id"]))
+    conn.commit()
+    tok_late = portal_db.create_invite(conn, w["b"]["id"], "later@example.com", "Later", "setup", days=-1)
+    check("6e. an expired link is refused", app.test_client().get(f"/invite/{tok_late}").status_code == 410)
+    before = portal_db.user_by_email(conn, demo.DEMO_STAFF[0])["password_hash"]
+    w["staff"].post(f"/demo/c/{uid}/invite", data={"name": "Takeover", "email": demo.DEMO_STAFF[0]})
+    tok = portal_db.create_invite(conn, w["b"]["id"], demo.DEMO_STAFF[0], "Takeover", "setup")
+    r = app.test_client().post(f"/invite/{tok}", data={"password": "attacker-password-1", "confirm": "attacker-password-1"})
+    after = portal_db.user_by_email(conn, demo.DEMO_STAFF[0])
+    check("6f. no account takeover: an invite for an existing email can't change that account",
+          r.status_code == 409 and after["password_hash"] == before and after["role"] == "staff")
+    check("6g. no public sign-up route exists", not [r.rule for r in app.url_map.iter_rules() if "signup" in r.rule or "register" in r.rule])
+
+
+# ---------------------------------------------------------------------------
+# 7-9. sessions, CSRF, rate limiting, view-as
+# ---------------------------------------------------------------------------
+
+def test_7_login_rate_limit_and_cookie_flags():
+    from intake.web import create_app
+    d = Path(tempfile.mkdtemp(prefix="portal_rl_"))
+    app = create_app(d / "intake.db", settings=_settings(d))
+    app.config["CSRF_ENABLED"] = False
+    c = app.test_client()
+    codes = [c.post("/login", data={"email": demo.DEMO_OWNER[0], "password": "wrong"}).status_code for _ in range(5)]
+    sixth = c.post("/login", data={"email": demo.DEMO_OWNER[0], "password": PW})
+    check("7a. after 5 failed sign-ins, even the right password is refused for a while", codes == [401] * 5 and sixth.status_code == 429)
+    ok = app.test_client().post("/login", data={"email": demo.DEMO_STAFF[0], "password": PW})
+    cookie = ok.headers.get("Set-Cookie", "")
+    check("7b. session cookie is HttpOnly and SameSite", "HttpOnly" in cookie and "SameSite=Lax" in cookie, cookie)
+    d2 = Path(tempfile.mkdtemp(prefix="portal_sec_"))
+    s2 = _settings(d2)
+    s2 = config.Settings(**{**s2.__dict__, "secure_cookies": True})
+    app2 = create_app(d2 / "intake.db", settings=s2)
+    app2.config["CSRF_ENABLED"] = False
+    cookie2 = app2.test_client().post("/login", data={"email": demo.DEMO_STAFF[0], "password": PW}).headers.get("Set-Cookie", "")
+    check("7c. in production (SECURE_COOKIES / demo mode) the cookie is Secure", "Secure" in cookie2, cookie2)
+    lo = _client(app, demo.DEMO_STAFF[0])
+    lo.post("/logout")
+    check("7d. sign out ends the session", lo.get("/demo").status_code == 302)
+
+
+def test_8_csrf_required_on_every_form():
+    from intake.web import create_app
+    d = Path(tempfile.mkdtemp(prefix="portal_csrf_"))
+    app = create_app(d / "intake.db", settings=_settings(d))        # CSRF on (the default)
+    c = app.test_client()
+    no_token = c.post("/login", data={"email": demo.DEMO_STAFF[0], "password": PW})
+    page = c.get("/login").get_data(as_text=True)
+    token = re.search(r'name="csrf_token" value="([^"]+)"', page)
+    with_token = c.post("/login", data={"email": demo.DEMO_STAFF[0], "password": PW, "csrf_token": token.group(1)})
+    home = c.get("/demo").get_data(as_text=True)
+    forms = re.findall(r"<form\b[^>]*method=\"post\"[^>]*>", home, re.I)
+    tokens = re.findall(r'name="csrf_token"', home)
+    check("8a. a form posted without its token is refused", no_token.status_code == 400)
+    check("8b. with the token from the page it works", with_token.status_code == 302)
+    check("8c. every POST form on a page carries the token", forms and len(tokens) >= len(forms), f"{len(forms)} forms, {len(tokens)} tokens")
+
+
+def test_9_view_as_client():
+    w = world()
+    staff, uid = w["staff"], w["a"]["uid"]
+    staff.post(f"/demo/c/{uid}/view-as-client")
+    page = staff.get("/portal")
+    blocked = staff.post("/portal/expenses", data={"label": "x", "amount": "1", "year": "2025"})
+    owner_page = w["owner_a"].get("/portal").get_data(as_text=True)
+    body = page.get_data(as_text=True)
+    same = re.sub(r'(?s)<div class="viewas".*?</div>|<form method="post" action="/logout">.*?</form>|<script>.*?</script>|'
+                  r'value="[^"]*"', "", body)
+    same_o = re.sub(r'(?s)<form method="post" action="/logout">.*?</form>|<script>.*?</script>|value="[^"]*"', "", owner_page)
+    check("9a. staff 'View as client' shows the owner's portal, marked as such", page.status_code == 200 and "seeing exactly what the owner sees" in body)
+    check("9b. while viewing as the client, staff can't act as the owner", blocked.status_code == 403)
+    check("9c. it's the same page the owner gets (apart from the greeting and banner)",
+          same.replace("Welcome.", "").count("<div class=\"card") == same_o.count("<div class=\"card"))
+    staff.post("/demo/view-as/exit")
+    check("9d. leaving view-as returns staff to the data room, and /portal is staff-only again", staff.get("/portal").status_code == 403)
+
+
+def test_10_create_staff_command():
+    from intake.web import create_app
+    d = Path(tempfile.mkdtemp(prefix="portal_cli_"))
+    app = create_app(d / "intake.db", settings=_settings(d, demo_mode=False))
+    run = app.test_cli_runner()
+    ok = run.invoke(args=["create-staff", "--email", "cli@tieout.example", "--name", "CLI Staff", "--password", PW])
+    dup = run.invoke(args=["create-staff", "--email", "cli@tieout.example", "--name", "Dup", "--password", PW])
+    weak = run.invoke(args=["create-staff", "--email", "weak@tieout.example", "--name", "Weak", "--password", "short"])
+    u = portal_db.user_by_email(store.connect(d / "intake.db"), "cli@tieout.example")
+    check("10a. flask create-staff makes a staff account with a hashed password",
+          ok.exit_code == 0 and u and u["role"] == "staff" and u["password_hash"].startswith("scrypt:"), ok.output)
+    check("10b. it refuses a duplicate email and a short password", dup.exit_code == 1 and weak.exit_code == 1)
+
+
+ALL = [test_1_permission_matrix, test_2_a_route_without_a_declaration_is_refused_and_caught,
+       test_3_owner_pages_leak_nothing_internal, test_4_release_unrelease, test_5_uploads, test_6_invites,
+       test_7_login_rate_limit_and_cookie_flags, test_8_csrf_required_on_every_form, test_9_view_as_client,
+       test_10_create_staff_command]
+
+if __name__ == "__main__":
+    print("Client portal - tests\n")
+    for fn in ALL:
+        try:
+            fn()
+        except AssertionError:
+            pass
+        except unittest.SkipTest as e:
+            print(f"SKIP  {fn.__name__}: {e}")
+    total = len(passed) + len(failures)
+    print(f"\n{len(passed)} of {total} passed" + ("" if not failures else "\nFAILED: " + "; ".join(failures)))
+    raise SystemExit(1 if failures else 0)

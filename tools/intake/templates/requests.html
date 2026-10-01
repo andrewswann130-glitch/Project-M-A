@@ -1,16 +1,52 @@
 {% extends "room.html" %}
 {% block title %}Requests · {{ c.name }}{% endblock %}
 {% block room %}
+<style>
+  /* Internal vs client-visible must be impossible to confuse */
+  .note-internal { background: #fdf6e6; border: 1px solid #e6cf97; border-left: 4px solid #a8822f; }
+  .note-client { background: #eef2fa; border: 1px solid #c3cbdd; border-left: 4px solid #23407a; }
+  .note-owner { background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--green); }
+  .tmsg { padding: 8px 12px; margin: 6px 0; font-size: 12.5px; }
+  .tmsg .tl { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 2px; }
+  .note-internal .tl { color: #86621a; } .note-client .tl { color: #23407a; } .note-owner .tl { color: var(--green); }
+  .vis { display: inline-flex; border: 1px solid #c8d0db; }
+  .vis label { padding: 4px 10px; font-size: 12px; cursor: pointer; margin: 0; }
+  .vis input { display: none; }
+  .vis input[value=internal]:checked + span { background: #a8822f; color: #fff; }
+  .vis input[value=client]:checked + span { background: #23407a; color: #fff; }
+  .vis span { display: inline-block; padding: 4px 10px; }
+</style>
 <div class="box flush">
   <div class="panelhead"><span>Request list</span>
-    <span class="muted" style="font-weight:400">{{ a.open_requests }} open · {{ a.requests|length - a.open_requests }} closed</span></div>
+    <span class="muted" style="font-weight:400">{{ a.open_requests }} open · {{ a.requests|length - a.open_requests }} closed · owner sees only what you send</span></div>
   <table>
-    <tr><th>#</th><th>Request</th><th>Reference</th><th>Status</th><th style="width:170px"></th></tr>
+    <tr><th>#</th><th>Request</th><th>Reference (internal)</th><th>Status</th><th style="width:170px"></th></tr>
     {% for q in a.requests %}
-    <tr>
+    <tr id="q{{ q.id or '' }}">
       <td class="ixcell">8.{{ loop.index }}</td>
-      <td style="max-width:440px">{{ q.text }}</td>
-      <td class="muted" style="max-width:260px">{{ q.why }}</td>
+      <td style="max-width:460px">{{ q.text }}
+        {% if q.sent_at %}<div class="tmsg note-client" style="margin-top:6px"><div class="tl">Sent to owner {{ q.sent_at[:10] }}, in these words</div>{{ q.client_text }}</div>
+        {% else %}<details style="margin-top:6px"><summary>Send to owner</summary>
+          <form method="post" action="{{ url_for('send_request', cid=c.id) }}" style="margin-top:6px">
+            <input type="hidden" name="key" value="{{ q.key }}"><input type="hidden" name="source" value="{{ q.source }}">
+            <textarea name="client_text" style="min-height:60px" aria-label="Question as the owner will read it">{{ q.text }}</textarea>
+            <p class="caption" style="margin:2px 0 6px">Rewrite in plain words. The owner sees only this text, never the reference column.</p>
+            <button style="font-size:12px">Send to owner's portal</button></form></details>{% endif %}
+        {% if q.id and q.id in threads %}
+          {% for m in threads[q.id] %}
+          <div class="tmsg {{ 'note-owner' if m.author_role == 'owner' else ('note-client' if m.visibility == 'client' else 'note-internal') }}">
+            <div class="tl">{% if m.author_role == 'owner' %}From the owner{% elif m.visibility == 'client' %}Visible to owner{% else %}Internal note · owner can't see this{% endif %} · {{ m.author }} · {{ m.created_at|ago }}</div>
+            {{ m.body }}{% if m.file_id %} <a href="{{ url_for('staff_file', cid=c.id, fid=m.file_id) }}">(attachment)</a>{% endif %}</div>
+          {% endfor %}
+          <form method="post" action="{{ url_for('request_message', cid=c.id, rid=q.id) }}" style="margin-top:6px">
+            <textarea name="body" placeholder="Add a note or reply" style="min-height:44px" aria-label="Message"></textarea>
+            <div class="row" style="margin-top:4px">
+              <span class="vis" role="radiogroup" aria-label="Who can see this">
+                <label><input type="radio" name="visibility" value="internal" checked><span>Internal note</span></label>
+                <label><input type="radio" name="visibility" value="client" {{ 'disabled' if not q.sent_at }}><span>Reply to owner</span></label></span>
+              <button class="quiet" style="font-size:12px;padding:3px 10px">Post</button></div></form>
+        {% endif %}</td>
+      <td class="muted" style="max-width:240px">{{ q.why }}</td>
       <td style="white-space:nowrap"><span class="st {{ {'open': 'warn', 'sent': 'info', 'received': 'ok', 'closed': ''}[q.status] }}">{{ q.status|capitalize }}</span>
         {% if q.who %}<div class="muted">{{ (q.at or '')[:10] }}</div>{% endif %}</td>
       <td><form method="post" action="{{ url_for('request_status', cid=c.id) }}" class="row" style="gap:4px;flex-wrap:nowrap">

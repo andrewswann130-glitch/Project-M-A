@@ -14,7 +14,9 @@ Tables:
 Numbers (revenue, profit, tie-outs, value) are NOT stored: they're worked out fresh from the
 documents every time, so they can never drift from their source.
 
-The original files are never saved. This database is gitignored because it will hold
+Files the team uploads are not kept: only their redacted text. Files an OWNER uploads through the
+client portal are kept (owners need to see what they sent), under DATA_DIR/uploads, readable only
+through auth-checked routes; see portal_db.py. This database is gitignored because it will hold
 real owner data once we have clients; it must never go into the repo or to GitHub.
 """
 from __future__ import annotations
@@ -25,7 +27,8 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
-SCHEMA_VERSION = 3   # v2 (Sept 29): adjustments + profiles. v3: engagements, time_entries, issue_status, requests
+SCHEMA_VERSION = 4   # v2 (Sept 29): adjustments + profiles. v3: engagements, time_entries, issue_status, requests.
+                     # v4 (Oct 1): client portal (portal_db.py), room uids, withdrawn documents
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DB = REPO_ROOT / "intake" / "intake.db"
@@ -162,6 +165,8 @@ def connect(path: str | Path | None = None) -> sqlite3.Connection:
     conn.execute("PRAGMA journal_mode=TRUNCATE")
     conn.execute("PRAGMA foreign_keys=ON")
     conn.executescript(SCHEMA)
+    from . import portal_db           # client portal tables + added columns (v4)
+    portal_db.migrate(conn)
     conn.execute("INSERT OR REPLACE INTO meta VALUES ('schema_version', ?)", (str(SCHEMA_VERSION),))
     conn.commit()
     return conn
@@ -175,25 +180,33 @@ def log(conn, who: str, action: str, client_id=None, document_id=None, detail=No
 
 
 def add_client(conn, name: str, who: str) -> int:
+    import uuid
+    from . import portal_db
     synthetic = int("synthetic" in name.lower())
     cur = conn.execute(
-        "INSERT INTO clients (name, is_synthetic, created_by, created_at) VALUES (?,?,?,?)",
-        (name.strip(), synthetic, who, now()))
+        "INSERT INTO clients (name, is_synthetic, created_by, created_at, uid) VALUES (?,?,?,?,?)",
+        (name.strip(), synthetic, who, now(), uuid.uuid4().hex))
     conn.commit()
     log(conn, who, "create client", client_id=cur.lastrowid, detail=name.strip())
+    portal_db.seed_checklist(conn, cur.lastrowid, who)
     return cur.lastrowid
 
 
 def clients(conn) -> list[dict]:
     rows = conn.execute("""
         SELECT c.*, COUNT(d.id) AS n_docs FROM clients c
-        LEFT JOIN documents d ON d.client_id = c.id
+        LEFT JOIN documents d ON d.client_id = c.id AND d.withdrawn_at IS NULL
         GROUP BY c.id ORDER BY c.id DESC""").fetchall()
     return [dict(r) for r in rows]
 
 
 def client(conn, client_id: int) -> dict | None:
     r = conn.execute("SELECT * FROM clients WHERE id=?", (client_id,)).fetchone()
+    return dict(r) if r else None
+
+
+def client_by_uid(conn, uid: str) -> dict | None:
+    r = conn.execute("SELECT * FROM clients WHERE uid=?", (uid,)).fetchone()
     return dict(r) if r else None
 
 
@@ -206,7 +219,9 @@ def _doc(r) -> dict:
 
 
 def documents(conn, client_id: int) -> list[dict]:
-    rows = conn.execute("SELECT * FROM documents WHERE client_id=? ORDER BY id", (client_id,)).fetchall()
+    # Withdrawn (owner took it back, or a newer version replaced it) documents drop out of every count.
+    rows = conn.execute("SELECT * FROM documents WHERE client_id=? AND withdrawn_at IS NULL ORDER BY id",
+                        (client_id,)).fetchall()
     return [_doc(r) for r in rows]
 
 
@@ -217,7 +232,7 @@ def document(conn, doc_id: int) -> dict | None:
 
 def find_same_file(conn, client_id: int, sha: str) -> str | None:
     r = conn.execute("SELECT original_name FROM documents WHERE client_id=? AND sha256=? "
-                     "AND duplicate_of IS NULL ORDER BY id LIMIT 1", (client_id, sha)).fetchone()
+                     "AND duplicate_of IS NULL AND withdrawn_at IS NULL ORDER BY id LIMIT 1", (client_id, sha)).fetchone()
     return r["original_name"] if r else None
 
 

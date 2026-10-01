@@ -1,0 +1,58 @@
+{% extends "portal/base.html" %}
+{% block title %}Home{% endblock %}
+{% block body %}
+<h1>Welcome{% if me and not viewing_as %}, {{ me.split(' (')[0].split()[0] }}{% endif %}.</h1>
+<p class="lead">Here is where things stand, and what we need from you next.</p>
+
+<div class="card top">
+  <h3>Documents</h3>
+  <div class="meter" role="img" aria-label="{{ progress.done }} of {{ progress.total }} documents received">
+    <i style="width:{{ progress.pct }}%"></i><i class="sent" style="width:{{ progress.sent_pct }}%"></i></div>
+  <p style="margin:0">{{ progress.done }} of {{ progress.total }} received{% if progress.sent %}, {{ progress.sent }} more being checked{% endif %}.</p>
+</div>
+
+<h2>What we need next</h2>
+{% if next_items %}
+<div class="card">
+  {% for i in next_items %}
+  <div class="item">
+    <div><b>{{ i.label }}</b><br><span class="status {{ i.tone }}">{{ i.status_words }}</span></div>
+    <a class="btn small" href="{{ url_for('portal_upload', item=i.id) }}">Send this</a>
+    {% if i.reason %}<div class="reason">{{ i.reason }}</div>{% endif %}
+  </div>
+  {% endfor %}
+  {% if n_next > next_items|length %}<p class="muted" style="margin:12px 0 0"><a href="{{ url_for('portal_documents') }}">See all {{ n_next }} items</a></p>{% endif %}
+</div>
+{% else %}
+<div class="card"><p style="margin:0">Nothing right now. Thank you. We'll let you know if we need anything else.</p></div>
+{% endif %}
+{% if questions_waiting %}
+<div class="card" style="border-left:4px solid var(--brass)">
+  <b>We have {{ questions_waiting }} question{{ '' if questions_waiting == 1 else 's' }} for you.</b>
+  <p style="margin:6px 0 12px" class="muted">Short answers are fine.</p>
+  <a class="btn" href="{{ url_for('portal_questions') }}">Answer questions</a>
+</div>
+{% endif %}
+
+<h2>How this works</h2>
+<div class="card">
+  <ol class="steps">
+    <li class="{{ 'now' if progress.done < progress.total }}"><div><b>You send your documents</b><br><span class="muted">Upload them here. A phone photo of a paper document is fine.</span></div></li>
+    <li><div><b>We tie out the numbers</b><br><span class="muted">We check your profit &amp; loss against your tax returns and bank statements.</span></div></li>
+    <li class="{{ 'now' if progress.done >= progress.total and questions_waiting }}"><div><b>We send you questions</b><br><span class="muted">Anything that doesn't add up, we ask about here.</span></div></li>
+    <li class="{{ 'now' if reports }}"><div><b>You get your Sell-Ready Report</b><br><span class="muted">It appears under Reports. Nothing goes to anyone else until you approve it.</span></div></li>
+  </ol>
+</div>
+
+{% if activity %}
+<h2>Recent activity</h2>
+<div class="card"><table class="rows">
+  {% for e in activity %}<tr><td style="width:150px" class="muted">{{ e.when }}</td><td>{{ e.text }}</td></tr>{% endfor %}
+</table></div>
+{% endif %}
+
+<h2>Your contact</h2>
+<div class="card"><p style="margin:0"><b>{{ contact.name }}</b><br>
+  {% if contact.email %}<a href="mailto:{{ contact.email }}">{{ contact.email }}</a>{% endif %}{% if contact.phone %}<br>{{ contact.phone }}{% endif %}</p>
+  <p class="muted" style="margin:10px 0 0">Call or email any time. There are no silly questions.</p></div>
+{% endblock %}
