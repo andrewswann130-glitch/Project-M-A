@@ -23,7 +23,8 @@
   <div class="spacer"></div>
   {% if a and a.readiness %}
   <a class="readybox" href="{{ url_for('overview', cid=c.id) }}" style="color:inherit;text-decoration:none" title="Readiness: how close this business is to a buyer-ready package">
-    <div class="ring" style="--p: {{ a.readiness.score }}"><b>{{ a.readiness.score }}</b></div>
+    <span class="score">{{ a.readiness.score }}</span>
+    <span class="gauge" aria-hidden="true">{% for n in range(10) %}<i class="{{ 'on' if a.readiness.score >= (n + 1) * 10 - 5 }}"></i>{% endfor %}</span>
     <div class="lbl"><b>{{ a.readiness.label }}</b>Readiness score</div>
   </a>
   {% endif %}

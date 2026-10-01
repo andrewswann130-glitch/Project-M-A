@@ -47,3 +47,21 @@ Test 31 covers the new pages: overview content, search finds and highlights text
 is not searchable, searches are logged, the activity CSV respects filters, and the viewer has
 previous/next and the watermark. Test 27b now loads 15 room pages including the new ones.
 68 pass, 3 Pruitt tests skip.
+
+## House style (same day, second pass)
+
+The first pass used the default look of most AI-built apps: Inter, rounded cards with soft
+shadows, a bright blue accent and a progress ring. Replaced with a look taken from financial
+documents rather than software:
+
+- **Type:** Source Serif 4 for titles, room names and headline figures (like a printed offering
+  memorandum); Public Sans for text; IBM Plex Mono for index numbers, file badges and document
+  text. Table headings and labels in small caps instead of uppercase.
+- **Shapes:** square corners everywhere, hairline rules instead of shadows, a double rule under
+  page titles, headline numbers as one ruled ledger strip, square status pips and initials,
+  a 10-segment readiness gauge instead of a ring.
+- **Colour:** warm paper ground, near-black ink bar with a brass rule, ink-blue accent, oxblood
+  for problems, brass for practice data. The public landing page uses the same type and colours.
+
+One bug caught while checking it: the room name is an `h2`, so it picked up the small-caps label
+style and rendered in capitals. Fixed by exempting the room name and the buyer-summary headings.

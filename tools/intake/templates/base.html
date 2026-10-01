@@ -7,24 +7,29 @@
 <title>{% block title %}Tieout Data Room{% endblock %}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
   /* ==========================================================================================
      Tieout Virtual Data Room. One stylesheet for every data-room page.
-     Layout: global bar (52px) > room header > [left index | content]. Square-ish corners,
-     dense tables, navy + one blue accent, like institutional VDRs.
+     Layout: global bar (52px) > room header > [left index | content].
+     House style: a financial document, not an app. Source Serif 4 for titles and figures,
+     Public Sans for text, IBM Plex Mono for index numbers and document text. Square corners,
+     hairline rules instead of shadows, a double rule under page titles, warm paper ground,
+     ink-blue accent, oxblood for problems, brass for practice data.
      Class names used by the section templates (box, panelhead, st, sev, tag, pill, stats, ...)
      are kept so every page picks up the design without being rewritten.
      ========================================================================================== */
   :root {
-    --bar: #0b1a2e; --bar2: #16294a; --bar3: #223a63; --bar-ink: #b8c4d6; --bar-dim: #7f8ea6;
-    --canvas: #f3f5f8; --panel: #ffffff; --line: #dde2e9; --line2: #eceff4; --head: #f7f9fb;
-    --ink: #172233; --soft: #5b6779; --faint: #8b95a5;
-    --blue: #1f5fbf; --blue-d: #184c99; --blue-bg: #eaf1fb; --blue-line: #c5d7f1; --sel: #e6eefa;
-    --green: #1d7a46; --green-bg: #e5f4eb; --amber: #8f5d00; --amber-bg: #fdf3dc; --red: #b42318; --red-bg: #fdecea;
-    --r: 4px; --shadow: 0 1px 2px rgba(16, 33, 60, .06), 0 1px 3px rgba(16, 33, 60, .05);
-    --font: "Inter", "Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif;
-    --mono: "SFMono-Regular", Consolas, "Liberation Mono", "Courier New", monospace;
+    --bar: #12161d; --bar2: #1d232d; --bar3: #2d3542; --bar-ink: #c5c9cf; --bar-dim: #8a9099;
+    --canvas: #f5f3ee; --panel: #fffefb; --line: #d8d3c8; --line2: #e9e5dc; --head: #f8f6f1;
+    --ink: #1a1d23; --soft: #5e6168; --faint: #8f9198;
+    --blue: #23407a; --blue-d: #172d58; --blue-bg: #eceff6; --blue-line: #c3cbdd; --sel: #e8ebf3;
+    --green: #2f5d3a; --green-bg: #e7efe6; --amber: #86621a; --amber-bg: #f6eedb; --red: #8c2131; --red-bg: #f6e4e4;
+    --brass: #a8822f;
+    --r: 0px; --shadow: none;
+    --font: "Public Sans", "Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif;
+    --serif: "Source Serif 4", Georgia, "Times New Roman", serif;
+    --mono: "IBM Plex Mono", Consolas, "Liberation Mono", "Courier New", monospace;
   }
   * { box-sizing: border-box; }
   html, body { height: 100%; }
@@ -86,9 +91,7 @@
   .roombar .meta .dot { width: 3px; height: 3px; background: var(--faint); border-radius: 50%; }
   .roombar .spacer { flex: 1; }
   .readybox { display: flex; align-items: center; gap: 10px; padding-right: 16px; border-right: 1px solid var(--line2); }
-  .ring { --p: 0; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex: none;
           background: conic-gradient(var(--blue) calc(var(--p) * 1%), #e4e9f0 0); }
-  .ring b { width: 30px; height: 30px; border-radius: 50%; background: #fff; display: grid; place-items: center; font-size: 11px; font-weight: 700; }
   .readybox .lbl { font-size: 11px; color: var(--soft); line-height: 1.3; } .readybox .lbl b { display: block; color: var(--ink); font-size: 12.5px; }
   .asof { font-size: 12px; color: var(--soft); display: flex; align-items: center; gap: 6px; }
 
@@ -296,6 +299,71 @@
   .paper h1 { font: 700 24px "Times New Roman", Georgia, serif; margin: 2px 0 12px; }
   .paper table { font-size: 14px; } .paper td, .paper th { border: 1px solid #bbb; padding: 5px 8px; color: #111; text-transform: none; font-size: 14px; letter-spacing: 0; background: #fff; }
   .paper .small { font-size: 12px; color: #444; }
+
+  /* ================================ house style ================================ */
+  body { font-size: 13.5px; }
+  a { text-underline-offset: 2px; }
+  /* titles and figures in the serif, like a printed offering memorandum */
+  h1, .panehead h1, .roombar h2.room-name, .kpi .v, .stat, .big, .brand { font-family: var(--serif); font-weight: 600; letter-spacing: -.01em; }
+  .panehead h1 { font-size: 25px; }
+  .panehead { border-bottom: 3px double var(--line); padding-bottom: 12px; margin-bottom: 18px; }
+  .panehead h1 .ix, .side a .ix, .ixcell, .src, .readybox .lbl { font-family: var(--mono); }
+  .panehead h1 .ix { font-size: 16px; font-weight: 400; color: var(--brass); }
+  .side a .ix { font-size: 11px; color: var(--faint); }
+  /* small-caps labels instead of shouty uppercase */
+  th, .side h4, .kpi .k, .stat small, label.f, h2, .menu .pop .sect {
+    font-family: var(--font); font-variant-caps: all-small-caps; text-transform: none; letter-spacing: .06em; font-size: 12.5px; font-weight: 600; }
+  th { background: transparent; border-bottom: 1px solid var(--ink); color: var(--ink); padding-top: 10px; }
+  tbody tr:hover td, table tr:hover td { background: #faf8f3; }
+  /* hairline frames: no shadows, no rounding */
+  .box, .toolbar, .kpi, .viewer-shell, .flash, .synthetic, .leak, .drop, input, select, textarea, button, .btn, .seg, .switch,
+  .gsearch input, .menu .pop, .tag, .pill, .prac, .bar, .bar span, .scale, .range, .ft, .badge, .side a, .iconbtn, .user { border-radius: 0 !important; }
+  .panelhead, .box > h2:first-child { background: transparent; border-bottom: 1px solid var(--line); font-family: var(--serif);
+    font-variant-caps: normal; letter-spacing: 0; font-size: 15px; font-weight: 600; color: var(--ink); }
+  .panelhead a { font-family: var(--font); }
+  /* headline numbers as one ruled ledger strip, not floating cards */
+  .kpis { gap: 0; border: 1px solid var(--line); background: var(--panel); }
+  .kpi { border: 0; border-right: 1px solid var(--line2); padding: 14px 18px; }
+  .kpi:last-child { border-right: 0; }
+  a.kpi:hover { background: #faf8f3; border-color: var(--line2); }
+  .kpi .v { font-size: 30px; }
+  .kpi .k svg.i { display: none; }
+  /* square markers */
+  .st::before, .sev::before { border-radius: 0; width: 8px; height: 8px; }
+  .st.ok::before { background: var(--green); } .st.warn::before { background: var(--brass); } .st.bad::before { background: var(--red); }
+  .sev.high::before { background: var(--red); } .sev.medium::before { background: var(--brass); }
+  .avatar, .feed .av { border-radius: 0; background: var(--blue-bg); color: var(--blue-d); font-family: var(--serif); font-weight: 700; }
+  .topbar .avatar { background: #2b3340; color: #fff; }
+  /* global bar: ink, brass rule, square serif mark */
+  .topbar { border-bottom: 2px solid var(--brass); }
+  .brand { font-size: 18px; }
+  .brand .logo { background: transparent; border: 1.5px solid #fff; font-family: var(--serif); font-size: 15px; }
+  .brand small { font-family: var(--font); font-size: 12px; letter-spacing: .04em; }
+  .conf { border-color: var(--brass); color: #d9b866; border-radius: 0; }
+  .demo-banner { border-bottom-color: #e2d3ad; font-weight: 500; }
+  /* room header */
+  .roombar .glyph { background: transparent; border: 1px solid var(--line); color: var(--ink); border-radius: 0; }
+  .roombar h2.room-name { font-size: 20px; font-variant-caps: normal; letter-spacing: -.01em; }
+  .paper h2 { font-variant-caps: normal; letter-spacing: 0; }
+  .prac { color: var(--brass); border-color: #d9c18d; background: transparent; font-family: var(--mono); font-weight: 500; letter-spacing: .08em; }
+  /* left index: a ruled marker instead of a pill */
+  .side a { margin: 0; padding-left: 18px; border-left: 3px solid transparent; }
+  .side a.on { border-left-color: var(--blue); }
+  .side a.fold { padding-left: 38px; }
+  .side .foot svg.i { color: var(--brass); }
+  .seg a.on, .seg button.on { background: var(--ink); color: #fff; }
+  /* readiness: a 10-segment gauge instead of a ring */
+  .gauge { display: grid; grid-template-columns: repeat(10, 7px); gap: 2px; height: 24px; }
+  .gauge i { background: #e2ddd1; } .gauge i.on { background: var(--blue); }
+  .readybox .score { font-family: var(--serif); font-size: 24px; font-weight: 600; line-height: 1; min-width: 34px; text-align: right; }
+  .bar { height: 5px; background: #e6e1d6; }
+  .bar.green span { background: var(--green); } .bar.amber span { background: var(--brass); }
+  /* document viewer: paper on a dark desk */
+  .viewerbar { background: #1d2129; } .viewer { background: #3a3f47; }
+  .page mark, .redact { border-radius: 0; background: #111; }
+  mark { background: #f3df9c; }
+  .ft { font-family: var(--mono); font-weight: 500; }
+  .tabs2 { background: transparent; } .tabs2 button.on { border-bottom-color: var(--ink); color: var(--ink); }
 
   @media (max-width: 1100px) { .gsearch { display: none; } .grid-2-1, .grid.docgrid { grid-template-columns: 1fr; } }
   @media (max-width: 860px) {
