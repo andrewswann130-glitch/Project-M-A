@@ -75,6 +75,8 @@
   .user:hover { background: var(--bar2); }
   .avatar { width: 28px; height: 28px; background: #3a6fd0; color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 11px; border-radius: 50%; }
   .menu.right-pop .pop { right: 0; }
+  .signout { background: transparent; border: 1px solid var(--bar3); color: #fff; font-size: 12.5px; padding: 5px 11px; }
+  .signout:hover { background: var(--bar2); border-color: #4a556a; }
   .menu .pop form { padding: 6px 14px 10px; display: flex; gap: 6px; }
   .menu .pop form input { flex: 1; min-width: 0; }
   .demo-banner { background: var(--amber-bg); color: var(--amber); border-bottom: 1px solid #ecd5a0;
@@ -449,6 +451,8 @@
   <div class="right">
     <span class="conf" title="Every page view is logged; documents are watermarked with your name">CONFIDENTIAL</span>
     <a class="iconbtn" href="{{ url_for('landing') }}#how" title="About Tieout">{{ icon('help') }}</a>
+    {% if me and me.is_authenticated %}<form method="post" action="{{ url_for('logout') }}" style="margin:0">
+      <button class="signout" title="Sign out to switch to another account">Sign out</button></form>{% endif %}
     <details class="menu right-pop">
       <summary class="user">{% if who %}<span class="avatar">{{ who.split()|map('first')|join|upper|truncate(2, True, '') }}</span><span class="nm">{{ who }}</span>
         {% else %}<span class="avatar">{{ icon('user') }}</span><span class="nm">Sign in</span>{% endif %}{{ icon('down') }}</summary>

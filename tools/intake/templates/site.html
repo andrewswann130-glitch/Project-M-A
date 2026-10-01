@@ -141,6 +141,10 @@
   {% if ex is defined and ex %}<a class="nav" href="{{ url_for('landing') }}#exa">Exhibit A</a>{% endif %}
   <a class="nav" href="{{ url_for('home') }}">Demo room</a>
   <a class="nav" href="{{ url_for('landing') }}#request">Contact</a>
+  {% if me and me.is_authenticated %}
+  <span class="nav" style="color:#fff">{{ me.name }}</span>
+  <form method="post" action="{{ url_for('logout') }}" style="margin:0"><button class="btn ghost" style="padding:5px 12px;font-size:13px;color:#fff;border-color:#5a606b">Sign out</button></form>
+  {% elif request.endpoint != 'login' %}<a class="nav" href="{{ url_for('login') }}">Sign in</a>{% endif %}
 </div></header>
 {% block body %}{% endblock %}
 <div class="wrap"><footer>

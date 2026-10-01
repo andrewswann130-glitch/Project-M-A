@@ -424,10 +424,21 @@ def test_10_create_staff_command():
     check("10b. it refuses a duplicate email and a short password", dup.exit_code == 1 and weak.exit_code == 1)
 
 
+def test_11_sign_out_is_visible_everywhere_you_are_signed_in():
+    w = world()
+    pages = {"data room": w["staff"].get("/demo"), "room page": w["staff"].get(f"/demo/c/{w['a']['uid']}/overview"),
+             "landing (staff)": w["staff"].get("/"), "sign-in page (staff)": w["staff"].get("/login"),
+             "portal": w["owner_a"].get("/portal"), "landing (owner)": w["owner_a"].get("/")}
+    missing = [k for k, r in pages.items() if 'action="/logout"' not in r.get_data(as_text=True)]
+    check("11a. a Sign out button is on every page type while signed in, so accounts can be switched", not missing, f"{missing}")
+    check("11b. the sign-in page says who is already signed in",
+          "signed in as <b>Demo Staff</b>" in pages["sign-in page (staff)"].get_data(as_text=True))
+
+
 ALL = [test_1_permission_matrix, test_2_a_route_without_a_declaration_is_refused_and_caught,
        test_3_owner_pages_leak_nothing_internal, test_4_release_unrelease, test_5_uploads, test_6_invites,
        test_7_login_rate_limit_and_cookie_flags, test_8_csrf_required_on_every_form, test_9_view_as_client,
-       test_10_create_staff_command]
+       test_10_create_staff_command, test_11_sign_out_is_visible_everywhere_you_are_signed_in]
 
 if __name__ == "__main__":
     print("Client portal - tests\n")

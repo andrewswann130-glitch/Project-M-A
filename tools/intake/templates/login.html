@@ -4,6 +4,15 @@
 <div class="wrap" style="padding:56px 24px 40px;max-width:520px">
   <div class="kicker">Tieout data room</div>
   <h1 style="font-size:32px;margin:0 0 18px">Sign in</h1>
+  {% if me and me.is_authenticated %}
+  <div class="panel" style="margin-bottom:16px;border-left:3px solid var(--brass)">
+    You're signed in as <b>{{ me.name }}</b> ({{ me.email }}).
+    <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+      <a class="btn" href="{{ url_for('portal_home') if me.is_owner else url_for('home') }}">Continue as {{ me.name.split(' (')[0] }}</a>
+      <form method="post" action="{{ url_for('logout') }}" style="margin:0"><button class="btn ghost">Sign out and switch account</button></form>
+    </div>
+  </div>
+  {% endif %}
   {% if error %}<div class="err" role="alert">{{ error }}</div>{% endif %}
   <form method="post" action="{{ url_for('login') }}" class="panel" style="border-top:3px solid var(--ink)">
     <input type="hidden" name="next" value="{{ next }}">
