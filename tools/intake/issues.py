@@ -1,0 +1,193 @@
+"""Issues: what a buyer will worry about, found in the owner's own documents.
+
+Each issue says how serious it is, what the buyer will ask, what the owner can do before
+listing, and the exact words in the documents that raised it.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from datetime import date
+
+from .figures import customers, payroll
+
+
+@dataclass
+class Issue:
+    severity: str          # "high" | "medium" | "low"
+    title: str
+    detail: str
+    buyer_asks: str
+    fix: str
+    source: str = ""
+    buyer_facing: bool = False   # True = a fact about the business a buyer should hear from us up front.
+                                 # False = a mess to clean up before listing (not something to advertise).
+    kind: str = ""               # stable id ("lease", "pnl_versions:2024") so a person's status sticks to it
+    status: str = "open"         # open | fixing | resolved | accepted  (set by a person on the Issues page)
+    status_note: str = ""
+
+    @property
+    def rank(self):
+        return {"high": 0, "medium": 1, "low": 2}[self.severity]
+
+
+OWNER_DEP_RE = re.compile(
+    r"(?i)[^.\n]*\b(?:(?:i|me)\s+(?:still\s+)?(?:do|run|handle|price|quote|bid)\b[^.\n]*\b(?:myself|every|all|most)"
+    r"|only (?:call|talk to|deal with) (?:me|my cell)|never priced|relationships? (?:are|is) with me"
+    r"|nobody else (?:can|knows))[^.\n]*")
+NOTICE_RE = re.compile(r"(?i)[^.\n]*\b(?:cancel|terminat)\w*[^.\n]*?\b(\d{1,3})\s*days?\b[^.\n]*")
+
+
+def _money(v: float) -> str:
+    return f"${v:,.0f}"
+
+
+def build(docs: list[dict], tie: dict, items: list, adjustments: list[dict], as_of: date,
+          statuses: dict | None = None) -> list[Issue]:
+    """statuses: {kind: {"status":..., "note":...}} from store.issue_statuses - what a person has marked."""
+    out: list[Issue] = []
+
+    # 1. Customer concentration
+    cust_docs = [d for d in docs if d["doc_type"] == "customer_list"]
+    top = None
+    if cust_docs:
+        c = customers(sorted(cust_docs, key=lambda d: max(d["years"] or [0]))[-1])
+        if c.get("named"):
+            top = c["named"][0]
+            if top["pct"] and top["pct"] >= 10:
+                out.append(Issue(
+                    "high" if top["pct"] >= 20 else "medium",
+                    f"Customer concentration: {top['pct']:.0f}% of revenue from one customer",
+                    f"{top['name']}: {_money(top['amount'])}. Lenders typically flag a single customer above 10-20% of revenue.",
+                    "Revenue durability if the customer leaves after closing.",
+                    "Extend the customer's contract term before listing and document that the relationship "
+                    "doesn't depend only on the owner.",
+                    f'{c["doc_name"]}: "{top["line"]}"', buyer_facing=True, kind="concentration"))
+
+    # 2. Contracts that can be cancelled quickly - worse if it's the big customer's
+    for d in docs:
+        if d["doc_type"] != "contract":
+            continue
+        m = NOTICE_RE.search(d["redacted_text"])
+        if m and int(m.group(1)) <= 90:
+            big = top and top["name"].split()[0].lower() in d["redacted_text"].lower()
+            out.append(Issue(
+                "high" if big else "medium",
+                f"{'Largest customer contract' if big else 'Customer contract'} terminable on {m.group(1)} days' notice",
+                f"{d['original_name']} allows either party to terminate on short notice."
+                + (" This is the largest customer by revenue." if big else ""),
+                "Contracted vs. at-will revenue.",
+                "Renew on a multi-year term, or obtain a letter of intent to continue.",
+                f'{d["original_name"]}: "{" ".join(m.group(0).split())}"', buyer_facing=True, kind="contract"))
+
+    # 3. Owner dependence
+    for d in docs:
+        m = OWNER_DEP_RE.search(d["redacted_text"] or "")
+        if m:
+            out.append(Issue(
+                "high", "Owner dependence",
+                "Owner's notes indicate key functions (estimating, customer relationships) sit with the owner.",
+                "Continuity of estimating and key accounts after transition.",
+                "Train a successor on estimating, introduce them to key accounts, and document the estimating process.",
+                f'{d["original_name"]}: "{" ".join(m.group(0).split())}"', buyer_facing=True, kind="owner"))
+            break
+    else:
+        for d in docs:
+            if d["doc_type"] == "payroll":
+                p = payroll(d)
+                o = p.get("owner")
+                if o and re.search(r"(?i)estimat|sales|manager|lead", o["role"]):
+                    out.append(Issue("medium", "Owner holds a key role",
+                                     f"Payroll lists the owner as \"{o['role']}\".",
+                                     "Coverage of the owner's role after transition.",
+                                     "Name and train a successor before listing.",
+                                     f'{p["doc_name"]}: "{o["line"]}"', buyer_facing=True, kind="owner"))
+                    break
+
+    # 4. Lease
+    for d in docs:
+        if d["doc_type"] != "lease":
+            continue
+        text = d["redacted_text"]
+        assign = re.search(r"(?i)[^.\n]*\bassign\w*[^.\n]*\bconsent\b[^.\n]*", text)
+        if d.get("lease_end"):
+            end = date.fromisoformat(d["lease_end"])
+            months = (end.year - as_of.year) * 12 + end.month - as_of.month
+            if months <= 24:
+                out.append(Issue(
+                    "high" if months <= 12 else "medium",
+                    f"Lease expires {end.strftime('%B %Y')}",
+                    f"{max(months, 0)} months remaining."
+                    + (" Assignment requires landlord consent." if assign else ""),
+                    "Security of premises after closing.",
+                    "Negotiate an extension and obtain written consent to assignment.",
+                    f'{d["original_name"]}: "{" ".join(assign.group(0).split())}"' if assign else d["original_name"],
+                    buyer_facing=True, kind="lease"))
+
+    # 5. Numbers that don't agree
+    for row in tie["years"]:
+        vs = row["versions"]
+        if len(vs) > 1:
+            revs = [v["revenue"].value for v in vs if v["revenue"]]
+            gap = max(revs) - min(revs) if revs else 0
+            good = next((v for v in vs if v["ties"]), None)
+            out.append(Issue(
+                "medium", f"Conflicting {row['year']} P&L versions",
+                f"Revenue differs by {_money(gap)} between versions."
+                + (f" {good['doc']['original_name']} agrees to the tax return and is used." if good else ""),
+                "Reliability of the financial statements.",
+                "Bookkeeper to confirm the final version in writing; withdraw the other.",
+                "; ".join(v["revenue"].source for v in vs if v["revenue"]), kind=f"pnl_versions:{row['year']}"))
+        elif row["status"] == "off":
+            v = row["chosen"]
+            out.append(Issue(
+                "high", f"{row['year']} revenue variance to tax return",
+                f"Variance of {_money(v['diff'])}.",
+                "Difference between books and filed return.",
+                "CPA to reconcile in writing (timing, cash vs. accrual, or error).",
+                f"{v['revenue'].source}; {row['tax']['revenue'].source}", kind=f"tie_off:{row['year']}"))
+        if row["bank"] and not row["bank"]["ok"]:
+            b = row["bank"]
+            out.append(Issue(
+                "high" if b["pct"] < 0 else "low",
+                f"{row['year']} deposits {'below' if b['pct'] < 0 else 'above'} reported revenue",
+                f"{len(b['months'])} months of deposits total {_money(b['deposits'])} against about "
+                f"{_money(b['expected'])} of revenue for the same months ({b['pct']:+.0%}).",
+                "Support for reported revenue." if b["pct"] < 0 else "Non-sales deposits (loans, transfers).",
+                "Reconcile deposits to invoices for the affected months.",
+                ", ".join(f.doc_name for f in b["sources"]), kind=f"bank:{row['year']}"))
+
+    # 6. Personal expenses in the books
+    latest = max((a["year"] for a in adjustments), default=None)
+    personal = [a for a in adjustments if a["year"] == latest and a["label"] != "Owner's salary"
+                and a["status"] != "rejected"]
+    if personal:
+        priced = [a for a in personal if a["amount"] is not None]
+        unpriced = len(personal) - len(priced)
+        detail = f"In {latest}: " + (f"{len(priced)} item(s) worth {_money(sum(a['amount'] for a in priced))}"
+                                     if priced else "no priced items yet")
+        detail += (f", plus {unpriced} identified by the owner without an amount" if unpriced else "") + "."
+        out.append(Issue(
+            "medium", "Personal expenses in operating costs", detail,
+            "Documentation supporting each add-back.",
+            "Assemble receipts for each item and discontinue personal expenses before listing.",
+            "; ".join(a["source"] or "" for a in personal[:3]), kind="personal"))
+
+    # 7. Missing documents
+    missing = [i.label for i in items if not i.have]
+    if missing:
+        out.append(Issue("medium" if len(missing) > 2 else "low", f"{len(missing)} document{'s' if len(missing) != 1 else ''} outstanding",
+                         ", ".join(missing) + ".", "Completeness of the diligence file.",
+                         "Request from the owner, CPA or bank; required by lenders.", "Checklist",
+                         kind="missing"))
+
+    for i in out:
+        st = (statuses or {}).get(i.kind)
+        if st:
+            i.status, i.status_note = st["status"], st.get("note") or ""
+    return sorted(out, key=lambda i: (i.status in ("resolved", "accepted"), i.rank))
+
+
+def live(issues: list[Issue]) -> list[Issue]:
+    """Issues that still count against the business (not fixed, not knowingly accepted)."""
+    return [i for i in issues if i.status not in ("resolved",)]

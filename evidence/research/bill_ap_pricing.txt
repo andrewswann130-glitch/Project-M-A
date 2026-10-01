@@ -1,0 +1,31 @@
+SOURCE: https://www.bill.com/product/pricing
+RETRIEVED: 2026-09-16 (WebFetch)
+COMPARES TO: Opportunity B — done-for-you AP/invoice intake (the software product a customer could buy instead)
+
+Essentials — "$49 user/month"
+"Spend 50% less time on AP, automate invoicing, and get paid 2x faster."
+
+Team — "$65 user/month"
+"Get more granular AP & AR controls and automatic 2-way sync with leading accounting software."
+
+Corporate — "$89 user/month" ("Most Popular")
+"Get additional customization and confidently manage AP, AR, and Procurement—all in one place."
+
+Enterprise — "Custom Pricing"
+"Get enhanced security, multi-location accounting capabilities, and priority support."
+
+All plans include:
+"Easily enter bills"
+"Automate approval workflows"
+"Pay by ACH, virtual card, credit card, and more"
+"Manage bills from a centralized inbox"
+"Automatic W-9 collection and verification with the W-9 Agent"
+"Automatic AI multi-line bill coding with the Invoice Coding Agent"
+"Securely connect with +4M vendors via the BILL network"
+
+Essentials: "Manually integrate with accounting software via CSV file import/export"; "Set standard approval policies"; "Access 6 standard user roles"
+Team adds: "Automatic 2-way sync with QuickBooks Online, QuickBooks Pro, QuickBooks Premier, and Xero"; "Access custom user roles"
+Corporate adds: "Set custom approval policies"; "Easily create purchase requests"; "Create and send purchase orders"; "2-way matching"
+"Live chat and phone support for all plans."
+
+SECONDARY (same retrieval): AutoEntry invoice-capture pricing, https://www.autoentry.com/pricing — Bronze "50 credits per month" $13/mo; Gold "200 credits per month" $46/mo; "Purchases/Sales invoices: 1 credit per invoice"; "Unlimited users with all plans."

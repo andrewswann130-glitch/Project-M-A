@@ -1,0 +1,21 @@
+SOURCE: https://www.searchfindr.net/
+RETRIEVED: 2026-09-16 (WebFetch)
+COMPARES TO: Opportunity C — screening briefs for search funds (software substitute)
+NOTE: early-bird pricing suggests a very early-stage product; $149 regular price is the durable comparator.
+
+SearchFindr — AI deal screening platform for search fund operators.
+
+Features: processes CIMs in 60 seconds with automated financial extraction; Proceed/Park/Pass recommendations; pipeline management with reminders and playbooks; SBA 7(a) calculator, seller financing options, and stress testing; side-by-side comparison of 2-3 opportunities; Chrome extension for broker sites; one-click investor-ready memos; AI chat about specific deals.
+
+"The average searcher spends 15+ hours per week on deal screening"
+
+Pricing
+Early Bird Rate (First 50 Customers): $79/month (locked forever)
+Regular price after early bird period: $149/month
+Includes 20 CIM analyses and 10 financial models monthly
+30-day money-back guarantee; 7-day free trial (credit card required, no charge until trial ends)
+
+"I built SearchFindr because I watched a friend waste 200+ hours on deals that should've been obvious passes."
+
+Contrast with traditional review: 4 hours reading per CIM, manual data entry, missed red flags, unclear verdicts; claims it enables closing "deals 10x faster."
+All features included in monthly subscription; one-click cancellation.

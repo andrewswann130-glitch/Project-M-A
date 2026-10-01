@@ -1,0 +1,36 @@
+{% extends "room.html" %}
+{% block title %}Diligence issues · {{ c.name }}{% endblock %}
+{% block room %}
+<div class="box flush">
+  <div class="panelhead"><span>{{ a.issues|length }} item{{ '' if a.issues|length == 1 else 's' }}</span>
+    <span class="muted" style="font-weight:400">
+      {{ a.issues|selectattr('severity', 'equalto', 'high')|rejectattr('status', 'in', ['resolved', 'accepted'])|list|length }} high open ·
+      {{ a.issues|selectattr('status', 'in', ['resolved', 'accepted'])|list|length }} closed
+      <span class="help" title="Resolved items no longer affect the valuation. Items accepted as-is still do.">i</span></span></div>
+  <div style="padding:14px 16px">
+  {% for i in a.issues %}
+  <div class="issue {{ 'done' if i.status in ('resolved', 'accepted') }}">
+    <h3><span class="sev {{ i.severity }}">{{ i.severity|upper }}</span>{{ i.title }}
+      <span class="st {{ {'open': '', 'fixing': 'warn', 'resolved': 'ok', 'accepted': ''}[i.status] }}" style="margin-left:auto;font-weight:400">{{ issue_statuses[i.status] }}</span></h3>
+    <div>{{ i.detail }}</div>
+    <dl>
+      <dt>Buyer concern</dt><dd>{{ i.buyer_asks }}</dd>
+      <dt>Remediation</dt><dd>{{ i.fix }}</dd>
+      <dt>Source</dt><dd class="src">{{ i.source }}</dd>
+      {% if i.status_note %}<dt>Note</dt><dd>{{ i.status_note }}</dd>{% endif %}
+    </dl>
+    {% if i.kind %}
+    <form method="post" action="{{ url_for('issue_status', cid=c.id) }}" class="statusform">
+      <input type="hidden" name="kind" value="{{ i.kind }}">
+      <select name="status">{% for k, v in issue_statuses.items() %}<option value="{{ k }}" {{ 'selected' if k == i.status }}>{{ v }}</option>{% endfor %}</select>
+      <input type="text" name="note" placeholder="Note" style="flex:1;min-width:220px">
+      <button class="quiet">Update</button>
+    </form>
+    {% endif %}
+  </div>
+  {% else %}
+  <p class="muted" style="margin:0">No items.</p>
+  {% endfor %}
+  </div>
+</div>
+{% endblock %}

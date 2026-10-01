@@ -1,4 +1,5 @@
-# Optional: only for the Streamlit intake page (app/intake.py). Kept separate because
+# Optional: only for the Streamlit front end (app/intake.py). Kept separate because
 # Streamlit often fails to install on ARM Windows laptops; the Flask site does not need it.
 -r requirements.txt
-streamlit>=1.30
+streamlit==1.64.0
+pandas==3.0.6

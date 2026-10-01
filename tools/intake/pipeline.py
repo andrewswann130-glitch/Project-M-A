@@ -37,9 +37,9 @@ def process(conn, client_id: int, filename: str, data: bytes, who: str, use_ai: 
             if ai and ai.doc_type != "other":
                 result, sorted_by = ai, "claude"
         if result.doc_type == "other":
-            needs_human, human_reason = True, "We couldn't tell what this document is."
+            needs_human, human_reason = True, "Document type not recognized."
         elif result.confidence == "low":
-            needs_human, human_reason = True, "Our guess is shaky - please confirm the type."
+            needs_human, human_reason = True, "Low-confidence classification; confirm type."
     else:
         result = Classified("other", "low", ex.note)
 
@@ -51,5 +51,5 @@ def process(conn, client_id: int, filename: str, data: bytes, who: str, use_ai: 
         redacted_text=clean, redactions=counts, duplicate_of=same, uploaded_by=who)
     hidden = sum(counts.values())
     store.log(conn, who, "upload", client_id, doc_id,
-              f"{filename} ({len(data):,} bytes, {hidden} sensitive number(s) hidden)")
+              f"{filename} · {len(data) / 1024:,.1f} KB · {hidden} redaction{'s' if hidden != 1 else ''}")
     return doc_id

@@ -5,6 +5,10 @@ Run:  .venv\\Scripts\\python.exe tools\\tests\\test_intake.py     (or double-cli
 
 Tests 1-5 run all 25 SYNTHETIC Hollins Creek practice files through the real pipeline and
 compare every result to practice/SYNTHETIC_Hollins_Creek_Lawn_answer_key.json.
+Tests 19-24 check the engagement workflow: NDA gate, issue tracking, requests to the owner,
+the time log and economics, the owner's Sell-Ready Report, and the test scorecard.
+Tests 12-18 check the analysis tabs (Numbers, Add-backs, Issues, Value, Buyer summary) and
+the Flask site against the answer key's "expected_analysis" section.
 Tests P-a, P-b, P-c do the same for the Pruitt Heating & Air practice files. Those files
 aren't in the repo yet (README "Missing from this folder"), so the P tests SKIP until they
 are. Put them in a folder with "pruitt" in its name, with an answer key JSON in the same
@@ -31,7 +35,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "tools"))
 
-from intake import ai_assist, checklist, pipeline, store   # noqa: E402
+from intake import ai_assist, analysis, briefing, checklist, economics, pipeline, report, scorecard, store  # noqa: E402
 from intake.redact import leftovers, redact                 # noqa: E402
 
 PRACTICE = REPO / "practice" / "SYNTHETIC_Hollins_Creek_Lawn"
@@ -316,6 +320,245 @@ def test_11_streamlit_page_loads():
             os.environ.pop("INTAKE_DB", None)
     check("11. Streamlit page (app/intake.py) loads without an error",
           not at.exception, f"{[e.value for e in at.exception]}")
+
+
+# ---------------------------------------------------------------------------
+# 12-18: the analysis tabs (Numbers, Add-backs, Issues, Value, Buyer summary)
+# ---------------------------------------------------------------------------
+
+def _analysed(industry="landscaping", accept=()):
+    """A fresh copy of Hollins Creek, with the named add-backs accepted for its latest year."""
+    key = json.loads(KEY_FILE.read_text(encoding="utf-8"))
+    conn = store.connect(Path(tempfile.mkdtemp(prefix="intake_an_")) / "intake.db")
+    cid = store.add_client(conn, "SYNTHETIC Hollins Creek (analysis)", "test-runner")
+    for n in key["files"]:
+        pipeline.process(conn, cid, n, (PRACTICE / n).read_bytes(), "test-runner", use_ai=False)
+    if industry:
+        store.save_profile(conn, cid, "test-runner", industry=industry, founded="2004", reason="Retiring.")
+    as_of = date.fromisoformat(key["as_of"])
+    a = analysis.run(conn, cid, as_of)
+    for x in a["adjustments"]:
+        if x["year"] == a["latest"] and x["label"] in accept:
+            store.decide_adjustment(conn, x["id"], "accepted", "test-runner")
+    return key["expected_analysis"], conn, cid, analysis.run(conn, cid, as_of)
+
+
+def test_12_tieout_picks_the_p_and_l_that_matches_the_tax_return():
+    want, _, _, a = _analysed()
+    by = a["tie"]["by_year"]
+    got = {str(y): r["revenue"].value for y, r in by.items() if r["revenue"]}
+    check("12a. best revenue per year (tax return first, then P&L) matches the answer key",
+          got == want["revenue"], f"{got}")
+    y24 = by[2024]
+    check("12b. of the two 2024 P&Ls, the one that ties to the tax return is used",
+          y24["status"] == "ties" and y24["chosen"]["doc"]["original_name"] == want["pnl_2024_that_ties_to_tax_return"],
+          f"{y24['status']} {y24['chosen']['doc']['original_name']}")
+    diffs = sorted(abs(v["diff"]) for v in y24["versions"])
+    check("12c. the other 2024 P&L is off by the planted amount",
+          diffs == [0, want["pnl_2024_versions_differ_by"]], f"{diffs}")
+    check("12d. bank deposits are consistent with revenue in every year that has statements",
+          all(r["bank"]["ok"] for r in by.values() if r["bank"]))
+    check("12e. every number keeps the exact line it came from",
+          y24["chosen"]["revenue"].line.strip() == "Total Income | 1157750", y24["chosen"]["revenue"].line)
+
+
+def test_13_addback_candidates_match_the_answer_key():
+    want, _, _, a = _analysed()
+    for year in (2024, 2025):
+        got = {x["label"]: x["amount"] for x in a["adjustments"] if x["year"] == year and x["amount"] is not None}
+        check(f"13-{year}. add-back candidates match the answer key", got == want[f"addback_candidates_{year}"], f"{got}")
+    mentions = [x for x in a["adjustments"] if x["amount"] is None]
+    check("13b. the two personal costs the owner only mentioned in notes show up, with no amount",
+          len(mentions) == 2 and all(x["label"].startswith("Owner mentioned") for x in mentions), f"{mentions}")
+    check("13c. nothing is accepted until a person accepts it",
+          all(x["status"] == "proposed" for x in a["adjustments"]))
+
+
+def test_14_sde_only_counts_accepted_addbacks():
+    want, _, _, before = _analysed()
+    check("14a. with nothing accepted, SDE = net income", before["sde"][2025]["sde"] == 231650,
+          f"{before['sde'][2025]['sde']}")
+    _, _, _, after = _analysed(accept=("Owner's salary", "Owner auto"))
+    check("14b. accepting salary + owner auto gives the answer-key SDE",
+          after["sde"][2025]["sde"] == want["sde_2025_if_salary_and_auto_accepted"], f"{after['sde'][2025]['sde']}")
+
+
+def test_15_issues_match_the_answer_key():
+    _, _, _, a = _analysed()
+    titles = [i.title for i in a["issues"]]
+    need = ("One customer is 38% of revenue", "The biggest customer can cancel on 30 days' notice",
+            "The business depends on the owner", "The lease ends March 2027",
+            "Two different P&Ls for 2024", "Personal spending runs through the business")
+    check("15a. every planted issue is found", all(n in titles for n in need),
+          f"missing {[n for n in need if n not in titles]}")
+    order = ["high", "medium", "low"]
+    check("15b. issues are sorted most serious first",
+          [i.severity for i in a["issues"]] == sorted((i.severity for i in a["issues"]), key=order.index))
+
+
+def test_16_value_uses_the_published_benchmark():
+    _, _, _, a = _analysed(accept=("Owner's salary", "Owner auto"))
+    v = a["value"]
+    check("16a. landscaping uses BizBuySell's published range (1.70 / 2.30 / 3.01)",
+          (v["low"], v["median"], v["high"]) == (1.70, 2.30, 3.01) and "BizBuySell" in v["basis"]["source"])
+    check("16b. likely range sits inside the market range",
+          v["market_low"] <= v["likely_low"] <= v["point"] <= v["likely_high"] <= v["market_high"])
+    check("16c. fixing the issues is worth money", a["value_fixed"]["point"] > v["point"])
+    _, _, _, rough = _analysed(industry=None)
+    check("16d. with no industry, the spread is labelled as our own assumption",
+          rough["value"]["basis"]["estimate_spread"])
+
+
+def test_17_regression_buyer_summary_is_blind_and_leaves_out_the_mess():
+    """Defect 4 (build note): the first buyer summary listed clean-up items like 'Two different
+    P&Ls for 2024' under 'Items a buyer should know', and showed unreviewed 2024 SDE as final."""
+    import io
+    import zipfile
+    _, conn, cid, a = _analysed(accept=("Owner's salary", "Owner auto"))
+    c = store.client(conn, cid)
+    s = briefing.build(a, c, show_issues=True, show_price=True)
+    text = briefing._text(s)
+    check("17a. blind check passes and no real names appear",
+          not s["leaks"] and not any(n in text for n in ("Hollins", "Riverside", "Dale", "Marco", "Tuckahoe", "Mill Pond")),
+          f"{s['leaks']}")
+    check("17b. REGRESSION: clean-up items are not advertised to buyers",
+          not any("P&L" in k or "Personal spending" in k or "missing" in k for k in s["known"])
+          and "One customer is 38% of revenue" in s["known"], f"{s['known']}")
+    check("17c. REGRESSION: a year whose add-backs nobody reviewed shows no SDE",
+          next(r for r in s["fin"] if r["year"] == 2024)["sde"] is None)
+    xml = zipfile.ZipFile(io.BytesIO(briefing.to_docx(s))).read("word/document.xml").decode()
+    check("17d. the Word file itself contains no names", "Hollins" not in xml and "Riverside" not in xml
+          and "Financial summary" in xml)
+    store.save_profile(conn, cid, "test-runner", industry="landscaping", description="Dale built this business.")
+    s2 = briefing.build(analysis.run(conn, cid, date(2026, 9, 29)), c)
+    check("17e. a name typed into the overview is caught", "Dale" in s2["leaks"], f"{s2['leaks']}")
+
+
+def test_18_flask_site_tabs_and_addback_decisions():
+    import io
+    from intake.web import create_app
+    key = json.loads(KEY_FILE.read_text(encoding="utf-8"))
+    app = create_app(Path(tempfile.mkdtemp(prefix="intake_web_")) / "intake.db")
+    web = app.test_client()
+    web.post("/me", data={"who": "Andrew"})
+    web.post("/clients", data={"name": "SYNTHETIC tabs test"})
+    files = [(io.BytesIO((PRACTICE / n).read_bytes()), n) for n in key["files"]]
+    r = web.post("/c/1/upload", data={"files": files}, content_type="multipart/form-data", follow_redirects=True)
+    check("18a. upload of all 25 files reports 34 hidden",
+          "Read 25 files. Hid 34 sensitive numbers." in r.get_data(as_text=True))
+    web.post("/c/1/about", data={"industry": "landscaping", "founded": "2004"})
+    codes = {t: web.get(f"/c/1/{t}").status_code for t in ("about", "numbers", "addbacks", "issues", "value", "summary")}
+    check("18b. every tab loads", set(codes.values()) == {200}, f"{codes}")
+    page = web.get("/c/1/addbacks").get_data(as_text=True)
+    rows = re.findall(r'<tr id="a(\d+)"(.*?)</tr>', page, re.S)
+    unpriced = [i for i, body in rows if "ask owner" in body]
+    r = web.post(f"/c/1/addbacks/{unpriced[0]}", data={"status": "accepted", "amount": ""}, follow_redirects=True)
+    check("18c. accepting an add-back with no amount is refused",
+          "Type an amount before accepting" in r.get_data(as_text=True))
+    r = web.post(f"/c/1/addbacks/{unpriced[0]}", data={"status": "accepted", "amount": "6,400"}, follow_redirects=True)
+    check("18d. with an amount it's accepted", "$6,400" in r.get_data(as_text=True))
+    r = web.get("/c/1/summary.docx")
+    check("18e. buyer summary downloads as a Word file and the export is logged",
+          r.status_code == 200 and r.data[:2] == b"PK" and "export buyer summary" in web.get("/c/1").get_data(as_text=True))
+
+
+# ---------------------------------------------------------------------------
+# 19-24: engagement workflow (NDA gate, issue status, requests, time, owner report, scorecard)
+# ---------------------------------------------------------------------------
+
+def test_19_no_real_owner_uploads_before_an_nda():
+    import io
+    from intake.web import create_app
+    app = create_app(Path(tempfile.mkdtemp(prefix="intake_nda_")) / "intake.db")
+    web = app.test_client()
+    web.post("/me", data={"who": "Andrew"})
+    web.post("/clients", data={"name": "Real Plumbing Co"})
+    up = lambda: web.post("/c/1/upload", data={"files": [(io.BytesIO(b"Profit and Loss " * 10), "pl.txt")]},
+                          content_type="multipart/form-data", follow_redirects=True).get_data(as_text=True)
+    check("19a. a real (non-SYNTHETIC) room refuses uploads until an NDA is recorded", "Record the signed NDA" in up())
+    web.post("/c/1/about", data={"form": "engagement", "nda_signed_on": "2026-09-30", "nda_signer": "Owner",
+                                 "letter_signed_on": "2026-09-30", "fee": "3500"})
+    check("19b. once the NDA is recorded, uploads go through", "Read 1 file" in up())
+
+
+def test_20_resolving_an_issue_moves_value_and_leaves_the_buyer_summary():
+    _, conn, cid, before = _analysed(accept=("Owner's salary", "Owner auto"))
+    store.set_issue_status(conn, cid, "lease", "resolved", "Landlord extended to 2032 and consented to assignment", "test-runner")
+    after = analysis.run(conn, cid, date(2026, 9, 29))
+    lease = next(i for i in after["issues"] if i.kind == "lease")
+    check("20a. the status and note stick to the issue", lease.status == "resolved" and "2032" in lease.status_note)
+    check("20b. a resolved issue stops counting against value", after["value"]["point"] > before["value"]["point"],
+          f"{before['value']['point']} -> {after['value']['point']}")
+    s = briefing.build(after, store.client(conn, cid))
+    check("20c. a resolved issue is not listed for buyers", not any("lease" in k.lower() for k in s["known"]), f"{s['known']}")
+    store.set_issue_status(conn, cid, "concentration", "accepted", "HOA won't sign longer", "test-runner")
+    again = analysis.run(conn, cid, date(2026, 9, 29))
+    check("20d. 'accepted as is' still counts against value (the risk is still there)",
+          again["value"]["point"] == after["value"]["point"])
+
+
+def test_21_requests_to_the_owner_write_themselves_and_keep_status():
+    _, conn, cid, a = _analysed()
+    keys = {q["key"] for q in a["requests"]}
+    need = {"missing:Profit & loss 2023", "missing:Tax return 2025", "unreadable:IMG_4471.jpg",
+            "unreadable:truck loan docs.pdf", "pnl_versions:2024", "lease", "contract", "owner"}
+    check("21a. requests are generated from the gaps and issues", need <= keys, f"missing {need - keys}")
+    check("21b. each personal cost with no amount becomes a request",
+          sum(k.startswith("addback:") for k in keys) == 2)
+    store.set_request(conn, cid, "missing:Tax return 2025", "received", "test-runner")
+    store.set_request(conn, cid, "manual:abc", "open", "test-runner", "Equipment list", "manual")
+    a2 = analysis.run(conn, cid, date(2026, 9, 29))
+    from intake import requests_owner
+    email = requests_owner.email("SYNTHETIC Co", a2["requests"], "Andrew")
+    check("21c. status is saved and a typed-in request shows up",
+          next(q for q in a2["requests"] if q["key"] == "missing:Tax return 2025")["status"] == "received"
+          and any(q["text"] == "Equipment list" for q in a2["requests"]))
+    check("21d. the email lists open items only", "Equipment list" in email and "Tax return 2025" not in email)
+
+
+def test_22_time_log_and_economics_use_the_model_inputs():
+    _, conn, cid, _ = _analysed()
+    store.add_time(conn, cid, "Andrew", "Owner intake call", 90, None, "2026-09-29")
+    store.add_time(conn, cid, "Teammate", "Add-back review", 30, None, "2026-09-29")
+    t = analysis.run(conn, cid, date(2026, 9, 29))["time"]
+    m = t["model"]
+    want = m["fee"] - (m["fee"] * m["card_pct"] + 0.30) - m["ai"] - 2.0 * m["wage"]
+    check("22a. hours add up across people and tasks", t["hours"] == 2.0 and t["by_person"] == {"Andrew": 90, "Teammate": 30})
+    check("22b. contribution = fee - card fee - AI - hours x hourly value", abs(t["contribution"] - want) < 0.01,
+          f"{t['contribution']} vs {want}")
+    check("22c. model inputs are read from finance/build_model.py when it's there, not re-typed",
+          t["source"].startswith("finance/build_model.py") or not economics.MODEL_FILE.exists(), t["source"])
+    check("22d. under the 12-hour go/no-go limit is flagged", t["under_limit"] and t["limit"] == 12)
+
+
+def test_23_owner_report_is_complete_and_says_it_is_not_an_audit():
+    import io
+    import zipfile
+    _, conn, cid, a = _analysed(accept=("Owner's salary", "Owner auto"))
+    c = store.client(conn, cid)
+    xml = zipfile.ZipFile(io.BytesIO(report.to_docx(a, c, "Andrew"))).read("word/document.xml").decode()
+    check("23a. report has readiness, value, issues, requests and next steps",
+          all(x in xml for x in ("Readiness", "Likely sale price today", "What a buyer will worry about",
+                                 "What we still need from you", "Next steps")))
+    check("23b. report carries the no-assurance statement", "no assurance" in xml and "not an appraisal" in xml)
+    check("23c. no SSN or card number in the report", not leaks(re.sub(r"<[^>]+>", " ", xml)))
+    r = a["readiness"]
+    check("23d. readiness is 0-100 and its parts add up", 0 <= r["score"] <= 100
+          and abs(sum(p[2] for p in r["parts"]) - r["score"]) <= 2, f"{r}")
+
+
+def test_24_scorecard_passes_only_when_sde_and_must_finds_match():
+    key = json.loads(KEY_FILE.read_text(encoding="utf-8"))
+    _, _, _, raw = _analysed()
+    before = scorecard.score(raw, key)
+    check("24a. with add-backs not yet reviewed, SDE is off and the room fails", not before["passed"]
+          and before["sde_ok"] is False)
+    _, _, _, done = _analysed(accept=("Owner's salary", "Owner auto"))
+    after = scorecard.score(done, key)
+    check("24b. after review: SDE within 5%, 100% of must-find issues, PASS",
+          after["passed"] and after["must_pct"] == 1.0 and after["sde_ok"], f"{after['sde_rows']} {after['missed']}")
+    check("24c. every file filed and redacted exactly as the key says",
+          after["type_pct"] == 1.0 and after["hidden_pct"] == 1.0 and after["missing_ok"])
 
 
 # ---------------------------------------------------------------------------

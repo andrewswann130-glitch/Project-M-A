@@ -171,9 +171,9 @@ def build() -> dict:
         key["files"][name] = {"doc_type": doc_type, "years": list(years), "months": list(months),
                               "needs_human": needs_human, "hidden": hidden or {}}
 
-    pdf(OUT / "scan_0012.pdf", tax_return(2023, 1082300, 95000, 348200, 188400))
+    pdf(OUT / "scan_0012.pdf", tax_return(2023, 1082300, 95000, 253200, 188400))
     expect("scan_0012.pdf", "tax_return", [2023], hidden={"ein": 1, "ssn": 1})
-    pdf(OUT / "taxes 2024 final.pdf", tax_return(2024, 1157750, 95000, 402300, 221650))
+    pdf(OUT / "taxes 2024 final.pdf", tax_return(2024, 1157750, 95000, 307300, 221650))  # P&L payroll 402,300 = officer 95,000 + wages 307,300
     expect("taxes 2024 final.pdf", "tax_return", [2024], hidden={"ein": 1, "ssn": 1})
 
     xlsx(OUT / "QB export FINAL.xlsx", pnl_rows("January - December 2024", PNL_2024_A))
@@ -231,7 +231,8 @@ def build() -> dict:
                     ("Marco Ruiz", "Crew lead", "412-55-0981", 24.50, 2210, 54145, 5400, 44100),
                     ("Tyler Beane", "Crew", "388-10-4417", 18.00, 1980, 35640, 2900, 29800),
                     ("Jess Alvarez", "Crew", "527-73-2046", 18.00, 1760, 31680, 2500, 26700),
-                    ("Kim Hollins", "Office / billing", "219-44-9021", 21.00, 1500, 31500, 2600, 26100)]:
+                    ("Kim Hollins", "Office / billing", "219-44-9021", 21.00, 1500, 31500, 2600, 26100),
+                    ("Seasonal crew (9 people)", "Crew", "", 17.00, 9800, 166600, 11900, 142300)]:
             w.writerow(row)
     expect("payroll_summary_2025.csv", "payroll", [2025], hidden={"ssn": 5})
 
@@ -289,13 +290,28 @@ def build() -> dict:
         "lease ends March 2027",
         "needs a person: truck loan docs.pdf, IMG_4471.jpg, notes for whoever buys this.txt",
     ]
-    key["not_checked_by_intake_yet"] = [
-        "Riverside Commons HOA is 38% of revenue (customer concentration)",
-        "Owner does almost all estimates (owner dependence)",
-        "Owner personal expenses run through the business (add-backs to verify)",
-        "2024 P&L versions differ by $12,650 in installs revenue",
-        "HOA contract cancellable on 30 days notice",
-    ]
+    # What the analysis pages (Numbers, Add-backs, Issues, Value) should find.
+    key["expected_analysis"] = {
+        "revenue": {"2023": 1082300, "2024": 1157750, "2025": 1202600},
+        "pnl_2024_that_ties_to_tax_return": "QB export FINAL.xlsx",
+        "pnl_2024_versions_differ_by": 12650,
+        "addback_candidates_2025": {"Owner's salary": 95000, "Owner auto": 19650},
+        "addback_candidates_2024": {"Owner's salary": 95000, "Owner auto": 18200, "Meals & entertainment": 9150},
+        "sde_2025_if_salary_and_auto_accepted": 231650 + 95000 + 19650,
+        # For the Scorecard page (tools/intake/scorecard.py): SDE once the legitimate add-backs are accepted,
+        # and the issue kinds a good pipeline must find.
+        "expected_sde": {"2025": 231650 + 95000 + 19650},
+        "must_find": ["concentration", "contract", "owner", "lease", "pnl_versions:2024", "personal"],
+        "top_customer_share_pct": 38.0,
+        "issues": [
+            "Riverside Commons HOA is 38% of revenue (customer concentration)",
+            "That same customer's contract can be cancelled on 30 days notice",
+            "Owner does almost all estimates (owner dependence)",
+            "Owner personal expenses run through the business (add-backs to verify)",
+            "Lease ends March 2027 and needs landlord consent to assign",
+            "Two 2024 P&Ls that differ by $12,650",
+        ],
+    }
     KEY.write_text(json.dumps(key, indent=2), encoding="utf-8")
     return key
 

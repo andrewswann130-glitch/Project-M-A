@@ -1,0 +1,73 @@
+{% extends "room.html" %}
+{% block title %}Financial tie-out · {{ c.name }}{% endblock %}
+{% block room %}
+{% if not a.tie.years %}
+<div class="box"><p class="muted" style="margin:0">No financial statements or tax returns filed.</p></div>
+{% else %}
+<div class="box flush">
+  <div class="panelhead"><span>Revenue: financial statements to tax returns</span>
+    <span class="muted" style="font-weight:400">Tolerance $1,000 or 0.5% <span class="help" title="Where a year has more than one P&amp;L, the version that agrees with the tax return is used.">i</span></span></div>
+  <table>
+    <tr><th>Year</th><th>Source document</th><th class="num">Per financials</th><th class="num">Per tax return</th><th class="num">Variance</th><th>Status</th></tr>
+    {% for r in a.tie.years %}
+      {% set taxrev = r.tax.get('revenue') if r.tax else None %}
+      {% if r.versions %}
+        {% for v in r.versions %}
+        <tr>
+          {% if loop.first %}<td rowspan="{{ r.versions|length }}"><strong>{{ r.year }}</strong></td>{% endif %}
+          <td>{{ v.doc.original_name|ft }}{{ v.doc.original_name }}{% if v.months < 12 %} <span class="muted">({{ v.months }} mo.)</span>{% endif %}
+            {% if r.versions|length > 1 and v is sameas r.chosen %} <span class="tag">In use</span>{% endif %}
+            {% if v.revenue %}<div class="src">{{ v.revenue.line.strip() }}</div>{% endif %}</td>
+          <td class="num">{{ v.revenue.value|money if v.revenue else '-' }}</td>
+          {% if loop.first %}<td class="num" rowspan="{{ r.versions|length }}">{{ taxrev.value|money if taxrev else '-' }}
+            {% if taxrev %}<div class="src">{{ r.tax_doc.original_name }}</div>{% endif %}</td>{% endif %}
+          <td class="num">{{ v['diff']|money if v['diff'] is not none else '' }}</td>
+          <td>{% if v.ties %}<span class="st ok">Agrees</span>
+              {% elif v.ties == false %}<span class="st bad">Variance</span>
+              {% elif v.months < 12 %}<span class="st">Year to date</span>
+              {% else %}<span class="st warn">Return outstanding</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      {% else %}
+        <tr><td><strong>{{ r.year }}</strong></td><td class="muted">Financials outstanding</td><td class="num">-</td>
+          <td class="num">{{ taxrev.value|money if taxrev else '-' }}{% if taxrev %}<div class="src">{{ r.tax_doc.original_name }}</div>{% endif %}</td>
+          <td></td><td><span class="st warn">Return only</span></td></tr>
+      {% endif %}
+    {% endfor %}
+  </table>
+</div>
+
+<div class="box flush">
+  <div class="panelhead"><span>Revenue: financial statements to bank deposits</span>
+    <span class="muted" style="font-weight:400">Tolerance ±15% <span class="help" title="Deposits can differ from sales because of loans, transfers and timing. Deposits well below reported revenue warrant follow-up.">i</span></span></div>
+  <table>
+    <tr><th>Year</th><th>Statements</th><th class="num">Deposits</th><th class="num">Revenue, same months</th><th class="num">Variance</th><th>Status</th></tr>
+    {% for r in a.tie.years if r.bank %}
+    <tr><td><strong>{{ r.year }}</strong></td>
+      <td>{{ r.bank.months|length }} months <span class="muted">({{ r.bank.months[0] }} to {{ r.bank.months[-1] }})</span></td>
+      <td class="num">{{ r.bank.deposits|money }}</td><td class="num">{{ r.bank.expected|money }}</td>
+      <td class="num">{{ r.bank.pct|pct(true) }}</td>
+      <td>{% if r.bank.ok %}<span class="st ok">Consistent</span>{% else %}<span class="st bad">Follow up</span>{% endif %}</td></tr>
+    {% else %}
+    <tr><td colspan="6" class="muted">No overlapping bank statements.</td></tr>
+    {% endfor %}
+  </table>
+</div>
+
+<div class="box flush">
+  <div class="panelhead"><span>Summary by year</span>
+    {% if a.growth is not none %}<span class="muted" style="font-weight:400">Revenue CAGR {{ a.trend[0][0] }}–{{ a.trend[-1][0] }}: {{ a.growth|pct }}</span>{% endif %}</div>
+  <table>
+    <tr><th>Year</th><th class="num">Revenue</th><th class="num">Gross profit</th><th class="num">Net income</th><th class="num">SDE</th></tr>
+    {% for r in a.tie.years if r.chosen %}
+      {% set f = r.chosen.figs %}{% set s = a.sde.get(r.year) %}
+      <tr><td><strong>{{ r.year }}</strong>{% if not r.full_year %} <span class="muted">YTD</span>{% endif %}</td>
+        <td class="num">{{ f.revenue.value|money if f.revenue else '-' }}</td>
+        <td class="num">{{ f.gross_profit.value|money if f.gross_profit else '-' }}</td>
+        <td class="num">{{ f.net_income.value|money if f.net_income else '-' }}</td>
+        <td class="num">{{ s.sde|money if s else '-' }}{% if s and s.n_pending %} <span class="help" title="{{ s.n_pending }} add-back(s) pending review">!</span>{% endif %}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endif %}
+{% endblock %}

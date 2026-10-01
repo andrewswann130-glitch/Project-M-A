@@ -1,0 +1,17 @@
+<p class="muted crumbs"><a href="{{ url_for('home') }}">All businesses</a></p>
+<div class="titlebar">
+  <h1>{{ c.name }}</h1>
+  <form method="get" class="row asof muted">Records as of
+    <input type="date" name="as_of" value="{{ as_of.isoformat() }}" onchange="this.form.submit()"></form>
+</div>
+{% if c.is_synthetic %}<div class="synthetic">Practice company. Everything in here is made up.</div>{% endif %}
+<nav class="tabs">
+  {% for ep, label in tabs %}
+  <a href="{{ url_for(ep, cid=c.id) }}" class="{{ 'on' if ep == active }}">{{ label }}
+    {%- if a is defined and a %}
+      {%- if ep == 'client_page' and a.n_missing %}<span class="badge">{{ a.n_missing }}</span>{% endif %}
+      {%- if ep == 'addbacks' and a.pending %}<span class="badge">{{ a.pending }}</span>{% endif %}
+      {%- if ep == 'issues' and a.issues %}<span class="badge">{{ a.issues|length }}</span>{% endif %}
+    {%- endif %}</a>
+  {% endfor %}
+</nav>

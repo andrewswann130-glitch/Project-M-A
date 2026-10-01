@@ -1,0 +1,49 @@
+{% extends "room.html" %}
+{% block title %}Test scorecard · {{ c.name }}{% endblock %}
+{% block room %}
+<form method="post" enctype="multipart/form-data" class="toolbar">
+  <strong>Answer key</strong><input type="file" name="key" accept=".json" required>
+  <button>Score</button>
+  {% if key_name %}<span class="muted">{{ key_name }}</span>{% endif %}
+  <span style="flex:1"></span>
+  <span class="muted">Pass: SDE within 5%, ≥80% of required findings</span>
+</form>
+
+{% if result %}
+{% set r = result %}
+<div class="box stats">
+  <div class="stat {{ 'good' if r.passed else 'bad' }}">{{ 'Pass' if r.passed else 'Fail' }}<small>Result</small></div>
+  <div class="stat">{{ r.type_pct|pct }}<small>Classification</small></div>
+  <div class="stat">{{ r.hidden_pct|pct }}<small>Redaction</small></div>
+  <div class="stat">{{ r.must_pct|pct }}<small>Required findings</small></div>
+  <div class="stat">{% for s in r.sde_rows %}{{ s.err|pct(true) if s.err is not none else '-' }}{% else %}-{% endfor %}<small>SDE variance</small></div>
+</div>
+<div class="grid" style="align-items:start">
+  <div class="box flush">
+    <h2>SDE</h2>
+    <table><tr><th>Year</th><th class="num">Expected</th><th class="num">Room</th><th class="num">Variance</th></tr>
+      {% for s in r.sde_rows %}<tr><td>{{ s.year }}</td><td class="num">{{ s.want|money }}</td><td class="num">{{ s.got|money }}</td>
+        <td class="num {{ 'good' if s.ok else 'bad' }}">{{ s.err|pct(true) if s.err is not none else '-' }}</td></tr>{% endfor %}</table>
+  </div>
+  <div class="box flush">
+    <h2>Required findings</h2>
+    <table>{% for k in r.must %}<tr><td>{{ k }}</td><td>{% if k in r.found %}<span class="st ok">Found</span>{% else %}<span class="st bad">Missed</span>{% endif %}</td></tr>{% endfor %}
+      <tr><td>Outstanding-items list</td><td>{% if r.missing_ok %}<span class="st ok">Matches</span>{% else %}<span class="st bad">Differs</span>{% endif %}</td></tr></table>
+  </div>
+</div>
+<div class="box flush">
+  <h2>Documents</h2>
+  <table>
+    <tr><th>File</th><th>Classified</th><th>Expected</th><th>Redactions</th></tr>
+    {% for x in r.rows %}
+    <tr>
+      <td>{{ x.name|ft }}{{ x.name }}</td>
+      {% if x.found %}<td class="{{ '' if x.type_ok else 'bad' }}">{{ x.got }}</td><td class="muted">{{ x.want }}</td>
+        <td class="{{ '' if x.hidden_ok else 'bad' }}">{{ x.got_hidden|hidden }}{% if not x.hidden_ok %} (expected {{ x.want_hidden|hidden }}){% endif %}</td>
+      {% else %}<td colspan="3" class="bad">Not in room</td>{% endif %}
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+{% endif %}
+{% endblock %}

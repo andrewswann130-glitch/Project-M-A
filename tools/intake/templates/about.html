@@ -1,0 +1,43 @@
+{% extends "room.html" %}
+{% block title %}Business overview · {{ c.name }}{% endblock %}
+{% block room %}
+{% set p = a.profile %}{% set e = a.engagement %}
+<div class="grid" style="align-items:start">
+<form method="post" class="box">
+  <h2>Company profile</h2>
+  <label class="f">Industry</label>
+  <select name="industry" style="width:100%">
+    <option value="">Select</option>
+    {% for k, v in industries.items() %}<option value="{{ k }}" {{ 'selected' if p.industry == k }}>{{ v }}</option>{% endfor %}
+  </select>
+  <div class="row">
+    <div><label class="f">Founded</label><input type="text" name="founded" value="{{ p.founded or '' }}" size="8"></div>
+    <div style="flex:1"><label class="f">Region (buyer-facing)</label><input type="text" name="region" value="{{ p.region or '' }}" placeholder="{{ a.state or '' }}" style="width:100%"></div>
+  </div>
+  <label class="f">Reason for sale</label>
+  <input type="text" name="reason" value="{{ p.reason or '' }}" style="width:100%">
+  <label class="f">Included in sale</label>
+  <input type="text" name="included" value="{{ p.included or '' }}" style="width:100%">
+  <label class="f">Overview (buyer-facing, no names)</label>
+  <textarea name="description" placeholder="Leave blank to generate from the financials.">{{ p.description or '' }}</textarea>
+  <p style="margin:12px 0 0"><button>Save</button>
+    {% if p.updated_by %}<span class="muted">&nbsp;Updated {{ p.updated_at[:10] }} by {{ p.updated_by }}</span>{% endif %}</p>
+</form>
+
+<form method="post" class="box">
+  <input type="hidden" name="form" value="engagement">
+  <h2>Engagement</h2>
+  {% if not c.is_synthetic and not e.nda_signed_on %}<div class="leak">Uploads are disabled until an executed NDA is recorded.</div>{% endif %}
+  <div class="row">
+    <div><label class="f">NDA executed</label><input type="date" name="nda_signed_on" value="{{ e.nda_signed_on or '' }}"></div>
+    <div style="flex:1"><label class="f">Signatory</label><input type="text" name="nda_signer" value="{{ e.nda_signer or '' }}" style="width:100%"></div>
+  </div>
+  <div class="row">
+    <div><label class="f">Engagement letter</label><input type="date" name="letter_signed_on" value="{{ e.letter_signed_on or '' }}"></div>
+    <div><label class="f">Fee</label><input type="text" name="fee" value="{{ '%.0f'|format(e.fee) if e.fee else '' }}" placeholder="3500" size="10"></div>
+  </div>
+  <p style="margin:12px 0 0"><button>Save</button>
+    {% if e.updated_by %}<span class="muted">&nbsp;Updated {{ e.updated_at[:10] }} by {{ e.updated_by }}</span>{% endif %}</p>
+</form>
+</div>
+{% endblock %}

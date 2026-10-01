@@ -1,14 +1,47 @@
+# ---- Secrets: never commit. Copy .env.example to .env and fill it in locally. ----
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets.toml
+.streamlit/secrets.toml
+credentials.json
+
+# ---- Python / tooling ----
 __pycache__/
 *.pyc
-.env
-evidence/sources/*.html
-evidence/sources/*.pdf
-!evidence/sources/.gitkeep
+.pytest_cache/
+.venv/
+venv/
+env/
+.ipynb_checkpoints/
+instance/
+*.log
+
+# ---- Databases: rebuilt locally, never committed ----
+# tools/evidence_importer/store.py and tools/intake/store.py create their schemas on first run.
+# evidence/evidence.csv is the committed, readable export of the evidence store.
+*.db
+*.sqlite
+*.sqlite3
 *.db-journal
 *.db-wal
 *.db-shm
-.venv/
 
-# Intake: holds owners' documents (redacted). Never commit it, even when it only has practice data.
-# Leading slash: only the top-level intake/ folder, NOT tools/intake/ (the code).
+# ---- Owner documents: only SYNTHETIC practice data is ever committed ----
+# Intake database (redacted owner documents). Leading slash: only the top-level intake/
+# folder, NOT tools/intake/ (the code).
 /intake/
+uploads/
+# Raw web snapshots captured by the evidence importer
+evidence/sources/*.html
+evidence/sources/*.pdf
+!evidence/sources/.gitkeep
+
+# ---- OS / Office clutter ----
+~$*
+*.tmp
+Thumbs.db
+desktop.ini
+.DS_Store

@@ -1,0 +1,49 @@
+{% extends "room.html" %}
+{% block title %}Buyer summary · {{ c.name }}{% endblock %}
+{% block room %}
+<div class="toolbar">
+  <form method="get" class="row">
+    <label><input type="checkbox" name="issues" value="1" {{ 'checked' if opts.show_issues }} onchange="this.form.submit()"> Disclosures</label>
+    <input type="hidden" name="issues" value="0">
+    <label><input type="checkbox" name="price" value="1" {{ 'checked' if opts.show_price }} onchange="this.form.submit()"> Price guidance</label>
+  </form>
+  <span style="flex:1"></span>
+  {% if s.leaks %}<span class="st bad">Blind check: {{ s.leaks|length }} name(s) found</span>
+  {% else %}<span class="st ok">Blind check passed</span>{% endif %}
+  {% if ai_on %}<form method="post" action="{{ url_for('draft', cid=c.id) }}"><button class="quiet">Draft overview</button></form>{% endif %}
+  <a class="btn" href="{{ url_for('summary_docx', cid=c.id, issues=1 if opts.show_issues else 0, price=1 if opts.show_price else 0) }}">Export .docx</a>
+</div>
+
+{% if s.leaks %}
+<div class="leak">Identifying names in the summary: {{ s.leaks|join(', ') }}. Edit the overview under <a href="{{ url_for('about', cid=c.id) }}">1 Business overview</a>. Export is blocked until resolved.</div>
+{% endif %}
+
+<div class="paper">
+  {% if s.synthetic %}<p class="small"><em>Practice document. Fictitious company.</em></p>{% endif %}
+  <div class="kicker">CONFIDENTIAL BUSINESS SUMMARY</div>
+  <h1>{{ s.title }}</h1>
+  <p>{{ s.overview }}</p>
+
+  {% if s.fin %}
+  <h2>Financial summary</h2>
+  <table>
+    <tr><th>Year</th><th class="num">Revenue</th><th class="num">Seller's discretionary earnings (SDE)</th></tr>
+    {% for r in s.fin %}
+    <tr><td>{{ r.year }}</td><td class="num">{{ r.revenue|money }}{% if r.source == 'tax return' %} <span class="small">(tax return)</span>{% endif %}</td>
+      <td class="num">{{ r.sde|money if r.sde is not none else r.sde_note }}</td></tr>
+    {% endfor %}
+  </table>
+  {% if s.addbacks %}<p class="small">{{ s.latest }} SDE = net income plus: {% for x in s.addbacks %}{{ x.label }} {{ x.amount|money }}{{ '; ' if not loop.last else '.' }}{% endfor %}</p>{% endif %}
+  {% if s.mix %}<p class="small">Revenue mix: {% for l, p in s.mix %}{{ l }} {{ p|pct }}{{ ', ' if not loop.last else '.' }}{% endfor %}</p>{% endif %}
+  {% endif %}
+
+  {% for heading, items in [("What has been checked", s.verified), ("Customers", s.customers), ("Operations", s.ops), ("Items a buyer should know", s.known)] if items %}
+  <h2>{{ heading }}</h2>
+  <ul>{% for b in items %}<li>{{ b }}</li>{% endfor %}</ul>
+  {% endfor %}
+  {% if s.reason %}<h2>Reason for sale</h2><p>{{ s.reason }}</p>{% endif %}
+  {% if s.price %}<h2>Price guidance</h2><p>{{ s.price }}</p>{% endif %}
+  <p class="small" style="margin-top:24px"><em>Prepared by Tieout from the owner's records. Figures are unaudited. The business name and
+    full records are available after a signed confidentiality agreement.</em></p>
+</div>
+{% endblock %}

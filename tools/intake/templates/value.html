@@ -1,0 +1,65 @@
+{% extends "room.html" %}
+{% block title %}Valuation · {{ c.name }}{% endblock %}
+{% block room %}
+{% set v = a.value %}
+{% if not v %}
+<div class="box"><p class="muted" style="margin:0">Valuation requires a full-year P&amp;L.</p></div>
+{% else %}
+{% if not a.profile.industry %}
+<div class="leak">No industry selected; using all-industry multiples. Set it under <a href="{{ url_for('about', cid=c.id) }}">1 Business overview</a>.</div>
+{% endif %}
+
+<div class="grid">
+  <div class="box">
+    <h2>Indicative value · current</h2>
+    <p class="big">{{ v.likely_low|money }} – {{ v.likely_high|money }}</p>
+    <p class="caption">FY{{ a.latest }} SDE {{ v.sde|money }} × {{ '%.2f'|format(v.mult_lo) }}–{{ '%.2f'|format(v.mult_hi) }}x · accepted add-backs only</p>
+  </div>
+  <div class="box">
+    <h2>Indicative value · after remediation</h2>
+    <p class="big">{{ a.value_fixed.likely_low|money }} – {{ a.value_fixed.likely_high|money }}</p>
+    <p class="caption">SDE {{ a.value_fixed.sde|money }} · all open items resolved · midpoint +{{ (a.value_fixed.point - v.point)|money }}</p>
+  </div>
+</div>
+
+<div class="box">
+  <h2>Market position</h2>
+  {% set span = v.high - v.low %}
+  <div class="range">
+    <div class="band" style="left:{{ ((v.mult_lo - v.low) / span * 100)|round(1) }}%;width:{{ ((v.mult_hi - v.mult_lo) / span * 100)|round(1) }}%"></div>
+    <span class="lbl" style="left:0%">{{ '%.2f'|format(v.low) }}x</span>
+    <span class="lbl" style="left:{{ ((v.median - v.low) / span * 100)|round(1) }}%">Median {{ '%.2f'|format(v.median) }}x</span>
+    <span class="lbl" style="left:100%">{{ '%.2f'|format(v.high) }}x</span>
+    <div class="pin" style="left:{{ ((v.multiple - v.low) / span * 100)|round(1) }}%"></div>
+    <span class="lbl top" style="left:{{ ((v.multiple - v.low) / span * 100)|round(1) }}%">Current {{ '%.2f'|format(v.multiple) }}x</span>
+    <div class="pin alt" style="left:{{ ((a.value_fixed.multiple - v.low) / span * 100)|round(1) }}%"></div>
+    <span class="lbl top" style="color:var(--green);left:{{ ((a.value_fixed.multiple - v.low) / span * 100)|round(1) }}%">Remediated {{ '%.2f'|format(a.value_fixed.multiple) }}x</span>
+  </div>
+  <p class="caption">Interquartile range of SDE multiples for comparable sold businesses: {{ v.market_low|money }} – {{ v.market_high|money }} at current SDE.</p>
+</div>
+
+<div class="grid">
+  <div class="box flush">
+    <h2>Position within range</h2>
+    <table>
+      <tr><th>Factor</th><th class="num">Effect</th></tr>
+      <tr><td class="muted">Starting point (median)</td><td class="num muted">50</td></tr>
+      {% for amt, why in v.reasons %}
+      <tr><td>{{ why }}</td><td class="num {{ 'good' if amt > 0 else 'bad' }}">{{ '%+.0f'|format(amt * 100) }}</td></tr>
+      {% endfor %}
+      <tr><td><strong>Position (0–100)</strong></td><td class="num"><strong>{{ (v.position * 100)|round|int }}</strong></td></tr>
+    </table>
+  </div>
+  <div class="box">
+    <h2>Basis</h2>
+    <dl class="kv">
+      <dt>Benchmark</dt><dd>{{ v.basis.label }}</dd>
+      <dt>Source</dt><dd>{{ v.basis.source }}<br><a href="{{ v.basis.url }}" target="_blank" rel="noopener">View source</a></dd>
+      <dt>Multiples</dt><dd>{{ '%.2f'|format(v.low) }}x / {{ '%.2f'|format(v.median) }}x / {{ '%.2f'|format(v.high) }}x (25th / median / 75th){% if v.basis.estimate_spread %}; range is an internal estimate{% endif %}</dd>
+      <dt>Success fee</dt><dd>{{ v.fee|money }} at midpoint ({{ (fee_pct * 100)|round|int }}%, via broker partner)</dd>
+    </dl>
+    <p class="caption">Indicative only. Not an appraisal. Listing price to be set with a licensed broker.</p>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

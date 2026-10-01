@@ -1,0 +1,14 @@
+SOURCE: https://hivergentai.com/blog/ai-readiness-assessment-cost-small-business/
+RETRIEVED: 2026-09-16 (WebFetch)
+COMPARES TO: Opportunity A — AI Operations Audit
+NOTE: vendor blog post, not a formal pricing page; "around $2,500" is indicative.
+
+"Free readiness check: $0, usually under 10 minutes, directional recommendations."
+"Comprehensive assessment: around $2,500, typically 1-2 weeks, detailed report and roadmap."
+"Enterprise/custom assessment: custom pricing, multi-department scope, governance and change-management depth."
+
+"Move to paid if you need budget clarity, implementation sequencing, and executive-grade ROI planning."
+
+"A low-cost assessment can look attractive, but if it skips workflow mapping, governance, or realistic ROI assumptions, you pay for that gap during implementation."
+
+Recommended path: start with the free baseline, use the "AI Savings and ROI Calculator", and book the paid assessment when "committing budget, changing workflows, or need leadership approval with clear risk and ROI framing."

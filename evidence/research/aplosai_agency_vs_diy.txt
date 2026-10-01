@@ -1,0 +1,6 @@
+SOURCE: https://aplosai.com/blog/automation-agency-vs-diy
+RETRIEVED: 2026-09-16 (WebFetch)
+COMPARES TO: Opportunity B — done-for-you process automation (agency build pricing)
+NOTE: vendor blog stating "typical" costs, not a formal pricing page; no monthly retainer figure given.
+
+"Typical build cost: $2,500-$7,500 for a single automation, $8,000-$20,000 for multi-tool builds, and $30,000+ for full custom platforms, one-time. Clear ongoing support terms required for maintenance, though support plans are available."

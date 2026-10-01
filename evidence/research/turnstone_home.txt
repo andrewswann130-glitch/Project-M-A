@@ -1,0 +1,19 @@
+SOURCE: https://turnstone.app/
+RETRIEVED: 2026-09-16 (WebFetch)
+COMPARES TO: Opportunity C — screening briefs for search funds / LMM PE (software substitute)
+
+Turnstone — Deal Screening for Business Buyers
+Upload deal documents or paste details and receive a scored evaluation in minutes rather than hours.
+
+Outputs: a scored deal card with 15 factors across three pillars; red flag detection; industry research and competitive analysis; LBO models and equity waterfall calculations; PDF-exportable deal memos.
+
+Pricing
+Introductory: "$0 to start" — "7 lifetime screens · no card required"; includes file upload, text screening, full pipeline access, and modeling tools.
+Pro: "$9.99 /mo + $0.50 / screen" for the first three months, then "$24.99/mo" plus per-screen fees. Adds unlimited screening, email ingestion, PDF export, shareable links, and customization options.
+
+Target users: "anyone evaluating a business to buy: search fund entrepreneurs screening 50+ deals/mo, independent sponsors reviewing broker deal flow, first-time buyers on BizBuySell or Flippa, and M&A advisors managing client pipelines."
+
+Document ingestion: "PDFs (CIMs, teasers, broker packages), Excel spreadsheets, Word documents, CSV files, and images"
+Risk identification across categories like customer concentration and owner dependency.
+
+Security: "Turnstone uses row-level security in PostgreSQL so each user's data is isolated at the database level"; "documents are stored in encrypted private buckets"; AI processing through Anthropic's API, "which does not train on your data."

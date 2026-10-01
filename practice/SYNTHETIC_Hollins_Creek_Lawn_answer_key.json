@@ -301,11 +301,43 @@
     "lease ends March 2027",
     "needs a person: truck loan docs.pdf, IMG_4471.jpg, notes for whoever buys this.txt"
   ],
-  "not_checked_by_intake_yet": [
-    "Riverside Commons HOA is 38% of revenue (customer concentration)",
-    "Owner does almost all estimates (owner dependence)",
-    "Owner personal expenses run through the business (add-backs to verify)",
-    "2024 P&L versions differ by $12,650 in installs revenue",
-    "HOA contract cancellable on 30 days notice"
-  ]
+  "expected_analysis": {
+    "revenue": {
+      "2023": 1082300,
+      "2024": 1157750,
+      "2025": 1202600
+    },
+    "pnl_2024_that_ties_to_tax_return": "QB export FINAL.xlsx",
+    "pnl_2024_versions_differ_by": 12650,
+    "addback_candidates_2025": {
+      "Owner's salary": 95000,
+      "Owner auto": 19650
+    },
+    "addback_candidates_2024": {
+      "Owner's salary": 95000,
+      "Owner auto": 18200,
+      "Meals & entertainment": 9150
+    },
+    "sde_2025_if_salary_and_auto_accepted": 346300,
+    "expected_sde": {
+      "2025": 346300
+    },
+    "must_find": [
+      "concentration",
+      "contract",
+      "owner",
+      "lease",
+      "pnl_versions:2024",
+      "personal"
+    ],
+    "top_customer_share_pct": 38.0,
+    "issues": [
+      "Riverside Commons HOA is 38% of revenue (customer concentration)",
+      "That same customer's contract can be cancelled on 30 days notice",
+      "Owner does almost all estimates (owner dependence)",
+      "Owner personal expenses run through the business (add-backs to verify)",
+      "Lease ends March 2027 and needs landlord consent to assign",
+      "Two 2024 P&Ls that differ by $12,650"
+    ]
+  }
 }

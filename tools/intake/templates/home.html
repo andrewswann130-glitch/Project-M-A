@@ -1,42 +1,37 @@
 {% extends "base.html" %}
+{% block title %}Data rooms · Tieout{% endblock %}
 {% block body %}
-<h1>Businesses</h1>
-<p class="sub">Each business gets its own folder of uploads. Everything stays on this computer.</p>
+<div class="panehead" style="margin-top:0"><h1>Data rooms</h1>
+  <span class="muted">One room per business we're getting ready to sell. Everything stays on this computer.</span></div>
 
-<div class="grid">
-  <div class="box">
-    <h2>1. Who are you?</h2>
-    <form method="post" action="{{ url_for('set_me') }}" class="row">
-      <input type="text" name="who" value="{{ who or '' }}" placeholder="Your name" required>
-      <button class="quiet">{{ 'Change' if who else 'Save' }}</button>
-    </form>
-    <p class="muted">We write your name next to every upload and every look at a file, so there's a record of who saw what.</p>
-  </div>
-  <div class="box">
-    <h2>2. Start a business</h2>
-    <form method="post" action="{{ url_for('new_client') }}" class="row">
-      <input type="text" name="name" placeholder="e.g. SYNTHETIC Hollins Creek Lawn" style="flex:1" required>
-      <button>Start</button>
-    </form>
-    <p class="muted">Practice companies must have SYNTHETIC in the name so fake data can never pass as real.</p>
-  </div>
+<div class="toolbar">
+  <form method="post" action="{{ url_for('set_me') }}" class="row">
+    <span class="muted" style="font-weight:600">USER</span>
+    <input type="text" name="who" value="{{ who or '' }}" placeholder="Your name" required size="18">
+    <button class="quiet">{{ 'Switch' if who else 'Sign in' }}</button>
+  </form>
+  <span style="flex:1"></span>
+  <form method="post" action="{{ url_for('new_client') }}" class="row">
+    <input type="text" name="name" placeholder="Business name, e.g. SYNTHETIC Hollins Creek Lawn" size="38" required>
+    <button>+ New data room</button>
+  </form>
 </div>
+<p class="muted" style="margin:-6px 0 14px">Your name is stamped on every upload, view and change, and on the watermark of every document you open.
+  Practice rooms must have SYNTHETIC in the name so fake data can never pass as real.</p>
 
-<div class="box">
-  <h2>3. Pick one</h2>
-  {% if clients %}
+<div class="box flush">
   <table>
-    <tr><th>Business</th><th>Files</th><th>Started by</th><th>Started</th></tr>
+    <tr><th>Data room</th><th class="num">Documents</th><th>Owner</th><th>Created</th><th></th></tr>
     {% for c in clients %}
     <tr>
-      <td><a href="{{ url_for('client_page', cid=c.id) }}">{{ c.name }}</a>
-        {% if c.is_synthetic %}<span class="tag low">practice data</span>{% endif %}</td>
-      <td>{{ c.n_docs }}</td><td>{{ c.created_by }}</td><td class="muted">{{ c.created_at[:10] }}</td>
+      <td><svg class="ico" viewBox="0 0 16 16" style="vertical-align:-2px;margin-right:6px"><rect x="2" y="3" width="12" height="10" fill="#15304f"/><rect x="4" y="5" width="8" height="1.5" fill="#c9d5e3"/><rect x="4" y="8" width="5" height="1.5" fill="#c9d5e3"/></svg><a href="{{ url_for('client_page', cid=c.id) }}"><strong>{{ c.name }}</strong></a>
+        {% if c.is_synthetic %} <span class="tag low">practice</span>{% endif %}</td>
+      <td class="num">{{ c.n_docs }}</td><td>{{ c.created_by }}</td><td class="muted">{{ c.created_at[:10] }}</td>
+      <td><a href="{{ url_for('client_page', cid=c.id) }}">Enter room →</a></td>
     </tr>
+    {% else %}
+    <tr><td colspan="5" class="muted" style="padding:16px 8px">No data rooms yet. Sign in, then create one above.</td></tr>
     {% endfor %}
   </table>
-  {% else %}
-  <p class="muted">No businesses yet. Start one above.</p>
-  {% endif %}
 </div>
 {% endblock %}

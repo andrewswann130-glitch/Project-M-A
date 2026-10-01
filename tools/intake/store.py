@@ -1,9 +1,18 @@
 """Where intake results live: intake/intake.db (SQLite).
 
-Three tables:
-  clients     - one row per business that uploads to us
-  documents   - one row per uploaded file: what it is, what period, the REDACTED text
-  access_log  - who uploaded, viewed or re-labelled what, and when
+Tables:
+  clients      - one row per business that uploads to us
+  profiles     - facts the owner tells us (industry, year founded, why they're selling)
+  documents    - one row per uploaded file: what it is, what period, the REDACTED text
+  adjustments  - add-backs to profit, and whether a person accepted or rejected each one
+  access_log   - who uploaded, viewed, changed or exported what, and when
+  engagements  - signed NDA / engagement letter (real owners can't upload until it's recorded)
+  time_entries - our hours on each business (replaces the financial model's biggest guess)
+  issue_status - what's being done about each diligence issue (open / owner fixing / resolved / accepted)
+  requests     - status of each thing we've asked the owner for (open / sent / received / closed)
+
+Numbers (revenue, profit, tie-outs, value) are NOT stored: they're worked out fresh from the
+documents every time, so they can never drift from their source.
 
 The original files are never saved. This database is gitignored because it will hold
 real owner data once we have clients; it must never go into the repo or to GitHub.
@@ -16,7 +25,7 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 3   # v2 (Sept 29): adjustments + profiles. v3: engagements, time_entries, issue_status, requests
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DB = REPO_ROOT / "intake" / "intake.db"
@@ -64,6 +73,77 @@ CREATE TABLE IF NOT EXISTS access_log (
     at          TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS profiles (
+    client_id    INTEGER PRIMARY KEY REFERENCES clients(id),
+    industry     TEXT,
+    founded      TEXT,
+    description  TEXT,
+    reason       TEXT,
+    included     TEXT,
+    region       TEXT,
+    updated_by   TEXT,
+    updated_at   TEXT
+);
+
+CREATE TABLE IF NOT EXISTS adjustments (
+    id          INTEGER PRIMARY KEY,
+    client_id   INTEGER NOT NULL REFERENCES clients(id),
+    year        INTEGER NOT NULL,
+    label       TEXT NOT NULL,
+    amount      REAL,                   -- NULL = owner mentioned it but we don't know how much yet
+    reason      TEXT NOT NULL,
+    source      TEXT,                   -- file + line it came from, or who typed it in
+    kind        TEXT NOT NULL,          -- 'auto' (we found it) or 'manual' (a person added it)
+    status      TEXT NOT NULL DEFAULT 'proposed',   -- proposed | accepted | rejected
+    decided_by  TEXT,
+    decided_at  TEXT,
+    note        TEXT,
+    UNIQUE (client_id, year, label)
+);
+
+CREATE TABLE IF NOT EXISTS engagements (
+    client_id        INTEGER PRIMARY KEY REFERENCES clients(id),
+    nda_signed_on    TEXT,
+    nda_signer       TEXT,
+    letter_signed_on TEXT,
+    fee              REAL,
+    updated_by       TEXT,
+    updated_at       TEXT
+);
+
+CREATE TABLE IF NOT EXISTS time_entries (
+    id        INTEGER PRIMARY KEY,
+    client_id INTEGER NOT NULL REFERENCES clients(id),
+    who       TEXT NOT NULL,
+    task      TEXT NOT NULL,
+    minutes   INTEGER NOT NULL,
+    note      TEXT,
+    worked_on TEXT NOT NULL,
+    at        TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS issue_status (
+    client_id INTEGER NOT NULL REFERENCES clients(id),
+    kind      TEXT NOT NULL,
+    status    TEXT NOT NULL,      -- open | fixing | resolved | accepted
+    note      TEXT,
+    who       TEXT NOT NULL,
+    at        TEXT NOT NULL,
+    PRIMARY KEY (client_id, kind)
+);
+
+CREATE TABLE IF NOT EXISTS requests (
+    id        INTEGER PRIMARY KEY,
+    client_id INTEGER NOT NULL REFERENCES clients(id),
+    key       TEXT NOT NULL,
+    text      TEXT,               -- only for requests a person typed in
+    source    TEXT NOT NULL,      -- auto | manual
+    status    TEXT NOT NULL DEFAULT 'open',   -- open | sent | received | closed
+    who       TEXT,
+    at        TEXT,
+    UNIQUE (client_id, key)
+);
+
 CREATE INDEX IF NOT EXISTS idx_docs_client ON documents(client_id);
 CREATE INDEX IF NOT EXISTS idx_log_client ON access_log(client_id);
 """
@@ -82,7 +162,7 @@ def connect(path: str | Path | None = None) -> sqlite3.Connection:
     conn.execute("PRAGMA journal_mode=TRUNCATE")
     conn.execute("PRAGMA foreign_keys=ON")
     conn.executescript(SCHEMA)
-    conn.execute("INSERT OR IGNORE INTO meta VALUES ('schema_version', ?)", (str(SCHEMA_VERSION),))
+    conn.execute("INSERT OR REPLACE INTO meta VALUES ('schema_version', ?)", (str(SCHEMA_VERSION),))
     conn.commit()
     return conn
 
@@ -171,3 +251,116 @@ def access_log(conn, client_id: int, limit: int = 50) -> list[dict]:
                            WHERE l.client_id=? ORDER BY l.id DESC LIMIT ?""",
                         (client_id, limit)).fetchall()
     return [dict(r) for r in rows]
+
+
+# ---- profile (what the owner tells us) ----
+
+PROFILE_FIELDS = ("industry", "founded", "description", "reason", "included", "region")
+
+
+def profile(conn, client_id: int) -> dict:
+    r = conn.execute("SELECT * FROM profiles WHERE client_id=?", (client_id,)).fetchone()
+    return dict(r) if r else {k: None for k in PROFILE_FIELDS}
+
+
+def save_profile(conn, client_id: int, who: str, **fields):
+    vals = {k: (fields.get(k) or "").strip() or None for k in PROFILE_FIELDS}
+    conn.execute(f"""INSERT INTO profiles (client_id, {', '.join(PROFILE_FIELDS)}, updated_by, updated_at)
+                     VALUES (?, {', '.join('?' for _ in PROFILE_FIELDS)}, ?, ?)
+                     ON CONFLICT(client_id) DO UPDATE SET
+                     {', '.join(f'{k}=excluded.{k}' for k in PROFILE_FIELDS)},
+                     updated_by=excluded.updated_by, updated_at=excluded.updated_at""",
+                 (client_id, *vals.values(), who, now()))
+    conn.commit()
+    log(conn, who, "edit business facts", client_id)
+
+
+# ---- adjustments (add-backs) ----
+
+def adjustments(conn, client_id: int) -> list[dict]:
+    rows = conn.execute("SELECT * FROM adjustments WHERE client_id=? ORDER BY year DESC, "
+                        "CASE WHEN amount IS NULL THEN 1 ELSE 0 END, amount DESC", (client_id,)).fetchall()
+    return [dict(r) for r in rows]
+
+
+def add_adjustment(conn, client_id: int, year: int, label: str, amount, reason: str, source: str,
+                   kind: str, who: str | None = None) -> bool:
+    """Insert unless the same (year, label) already exists. Returns True if new."""
+    cur = conn.execute("""INSERT OR IGNORE INTO adjustments
+                          (client_id, year, label, amount, reason, source, kind) VALUES (?,?,?,?,?,?,?)""",
+                       (client_id, year, label, amount, reason, source, kind))
+    conn.commit()
+    if cur.rowcount and who:
+        log(conn, who, "add add-back", client_id, detail=f"{year} {label} {amount}")
+    return bool(cur.rowcount)
+
+
+def decide_adjustment(conn, adj_id: int, status: str, who: str, amount=None, note: str | None = None):
+    old = conn.execute("SELECT * FROM adjustments WHERE id=?", (adj_id,)).fetchone()
+    new_amount = old["amount"] if amount is None else amount
+    conn.execute("UPDATE adjustments SET status=?, amount=?, note=COALESCE(?, note), decided_by=?, decided_at=? "
+                 "WHERE id=?", (status, new_amount, note, who, now(), adj_id))
+    conn.commit()
+    log(conn, who, f"{status} add-back", old["client_id"],
+        detail=f"{old['year']} {old['label']} {new_amount}")
+
+
+# ---- engagement (NDA + engagement letter) ----
+
+def engagement(conn, client_id: int) -> dict:
+    r = conn.execute("SELECT * FROM engagements WHERE client_id=?", (client_id,)).fetchone()
+    return dict(r) if r else {"nda_signed_on": None, "nda_signer": None, "letter_signed_on": None, "fee": None}
+
+
+def save_engagement(conn, client_id: int, who: str, nda_signed_on, nda_signer, letter_signed_on, fee):
+    conn.execute("""INSERT INTO engagements VALUES (?,?,?,?,?,?,?)
+                    ON CONFLICT(client_id) DO UPDATE SET nda_signed_on=excluded.nda_signed_on,
+                    nda_signer=excluded.nda_signer, letter_signed_on=excluded.letter_signed_on,
+                    fee=excluded.fee, updated_by=excluded.updated_by, updated_at=excluded.updated_at""",
+                 (client_id, nda_signed_on or None, nda_signer or None, letter_signed_on or None, fee, who, now()))
+    conn.commit()
+    log(conn, who, "edit engagement", client_id, detail=f"NDA {nda_signed_on} {nda_signer}; letter {letter_signed_on}")
+
+
+# ---- time log ----
+
+def add_time(conn, client_id: int, who: str, task: str, minutes: int, note: str | None, worked_on: str):
+    conn.execute("INSERT INTO time_entries (client_id, who, task, minutes, note, worked_on, at) VALUES (?,?,?,?,?,?,?)",
+                 (client_id, who, task, minutes, note, worked_on, now()))
+    conn.commit()
+    log(conn, who, "log time", client_id, detail=f"{task} {minutes} min")
+
+
+def time_entries(conn, client_id: int) -> list[dict]:
+    return [dict(r) for r in conn.execute(
+        "SELECT * FROM time_entries WHERE client_id=? ORDER BY worked_on DESC, id DESC", (client_id,))]
+
+
+# ---- issue status ----
+
+def issue_statuses(conn, client_id: int) -> dict[str, dict]:
+    return {r["kind"]: dict(r) for r in conn.execute("SELECT * FROM issue_status WHERE client_id=?", (client_id,))}
+
+
+def set_issue_status(conn, client_id: int, kind: str, status: str, note: str | None, who: str):
+    conn.execute("""INSERT INTO issue_status VALUES (?,?,?,?,?,?)
+                    ON CONFLICT(client_id, kind) DO UPDATE SET status=excluded.status,
+                    note=COALESCE(excluded.note, issue_status.note), who=excluded.who, at=excluded.at""",
+                 (client_id, kind, status, note, who, now()))
+    conn.commit()
+    log(conn, who, f"issue {status}", client_id, detail=f"{kind}: {note or ''}")
+
+
+# ---- requests to the owner ----
+
+def request_rows(conn, client_id: int) -> dict[str, dict]:
+    return {r["key"]: dict(r) for r in conn.execute("SELECT * FROM requests WHERE client_id=?", (client_id,))}
+
+
+def set_request(conn, client_id: int, key: str, status: str, who: str, text: str | None = None,
+                source: str = "auto"):
+    conn.execute("""INSERT INTO requests (client_id, key, text, source, status, who, at) VALUES (?,?,?,?,?,?,?)
+                    ON CONFLICT(client_id, key) DO UPDATE SET status=excluded.status, who=excluded.who, at=excluded.at""",
+                 (client_id, key, text, source, status, who, now()))
+    conn.commit()
+    log(conn, who, f"request {status}", client_id, detail=text or key)

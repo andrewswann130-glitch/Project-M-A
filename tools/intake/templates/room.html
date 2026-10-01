@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block layout %}
+{% set folder_svg %}<svg class="ico" viewBox="0 0 16 16"><path d="M1.5 3.5h5l1.5 1.5h6.5v8.5h-13z" fill="#e3b448" stroke="#b98a22" stroke-width="1"/></svg>{% endset %}
+{% set cur = section_of(active) %}
+{% set curfolder = (folders|selectattr(0, 'equalto', folder)|first) if folder else None %}
+<div class="room">
+  <aside class="side">
+    {% if a and a.readiness %}
+    <div class="ready">
+      <div class="row" style="justify-content:space-between"><span>Readiness</span><b>{{ a.readiness.score }}%</b></div>
+      <div class="meter"><span style="width:{{ a.readiness.score }}%"></span></div>
+      <div class="muted">{{ a.readiness.label }}</div>
+    </div>
+    {% endif %}
+    <h4>Index</h4>
+    {% for ep, ix, label in sections %}
+      <a href="{{ url_for(ep, cid=c.id) }}" class="{{ 'on' if ep == active and not curfolder }}"><span class="ix">{{ ix }}</span>{{ label }}
+        {%- if a %}
+          {%- if ep == 'client_page' %}<span class="n">{{ a.docs|length }}</span>{% endif %}
+          {%- if ep == 'addbacks' and a.pending %}<span class="n warn">{{ a.pending }}</span>{% endif %}
+          {%- if ep == 'requests' and a.open_requests %}<span class="n">{{ a.open_requests }}</span>{% endif %}
+          {%- if ep == 'issues' and a.issues %}{% set hi = a.issues|selectattr('severity', 'equalto', 'high')|list|length %}<span class="n {{ 'alert' if hi }}">{{ hi if hi else a.issues|length }}</span>{% endif %}
+        {%- endif %}</a>
+      {% if ep == 'client_page' %}
+        {% for fx, fname, types in folders %}
+          {% set n = a.docs|selectattr('doc_type', 'in', types)|list|length if a else 0 %}
+          <a class="fold {{ 'on' if folder == fx }}" href="{{ url_for('client_page', cid=c.id, folder=fx) }}">{{ folder_svg }}<span class="ix">{{ fx }}</span><span class="nm">{{ fname }}</span><span class="n">{{ n }}</span></a>
+        {% endfor %}
+      {% endif %}
+    {% endfor %}
+    <h4>Room</h4>
+    {% for ep, label in room_pages if ep != 'score' or c.is_synthetic %}
+    <a href="{{ url_for(ep, cid=c.id) }}" class="{{ 'on' if ep == active }}"><span class="ix"></span>{{ label }}
+      {%- if ep == 'time' and a and a.time %}<span class="n">{{ '%.1f'|format(a.time.hours) }}h</span>{% endif %}</a>
+    {% endfor %}
+    <a href="{{ url_for('client_page', cid=c.id) }}#activity"><span class="ix"></span>Activity log</a>
+    <a href="{{ url_for('home') }}"><span class="ix"></span>All data rooms</a>
+  </aside>
+  <section class="pane">
+    <div class="crumbs"><a href="{{ url_for('home') }}">Data rooms</a><span>›</span><a href="{{ url_for('client_page', cid=c.id) }}">{{ c.name }}</a><span>›</span>{{ cur[2] }}{% if curfolder %}<span>›</span>{{ curfolder[1] }}{% endif %}{% block crumbtail scoped %}{% endblock %}</div>
+    <div class="panehead">
+      <h1>{% block heading scoped %}{% if curfolder %}<span class="ix">{{ curfolder[0] }}</span>{{ curfolder[1] }}{% else %}{% if cur[1] %}<span class="ix">{{ cur[1] }}</span>{% endif %}{{ cur[2] }}{% endif %}{% endblock %}</h1>
+      {% if as_of is defined %}<form method="get" class="asof">{% if folder %}<input type="hidden" name="folder" value="{{ folder }}">{% endif %}As of
+        <input type="date" name="as_of" value="{{ as_of.isoformat() }}" onchange="this.form.submit()"></form>{% endif %}
+    </div>
+    {% for m in get_flashed_messages() %}<div class="flash">{{ m }}</div>{% endfor %}
+    {% block room %}{% endblock %}
+  </section>
+</div>
+{% endblock %}

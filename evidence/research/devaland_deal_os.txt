@@ -1,0 +1,24 @@
+SOURCE: https://devaland.com/deal-os
+RETRIEVED: 2026-09-16 (WebFetch)
+COMPARES TO: Opportunity C — screening briefs (closest per-target price anchor)
+
+Pricing
+"Deal OS is self-serve and tiered, starting at $249/month with the diligence layer included. Each tier includes a set number of deals a month, from 3 on Solo up to 80 on Desk, with extra deals at $99 each."
+"If you only want one deal read, a one-time $99 CIM Pass does that and credits toward your first month."
+"You can sign up, upload a CIM, and read your first cited brief in minutes with no sales call, and cancel any month. Prices are in USD and exclude VAT."
+
+What it does with a CIM
+"Upload a CIM. Minutes later you have a screening memo, every contradiction the documents contain, and the questions worth putting to management, each one linked to the exact page it came from."
+A screening memorandum "with source citations throughout"
+"A flagged-inconsistency register with citations for both sides of every conflict"
+Management question lists that are "stage-appropriate," "generated from the actual documents," each question "linked to the document that raised it"
+"A buyer-ready investment-committee memo drafted from the verified findings and the tie-out: recommendation, thesis, financial summary, key risks, and conditions to close"
+
+Who it is for
+Search Funds & Acquisition Entrepreneurs: "You are running a funded or self-funded search, alone or with one partner, and every hour spent re-reading a CIM is an hour not spent talking to owners."
+Independent Sponsors: "Deals arrive in clusters and your credibility depends on moving fast without missing things. The system keeps several processes moving in parallel."
+Boutique M&A Advisors: "Every mandate repeats the same preliminary work: assembling the document picture, finding the gaps, preparing the question rounds."
+Micro-PE Teams: "You hold several operating companies and look at many more. The system applies one process discipline across the portfolio, acquisition pipeline, diligence, and ongoing monitoring."
+"A two-person search fund reviews the same volume of CIMs, financials, and legal documents as a mid-market PE firm, without the analysts, the associates, or the operations staff."
+
+SECONDARY (same retrieval): https://devaland.com/ home page also lists "Fractional AI engineering: From $4,000/month" and paid pilots "from $2,500."

@@ -1,0 +1,36 @@
+{% extends "room.html" %}
+{% block title %}Requests · {{ c.name }}{% endblock %}
+{% block room %}
+<div class="box flush">
+  <div class="panelhead"><span>Request list</span>
+    <span class="muted" style="font-weight:400">{{ a.open_requests }} open · {{ a.requests|length - a.open_requests }} closed</span></div>
+  <table>
+    <tr><th>#</th><th>Request</th><th>Reference</th><th>Status</th><th style="width:170px"></th></tr>
+    {% for q in a.requests %}
+    <tr>
+      <td class="ixcell">8.{{ loop.index }}</td>
+      <td style="max-width:440px">{{ q.text }}</td>
+      <td class="muted" style="max-width:260px">{{ q.why }}</td>
+      <td style="white-space:nowrap"><span class="st {{ {'open': 'warn', 'sent': 'info', 'received': 'ok', 'closed': ''}[q.status] }}">{{ q.status|capitalize }}</span>
+        {% if q.who %}<div class="muted">{{ (q.at or '')[:10] }}</div>{% endif %}</td>
+      <td><form method="post" action="{{ url_for('request_status', cid=c.id) }}" class="row" style="gap:4px;flex-wrap:nowrap">
+        <input type="hidden" name="key" value="{{ q.key }}"><input type="hidden" name="source" value="{{ q.source }}">
+        <input type="hidden" name="text" value="{{ q.text if q.source == 'manual' else '' }}">
+        <select name="status" style="font-size:12px;padding:3px 4px">{% for st in request_statuses %}<option value="{{ st }}" {{ 'selected' if st == q.status }}>{{ st|capitalize }}</option>{% endfor %}</select>
+        <button class="quiet" style="font-size:12px;padding:3px 9px">Save</button></form></td>
+    </tr>
+    {% else %}
+    <tr><td colspan="5" class="muted">No open requests.</td></tr>
+    {% endfor %}
+  </table>
+  <form method="post" action="{{ url_for('new_request', cid=c.id) }}" class="row" style="padding:10px 14px;border-top:1px solid var(--line2)">
+    <input type="text" name="text" placeholder="New request" style="flex:1;min-width:260px">
+    <button>Add</button>
+  </form>
+</div>
+<div class="box">
+  <div class="panelhead"><span>Request letter</span>
+    <button class="quiet" type="button" style="font-size:12px;padding:3px 10px" onclick="navigator.clipboard.writeText(document.getElementById('em').innerText).then(()=>{this.textContent='Copied'})">Copy</button></div>
+  <pre class="email" id="em">{{ email }}</pre>
+</div>
+{% endblock %}

@@ -1,0 +1,27 @@
+SOURCE: https://zapier.com/pricing
+RETRIEVED: 2026-09-16 (WebFetch)
+COMPARES TO: Opportunity B — done-for-you process automation (the DIY tooling underneath it)
+
+Free
+"Free forever $0/month Start automating with AI. Zap workflows, Tables, and Forms included (100 tasks per month)."
+
+Professional
+"Starting from $19.99/month Unlock the full power of the Zapier platform with unlimited access to Zap workflows, Tables, and Forms."
+
+Team
+"Starting from $69/month Collaborate with your team to build and manage complete AI-powered systems."
+
+Enterprise
+"Contact for pricing Scale AI-powered systems across your entire organization."
+
+Agents Pro
+"$400 billed annually $33.33/month Run automated behaviors up to 1,500 times per month."
+
+Chatbots Pro
+"$160 billed annually $13.33/month Build 5 chatbots with 10 custom knowledge sources each, collect lead info, and embed on your website."
+
+"New: Your pricing works the same way everywhere you use Zapier. AI steps, code, and SDK now all follow the same task-based pricing model."
+"Shared task pool" — "Tasks are shared across your account. Zap workflows, AI steps, code, MCP, and SDK all draw from the same task allocation."
+Professional: "Multi-step Zap workflows"; Free: "Two-step Zap workflows".
+
+SECONDARY (same retrieval): Make.com pricing, https://www.make.com/en/pricing — Core "$12/mo", Pro "$21/mo", Teams "$38/mo" (each 10,000 credits), Free "1,000 credits/month".

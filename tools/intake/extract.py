@@ -76,9 +76,9 @@ def _delimited(data: bytes, ext: str) -> str:
 def extract(filename: str, data: bytes) -> Extracted:
     ext = Path(filename).suffix.lower()
     if ext in IMAGE_TYPES:
-        return Extracted("", False, "It's a photo or image. A person needs to read it (or ask the owner for the original file).")
+        return Extracted("", False, "Image file; no text layer.")
     if ext not in SUPPORTED:
-        return Extracted("", False, f"We can't open {ext or 'this kind of'} files yet. Ask the owner for a PDF, Excel, Word or CSV version.")
+        return Extracted("", False, f"Unsupported file type ({ext or 'none'}).")
     try:
         if ext == ".pdf":
             text = _pdf(data)
@@ -91,7 +91,7 @@ def extract(filename: str, data: bytes) -> Extracted:
         else:
             text = _decode(data)
     except Exception as exc:  # a broken or password-protected file
-        return Extracted("", False, f"The file wouldn't open ({type(exc).__name__}). It may be damaged or password-protected.")
+        return Extracted("", False, f"File could not be opened ({type(exc).__name__}); may be damaged or password-protected.")
     if len(text.strip()) < MIN_TEXT_CHARS:
-        return Extracted(text, False, "Almost no readable text. It's probably a scan. A person needs to read it.")
+        return Extracted(text, False, "No text layer; likely a scan.")
     return Extracted(text, True)

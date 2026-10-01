@@ -7,6 +7,15 @@ location for each type of record."
 | Record type | Authoritative home | Format | Written by | Derived views |
 |---|---|---|---|---|
 | Owner-uploaded documents (redacted text, type, period) | `intake/intake.db` (tables `clients`, `documents`, `access_log`) | SQLite, **gitignored** | `tools/intake` only (both front ends: Flask `tools/intake/web.py`, Streamlit `app/intake.py`) | intake website checklist |
+| Owner-stated business facts (industry, founded, reason for sale) | `intake/intake.db` (table `profiles`) | SQLite, gitignored | About tab | buyer summary, value |
+| Add-backs and who accepted/rejected them | `intake/intake.db` (table `adjustments`) | SQLite, gitignored | Add-backs tab | SDE, value, buyer summary |
+| Revenue, SDE, tie-outs, issues, value range | **not stored**: recalculated from `documents` + `adjustments` each time | derived | `tools/intake/analysis.py` | every tab |
+| Sale-multiple benchmarks (BizBuySell, IBBA) | `tools/intake/valuation.py` `BENCHMARKS` for now. **TODO:** import into `evidence` | Python constants with URL + quote | humans | Value tab |
+| NDA / engagement letter dates and agreed fee | `intake/intake.db` (table `engagements`) | SQLite, gitignored | 1 Business overview | upload gate, economics |
+| Team hours per business | `intake/intake.db` (table `time_entries`) | SQLite, gitignored | Time & economics page | CSV export → model Actuals tab |
+| Status of each diligence issue | `intake/intake.db` (table `issue_status`) | SQLite, gitignored | 5 Diligence issues | value, buyer summary, owner report |
+| Requests to the owner and their status | `intake/intake.db` (table `requests`) | SQLite, gitignored | 8 Requests to owner | email text, owner report |
+| Fee, AI cost, hourly value used on the Time page | **read from** `finance/build_model.py` INPUTS | derived | `tools/intake/economics.py` | Time & economics |
 | Market & competitor evidence | `evidence/evidence.db` (table `evidence`) | SQLite | `tools/evidence_importer` only | `evidence/evidence.csv` |
 | Raw source snapshots | `evidence/sources/` | HTML/PDF/TXT as captured | importer | — |
 | Customer conversations | `evidence/evidence.db` (table `conversations`) | SQLite | `tools/evidence_importer conversation` | Sept 17 comparison |

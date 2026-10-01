@@ -1,0 +1,31 @@
+{% extends "room.html" %}
+{% block title %}Owner report · {{ c.name }}{% endblock %}
+{% block room %}
+{% set r = a.readiness %}
+<div class="toolbar">
+  <strong>Sell-Ready Report</strong><span class="muted">Prepared for the owner · generated from current room data</span>
+  <span style="flex:1"></span>
+  <a class="btn" href="{{ url_for('owner_report_docx', cid=c.id) }}">Export .docx</a>
+</div>
+<div class="grid" style="align-items:start">
+  <div class="box flush">
+    <h2>Readiness</h2>
+    <div style="padding:12px 16px 4px"><p class="big" style="margin:0">{{ r.score }}<span class="muted" style="font-size:13px"> / 100 · {{ r.label }}</span></p>
+      <div class="meter" style="height:6px"><span style="width:{{ r.score }}%"></span></div></div>
+    <table>
+      {% for name, w, got in r.parts %}<tr><td>{{ name }}</td><td class="num">{{ got }} / {{ w }}</td></tr>{% endfor %}
+    </table>
+  </div>
+  <div class="box">
+    <h2>Contents</h2>
+    <dl class="kv">
+      {% if a.value %}<dt>Value</dt><dd>{{ a.value.likely_low|money }} – {{ a.value.likely_high|money }} current; {{ a.value_fixed.likely_low|money }} – {{ a.value_fixed.likely_high|money }} after remediation</dd>{% endif %}
+      <dt>Tie-out</dt><dd>{{ a.tie.years|selectattr('status', 'equalto', 'ties')|list|length }} year(s) agree to tax return</dd>
+      <dt>Add-backs</dt><dd>{{ a.adjustments|selectattr('status', 'equalto', 'accepted')|list|length }} accepted, {{ a.pending }} pending</dd>
+      <dt>Issues</dt><dd>{{ a.issues|rejectattr('kind', 'equalto', 'missing')|list|length }} with remediation steps</dd>
+      <dt>Requests</dt><dd>{{ a.open_requests }} open</dd>
+    </dl>
+    {% if a.pending %}<p class="caption">Pending add-backs are excluded from the value in the report.</p>{% endif %}
+  </div>
+</div>
+{% endblock %}

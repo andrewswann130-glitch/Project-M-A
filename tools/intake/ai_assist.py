@@ -36,13 +36,20 @@ If you can't tell, use "other"."""
 
 
 def _load_env():
+    """Read KEY=VALUE lines from the repo's .env into os.environ (same idea as python-dotenv,
+    without the extra install). Real environment variables win; placeholder values copied
+    from .env.example (ending in '...') are ignored."""
     env = Path(__file__).resolve().parents[2] / ".env"
-    if env.exists() and not os.environ.get("ANTHROPIC_API_KEY"):
-        for line in env.read_text(encoding="utf-8").splitlines():
-            if line.strip().startswith("ANTHROPIC_API_KEY="):
-                key = line.split("=", 1)[1].strip().strip('"')
-                if key and not key.endswith("..."):
-                    os.environ["ANTHROPIC_API_KEY"] = key
+    if not env.exists():
+        return
+    for line in env.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        v = v.strip().strip('"').strip("'")
+        if v and not v.endswith("..."):
+            os.environ.setdefault(k.strip(), v)
 
 
 def available() -> bool:
@@ -78,3 +85,27 @@ def ask(name: str, redacted_text: str, client=None) -> tuple[Classified | None, 
     return Classified(doc_type, "medium",
                       f'Claude: {data.get("reason", "").strip()} (quote: "{quote}")',
                       years, months), "ok"
+
+
+OVERVIEW_PROMPT = """Write the opening paragraph of a confidential, blind business summary for buyers.
+Use ONLY these facts. Do not invent anything. Do not name the business, the owner, employees,
+customers, streets or towns. Plain, factual tone - no hype words like "thriving" or "unique opportunity".
+3 to 4 sentences.
+
+Facts:
+{facts}"""
+
+
+def draft_overview(facts: str, client=None) -> tuple[str | None, str]:
+    """Claude drafts the overview from facts that already contain no names. A person edits it after."""
+    if client is None:
+        if not available():
+            return None, "no API key"
+        import anthropic
+        client = anthropic.Anthropic()
+    try:
+        msg = client.messages.create(model=MODEL, max_tokens=400,
+                                     messages=[{"role": "user", "content": OVERVIEW_PROMPT.format(facts=facts)}])
+        return msg.content[0].text.strip(), "ok"
+    except Exception as exc:
+        return None, f"Claude call failed ({type(exc).__name__})"

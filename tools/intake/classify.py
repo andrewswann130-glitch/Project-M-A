@@ -13,15 +13,15 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 DOC_TYPES = {
-    "pnl": "Profit & loss (income statement)",
-    "tax_return": "Business tax return",
+    "pnl": "Profit & loss",
+    "tax_return": "Tax return",
     "bank_statement": "Bank statement",
     "balance_sheet": "Balance sheet",
-    "customer_list": "Revenue by customer",
-    "payroll": "Payroll by employee / role",
+    "customer_list": "Customer revenue",
+    "payroll": "Payroll",
     "lease": "Lease",
-    "contract": "Other contract",
-    "other": "Not sure - needs a person",
+    "contract": "Contract",
+    "other": "Unclassified",
 }
 
 # (phrase, weight). Phrases are matched case-insensitively.

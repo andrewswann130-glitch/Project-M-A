@@ -1,0 +1,29 @@
+SOURCE: https://densitylabs.io/ai-audit-for-small-business/
+RETRIEVED: 2026-09-16 (WebFetch)
+COMPARES TO: Opportunity A — AI Operations Audit
+
+Price
+"$1,250 fixed, two weeks, for companies with 10 to 50 employees"
+"standard fee for this engagement is $7,500." (limited quarterly availability at the reduced rate)
+
+Deliverable
+"a written plan: which workflow to automate first, what it will cost to build and run, what your team is missing, and an honest recommendation when the answer is that AI is not worth it yet."
+
+What the audit examines
+"The workflows that consume your most expensive hours, observed, not self-reported"
+"Where your data lives, whether it is usable, and what cleanup would cost"
+"Expected ROI and total cost of ownership for each candidate, not just build cost"
+"What your current team can run and maintain after the consultant leaves"
+"The failure cases: what happens when the AI is wrong, and who catches it"
+"A prioritized plan with one clear first project, small enough to ship"
+
+Timeline
+"Two weeks, fixed. Interviews and workflow observation in week one, analysis and the written plan in week two."
+
+Who it is for
+"For companies with 10 to 50 employees, verified before invoicing."
+"If you have fewer than 10 people, no repeatable back-office workflows, and no data to speak of, spend the money on your product instead."
+Most valuable "when hours are going into repeatable work: quoting, scheduling, document handling, support replies, reporting."
+
+Plan framing
+"written for the owner, not the vendor" ... "what your team can run as-is and where you would need help, with the cost of each path." ... "the answer is that AI is not worth it for us" ... "the plan says so and explains why, usually with a cheaper non-AI fix for the workflow that prompted the question."

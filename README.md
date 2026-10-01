@@ -1,51 +1,144 @@
-# Tieout — BUS 3221 company project
+# Tieout
 
-**What we do:** we get small businesses ready to sell. The owner sends us their messy records, we clean them up with AI, and they get a price range and a 2-page summary to send buyers. $3,500 flat fee.
+**Sell-ready packages for small businesses.** An owner sends us their messy records; we turn them
+into a package a buyer and a lender will believe: earnings recast, **every number tied to the tax
+returns and the bank deposits**, a list of what a buyer will find, a write-up of how the business
+runs, and a buyer-ready teaser. Flat fee. We don't find buyers, take success fees, or negotiate.
+
+BUS 3221 (Managing AI, Prof. Schatten, Fall 2026) company project. Private repository.
+
+> **Only synthetic data is committed. Never commit real owner documents.**
+> Practice companies live in `practice/` and have `SYNTHETIC` in every folder and file name.
+> Real owner uploads go into `intake/intake.db`, which is gitignored, along with every `*.db`
+> file and `.env`. If you're not sure whether something is real, don't commit it. Ask first.
 
 ## Start here
 
 | I want to... | Open this |
 |---|---|
-| See if the business makes money | `finance/Tieout_Financial_Model.xlsx` → **Start Here** tab |
+| See if the business makes money | `finance/Tieout_Financial_Model.xlsx` → **Summary** tab |
 | Read the latest plan and decision | `submissions/` (newest date first) |
 | Log a conversation with an owner, broker or buyer | `docs/interviews/TEMPLATE.md` (instructions at the top) |
 | See the market research | `docs/market-comparison.md` and `evidence/research/` |
-| Try the upload website | double-click `start_intake_site.bat` (walkthrough: `docs/build-notes/2026-09-29-intake.md`) |
-| Same upload website, Streamlit version (same data) | double-click `start_intake_streamlit.bat` |
-| Check the model's math | run `.venv\Scripts\python.exe tools\tests\test_financial_model.py` → should say PASS |
+| Run the Tieout data room (upload → numbers → add-backs → issues → value → buyer summary → requests → owner report, plus time log and test scorecard) | double-click `start_intake_site.bat` (walkthrough: `docs/build-notes/2026-09-29-intake.md`) |
+| Same upload step, Streamlit version (same data; Files step only) | double-click `start_intake_streamlit.bat` |
+| Run the tests | double-click `run_intake_tests.bat`, or see [Tests](#tests) |
 
 ## What's in each folder
 
 | Folder | What's in it |
 |---|---|
-| `finance/` | The money model and the script that builds it |
+| `tools/intake/` | The data-room site (Flask): extract → redact → classify → checklist → tie-outs → add-backs → issues → value → buyer summary |
+| `app/` | Streamlit front end over the same `tools/intake` code and database |
+| `tools/evidence_importer/` | Imports market evidence with provenance into `evidence/evidence.db` |
+| `tools/tests/` | All tests |
+| `tools/holdfast/`, `tools/flybox/` | Earlier class builds (game, 3D-printed fly box) |
+| `finance/` | The money model (`Tieout_Financial_Model.xlsx`) and the script that builds it |
+| `practice/` | A made-up messy company (Hollins Creek Lawn) plus its answer key. All SYNTHETIC |
+| `evidence/` | Market research sources and `evidence.csv` (readable export of the evidence store) |
+| `docs/` | Plans, records architecture, interview template, build notes for each class build |
 | `submissions/` | Everything we turned in or presented, one file per date |
-| `docs/` | Plans, notes, interview template, build notes for each class build |
-| `evidence/` | Market research sources and the database of evidence and conversations |
-| `practice/` | A made-up messy company (Hollins Creek Lawn) to test with, plus its answer key. All SYNTHETIC |
-| `tools/` | Code: intake website (`tools/intake`), evidence importer, class builds (game, fly box), and the tests in `tools/tests/` |
 | `reference/` | The syllabus |
 | `Claude outputs/` | Older drafts from Claude; nothing current lives here |
 
-## Key dates
-
-- **Sept 29:** money model and keep-going decision (done)
-- **Oct 1:** first working version of the AI clean-up, run on the practice business (step 1, the upload website, is built: `tools/intake`)
-- **Oct 15:** tested version with 3 outside users
-- **Nov 5:** public launch
-- **Dec 3:** everything due
-
-## Missing from this folder
-
-- `intake/` (the upload database) is created the first time you run the site. It is gitignored on purpose.
-- The first practice business (Pruitt Heating & Air) from Sept 23. Download `ai-project_additions_2026-09-23.zip` from that session and unzip it here.
-
-## Setup (Windows)
+## Install (Windows)
 
 ```powershell
 py -3 -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements.txt
-$env:PYTHONPATH="tools"
 ```
 
 Always use `.venv\Scripts\python.exe`, never `python3`. More detail in `docs/technical-notes.md`.
+
+### Secrets and settings (`.env`)
+
+```powershell
+copy .env.example .env
+```
+
+Then edit `.env`. Everything in it is optional:
+
+- `ANTHROPIC_API_KEY`: lets intake ask Claude about files the rules can't sort (Claude only ever
+  sees redacted text), and powers the evidence importer's `--extractor llm`.
+- `FLASK_SECRET_KEY`: signs the site's session cookie. Without it a random one is made at each start.
+
+`.env` is gitignored. Never commit it, and never paste a key into code.
+
+## Run the data room (Flask)
+
+Double-click **`start_intake_site.bat`**. It sets up `.venv` the first time, installs
+`requirements.txt`, and opens http://127.0.0.1:5050. Leave the black window open; closing it stops
+the site. It runs on your computer only.
+
+Or from PowerShell:
+
+```powershell
+$env:PYTHONPATH="tools"
+.venv\Scripts\python.exe -m intake
+```
+
+## Run the Streamlit front end
+
+Double-click **`start_intake_streamlit.bat`**, or:
+
+```powershell
+.venv\Scripts\python.exe -m pip install -r requirements-streamlit.txt
+.venv\Scripts\python.exe -m streamlit run app\intake.py
+```
+
+Same data as the Flask site (`intake/intake.db`). Streamlit is kept out of `requirements.txt`
+because it often won't install on ARM Windows laptops; the Flask site doesn't need it.
+
+## Tests
+
+```powershell
+.venv\Scripts\python.exe -m pytest tools/tests -q
+```
+
+`tools/tests/test_intake.py` runs all 25 practice files through the real pipeline and checks
+every result against `practice/SYNTHETIC_Hollins_Creek_Lawn_answer_key.json`. The three Pruitt
+tests skip until the Pruitt files are in the repo (see below).
+
+## Rebuild the financial model
+
+```powershell
+.venv\Scripts\python.exe finance\build_model.py
+.venv\Scripts\python.exe tools\tests\test_financial_model.py
+```
+
+The first command regenerates `finance/Tieout_Financial_Model.xlsx`. Every number outside the
+Inputs and Actuals tabs is a formula. The second recomputes the model in Python and should say PASS.
+
+## Databases
+
+Neither database is committed. Both create their own tables the first time they're opened:
+
+- `intake/intake.db`: owner documents (redacted text only; originals are never stored), the access
+  log, add-backs. Created when you first run the site.
+- `evidence/evidence.db`: market evidence with provenance. Created by `tools/evidence_importer`
+  (`$env:PYTHONPATH="tools"; .venv\Scripts\python.exe -m evidence_importer --help`).
+  `evidence/evidence.csv` is the committed, readable export.
+
+## Contributors / code ownership
+
+| Who | Owns |
+|---|---|
+| Andrew Swann | Recast engine and tie-outs |
+| Teammate 2 | Held-out company generator and scoring harness |
+| Teammate 3 | Document intake, redaction, and the teaser generator |
+
+Everyone writes code and commits under their own name (syllabus requirement).
+
+## Key dates
+
+- **Sept 29:** money model and keep-going decision (done)
+- **Oct 1:** first working version of the AI clean-up, run on the practice business (built Sept 29 in `tools/intake`)
+- **Oct 15:** tested version with 3 outside users
+- **Nov 5:** public launch
+- **Dec 3:** everything due
+
+## Missing from this repo
+
+- The first practice business (Pruitt Heating & Air) from Sept 23. Download
+  `ai-project_additions_2026-09-23.zip` from that session and unzip it into `practice/`
+  (it must keep SYNTHETIC in its name).
