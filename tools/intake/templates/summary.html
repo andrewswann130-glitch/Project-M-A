@@ -26,6 +26,7 @@
 
   {% if s.fin %}
   <h2>Financial summary</h2>
+  <div class="table-scroll">
   <table>
     <tr><th>Year</th><th class="num">Revenue</th><th class="num">Seller's discretionary earnings (SDE)</th></tr>
     {% for r in s.fin %}
@@ -33,6 +34,7 @@
       <td class="num">{{ r.sde|money if r.sde is not none else r.sde_note }}</td></tr>
     {% endfor %}
   </table>
+  </div>
   {% if s.addbacks %}<p class="small">{{ s.latest }} SDE = net income plus: {% for x in s.addbacks %}{{ x.label }} {{ x.amount|money }}{{ '; ' if not loop.last else '.' }}{% endfor %}</p>{% endif %}
   {% if s.mix %}<p class="small">Revenue mix: {% for l, p in s.mix %}{{ l }} {{ p|pct }}{{ ', ' if not loop.last else '.' }}{% endfor %}</p>{% endif %}
   {% endif %}

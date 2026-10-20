@@ -30,7 +30,7 @@
     <tr><th>Data room</th><th>Type</th><th class="num">Documents</th><th>Created by</th><th>Created</th><th></th></tr>
     {% for c in clients %}
     <tr data-name="{{ c.name|lower }}">
-      <td><a class="docname" href="{{ url_for('overview', cid=c.id) }}"><span class="glyph" style="width:28px;height:28px;border-radius:4px;background:var(--blue-bg);color:var(--blue);display:inline-grid;place-items:center;margin-right:10px">{{ icon('building') }}</span><b>{{ c.name }}</b></a></td>
+      <td><a class="docname" href="{{ url_for('overview', cid=c.id) }}"><span class="glyph" style="width:28px;height:28px;border-radius:4px;background:var(--info-bg);color:var(--link);display:inline-grid;place-items:center;margin-right:10px">{{ icon('building') }}</span><b>{{ c.name }}</b></a></td>
       <td>{% if c.is_synthetic %}<span class="prac">PRACTICE</span>{% else %}<span class="tag high">Live</span>{% endif %}</td>
       <td class="num">{{ c.n_docs }}</td><td>{{ c.created_by }}</td><td class="muted">{{ c.created_at[:10] }}</td>
       <td class="num"><a class="btn quiet" href="{{ url_for('overview', cid=c.id) }}">Enter room {{ icon('right') }}</a></td>

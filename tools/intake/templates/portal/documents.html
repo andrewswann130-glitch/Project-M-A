@@ -6,6 +6,16 @@
     <p class="lead" style="margin:0">{{ progress.done }} of {{ progress.total }} received. Send what you have; it doesn't need to be perfect.</p></div>
   <a class="btn" href="{{ url_for('portal_upload') }}">Send documents</a>
 </div>
+<details class="card" style="margin-top:var(--s5)">
+  <summary style="cursor:pointer;font-weight:600">What the statuses mean</summary>
+  <dl class="legend">
+    <dt><span class="status todo">Please send</span></dt><dd>We still need this from you.</dd>
+    <dt><span class="status wait">Sent, we're checking it</span></dt><dd>You sent a file; a person at Tieout is looking at it.</dd>
+    <dt><span class="status ok">Received</span></dt><dd>We have what we need for now.</dd>
+    <dt><span class="status fix">Please send a new copy</span></dt><dd>Something is wrong with the file; the reason is shown under the item.</dd>
+    <dt><span class="status ok">All set</span></dt><dd>Checked and accepted. Nothing more to do.</dd>
+  </dl>
+</details>
 
 {% for (fx, fname), items in folders %}
 <h2>{{ fname }}</h2>
@@ -13,9 +23,9 @@
   {% for i in items %}
   <div class="item" id="item{{ i.id }}">
     <div><b>{{ i.label }}</b><br><span class="status {{ i.tone }}">{{ i.status_words }}</span>
-      {% if i.help %}<p class="muted" style="margin:6px 0 0">{{ i.help }}</p>{% endif %}</div>
+      {% if i.reason %}<div class="reason"><b>Why we need a new copy:</b> {{ i.reason }}</div>{% endif %}
+      {% if i.help %}<p class="muted" style="margin:var(--s2) 0 0">{{ i.help }}</p>{% endif %}</div>
     {% if i.status != 'accepted' %}<a class="btn small {{ 'quiet' if i.status in ('received', 'uploaded') }}" href="{{ url_for('portal_upload', item=i.id) }}">{{ 'Send a new copy' if i.status == 'needs_replacement' else ('Send more' if i.files else 'Send this') }}</a>{% else %}<span></span>{% endif %}
-    {% if i.reason %}<div class="reason"><b>Why we need a new copy:</b> {{ i.reason }}</div>{% endif %}
     {% if i.files %}<ul class="files">
       {% for f in i.files %}<li><span class="nm">{{ f.name }}{% if f.year %} · {{ f.year }}{% endif %}{% if f.version > 1 %} · version {{ f.version }}{% endif %}<br><span class="muted">Sent {{ f.uploaded }}</span></span>
         <a class="btn small quiet" href="{{ url_for('portal_file', fid=f.id) }}">Download</a>

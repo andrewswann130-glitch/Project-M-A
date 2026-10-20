@@ -735,7 +735,12 @@ def test_31_vdr_pages_overview_activity_search():
     ov = web.get(f"/demo/c/{_uid(d, cid)}/overview")
     html = ov.get_data(as_text=True)
     check("31a. room overview loads with documents, required items, issues and activity",
-          ov.status_code == 200 and all(x in html for x in ("Required items", "Diligence issues", "Recent activity", "Folders")))
+          ov.status_code == 200 and all(x in html for x in ("Needs attention", "Required documents received",
+                                                             "Diligence issues", "Recent activity", "Readiness estimate")))
+    # Needs attention is derived from the records: the demo room's flagged documents and missing items link to their work.
+    check("31a2. needs-attention items link to the flagged documents and the checklist",
+          "3 documents need review" in html and "status=review" in html and "#required" in html
+          and "The weights are our judgment" in html)
     r = web.get(f"/demo/c/{_uid(d, cid)}/search?q=Total+Income")
     page = r.get_data(as_text=True)
     check("31b. search finds the P&Ls by their text and highlights the term",
@@ -779,6 +784,97 @@ def test_32_exhibit_a_index_export_error_page_and_icon():
           r.status_code == 404 and "Page not found" in r.get_data(as_text=True) and "Tieout home" in r.get_data(as_text=True))
     r = web.get("/favicon.svg")
     check("32f. the site has its own icon", r.status_code == 200 and r.mimetype == "image/svg+xml" and b"<svg" in r.data)
+
+
+# ---------------------------------------------------------------------------
+# Oct 20 redesign: regressions for the defects found in the baseline inspection
+# ---------------------------------------------------------------------------
+
+def _visible_doc_rows(html: str) -> list[str]:
+    """Document rows the server rendered without the hidden attribute (what a no-JS reader sees)."""
+    return [m.group(1) for m in re.finditer(r'<tr class="doc[^"]*"[^>]*data-name="([^"]*)"[^>]*>', html)
+            if " hidden>" not in m.group(0) and not m.group(0).rstrip(">").endswith("hidden")]
+
+
+def test_33_register_filters_report_a_truthful_count():
+    # Baseline bug: with a folder collapsed, filtering said "3 documents" while showing none, and the
+    # count never said it was filtered. The server now renders ?q= / ?status= itself and says "N of T match".
+    _, web, d = _site(demo=True)
+    conn = store.connect(d / "intake.db")
+    cid = next(c["id"] for c in store.clients(conn) if c["name"] == "SYNTHETIC Hollins Creek Lawn")
+    names = [x["original_name"].lower() for x in store.documents(conn, cid)]
+    flagged = sum(bool(x["needs_human"]) for x in store.documents(conn, cid))
+    conn.close()
+    room = f"/demo/c/{_uid(d, cid)}"
+    html = web.get(room + "?q=stmt").get_data(as_text=True)
+    want = [n for n in names if "stmt" in n]
+    rows = _visible_doc_rows(html)
+    check("33a. ?q= shows only matching rows and says how many of the total match",
+          sorted(rows) == sorted(want) and f"{len(want)} of {len(names)} documents match" in html,
+          f"{len(rows)} rows, want {len(want)}")
+    html = web.get(room + "?status=review").get_data(as_text=True)
+    check("33b. ?status=review shows the flagged documents with a truthful count",
+          len(_visible_doc_rows(html)) == flagged and f"{flagged} of {len(names)} documents match" in html)
+    html = web.get(room + "?q=no-such-file-anywhere").get_data(as_text=True)
+    check("33c. no matches is its own state, with a way to reset (not the empty-room message)",
+          'id="nomatch"' in html and 'id="nomatch" hidden' not in html and "No documents match these filters" in html
+          and "This room has no documents yet" not in html)
+    check("33d. sort headers and folder toggles are real buttons with ARIA state",
+          html.count('class="sort"') >= 4 and 'aria-sort="none"' in html
+          and 'class="folder-toggle" aria-expanded="true"' in html)
+
+
+def test_34_asset_route_serves_only_the_allow_list():
+    _, web, d = _site(demo=True)
+    r = web.get("/assets/app.css")
+    check("34a. the stylesheet is served with a CSS type and nosniff",
+          r.status_code == 200 and r.mimetype == "text/css" and r.headers.get("X-Content-Type-Options") == "nosniff")
+    probes = ["/assets/intake.db", "/assets/../intake.db", "/assets/%2e%2e/intake.db", "/assets/..%2fintake.db",
+              "/assets/web.py", "/assets/assets.py", "/assets/.env", "/assets/uploads", "/assets/APP.CSS", "/assets/"]
+    leaked = [p for p in probes if web.get(p).status_code == 200]
+    check("34b. databases, code, config, uploads and unknown names are not served", not leaked, f"{leaked}")
+
+
+def test_35_viewer_copy_note_and_neighbours_are_honest():
+    # Baseline bug: "The original file was not kept" sat next to a working original download, and a
+    # disabled Previous was a link to "#".
+    _, web, d = _site(demo=True)
+    conn = store.connect(d / "intake.db")
+    cid = next(c["id"] for c in store.clients(conn) if c["name"] == "SYNTHETIC Hollins Creek Lawn")
+    docs = store.documents(conn, cid)
+    kept = next(x for x in docs if x["owner_file_id"])
+    staff_added = next(x for x in docs if x["id"] != kept["id"] and x["owner_file_id"])
+    conn.execute("UPDATE documents SET owner_file_id=NULL WHERE id=?", (staff_added["id"],))
+    purged = next(x for x in docs if x["owner_file_id"] and x["id"] not in (kept["id"], staff_added["id"]))
+    conn.execute("UPDATE owner_files SET stored_path=NULL, purged_at='2026-10-20T00:00:00+00:00' WHERE id=?",
+                 (purged["owner_file_id"],))
+    conn.commit()
+    conn.close()
+    room = f"/demo/c/{_uid(d, cid)}"
+    page = web.get(f"{room}/doc/{kept['id']}").get_data(as_text=True)
+    check("35a. an original that is kept is offered, and the page doesn't say it wasn't kept",
+          "kept behind sign-in" in page and f"/files/{kept['owner_file_id']}" in page and "not kept" not in page)
+    page = web.get(f"{room}/doc/{staff_added['id']}").get_data(as_text=True)
+    check("35b. a file added in the data room says only the redacted text is kept, with no original link",
+          "added in the data room" in page and "Original file</a>" not in page)
+    page = web.get(f"{room}/doc/{purged['id']}").get_data(as_text=True)
+    check("35c. a purged original says so and offers no download",
+          "was purged" in page and f"/files/{purged['owner_file_id']}" not in page)
+    pages = [web.get(f"{room}/doc/{x['id']}").get_data(as_text=True) for x in docs[:6]]
+    check("35d. no previous/next control is a dead link to '#'; missing neighbours are disabled buttons",
+          all('href="#"' not in p for p in pages) and any('disabled aria-label="No previous document' in p for p in pages))
+
+
+def test_36_sign_in_return_path_has_no_stray_question_mark():
+    from intake import config
+    from intake.web import create_app
+    d = Path(tempfile.mkdtemp(prefix="intake_site_"))
+    cfg = config.Settings(secret_key="test-only", demo_mode=True, demo_allow_uploads=False, data_dir=d, port=0,
+                          admin_password=None, database_url=None)
+    app = create_app(d / "intake.db", settings=cfg)
+    r = app.test_client().get("/demo")
+    check("36. a signed-out visit to /demo returns to /demo after sign-in (no trailing '?')",
+          r.status_code == 302 and r.headers["Location"].endswith("next=/demo"), r.headers.get("Location"))
 
 
 # ---------------------------------------------------------------------------

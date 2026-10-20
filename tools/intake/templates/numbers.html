@@ -1,73 +1,93 @@
 {% extends "room.html" %}
 {% block title %}Financial tie-out · {{ c.name }}{% endblock %}
+{#- Schedules. Numbers right-aligned; "Not found" (nothing extracted) is never shown as $0.
+    Source names open the document they came from; the excerpt is the extracted text line, not a page citation. -#}
+{% macro na() %}<span class="unavailable">Not found</span>{% endmacro %}
+{% macro src(doc) %}<a class="source" href="{{ url_for('doc_page', cid=c.id, doc_id=doc.id) }}">{{ doc.original_name }}</a>{% endmacro %}
 {% block room %}
 {% if not a.tie.years %}
-<div class="box"><p class="muted" style="margin:0">No financial statements or tax returns filed.</p></div>
+<div class="panel empty"><strong>Nothing to tie out yet.</strong> This needs at least one P&amp;L or tax return in folders 2.1 and 2.2.</div>
 {% else %}
-<div class="box flush">
-  <div class="panelhead"><span>Revenue: financial statements to tax returns</span>
-    <span class="muted" style="font-weight:400">Tolerance $1,000 or 0.5% <span class="help" title="Where a year has more than one P&amp;L, the version that agrees with the tax return is used.">i</span></span></div>
-  <table>
-    <tr><th>Year</th><th>Source document</th><th class="num">Per financials</th><th class="num">Per tax return</th><th class="num">Variance</th><th>Status</th></tr>
+<section class="panel flush" aria-labelledby="t1">
+  <header><h2 id="t1" style="margin:0">Revenue: financial statements to tax returns</h2>
+    <span class="muted" style="font-size:13px">Agrees within {{ tol.dollars|money }} or {{ (tol.pct * 100)|round(1) }}%, whichever is larger</span></header>
+  <div class="table-scroll">
+  <table class="schedule">
+    <thead><tr><th scope="col">Fiscal year</th><th scope="col">Financial statement</th><th scope="col" class="num">Revenue per financials</th>
+      <th scope="col" class="num">Revenue per tax return</th><th scope="col" class="num">Difference</th><th scope="col">Result</th></tr></thead>
     {% for r in a.tie.years %}
       {% set taxrev = r.tax.get('revenue') if r.tax else None %}
+      <tbody>
       {% if r.versions %}
         {% for v in r.versions %}
-        <tr>
-          {% if loop.first %}<td rowspan="{{ r.versions|length }}"><strong>{{ r.year }}</strong></td>{% endif %}
-          <td>{{ v.doc.original_name|ft }}{{ v.doc.original_name }}{% if v.months < 12 %} <span class="muted">({{ v.months }} mo.)</span>{% endif %}
-            {% if r.versions|length > 1 and v is sameas r.chosen %} <span class="tag">In use</span>{% endif %}
-            {% if v.revenue %}<div class="src">{{ v.revenue.line.strip() }}</div>{% endif %}</td>
-          <td class="num">{{ v.revenue.value|money if v.revenue else '-' }}</td>
-          {% if loop.first %}<td class="num" rowspan="{{ r.versions|length }}">{{ taxrev.value|money if taxrev else '-' }}
-            {% if taxrev %}<div class="src">{{ r.tax_doc.original_name }}</div>{% endif %}</td>{% endif %}
+        <tr class="{{ 'exception' if v.ties == false }}">
+          {% if loop.first %}<th scope="rowgroup" class="year" rowspan="{{ r.versions|length }}">FY{{ r.year }}</th>{% endif %}
+          <td>{{ src(v.doc) }}{% if v.months < 12 %} <span class="muted">({{ v.months }} months)</span>{% endif %}
+            {% if r.versions|length > 1 and v is sameas r.chosen %} <span class="tag">Used in analysis</span>{% endif %}
+            {% if v.revenue %}<div class="src" title="Text line the figure was read from">{{ v.revenue.line.strip() }}</div>{% endif %}
+            {% if v.ties == false %}<div class="why">Differs from the tax return by more than the tolerance.
+              {% if r.versions|length > 1 %}Another version for this year is in the room; confirm which one is final.{% else %}Ask the owner or their CPA to explain the difference.{% endif %}</div>{% endif %}</td>
+          <td class="num">{{ v.revenue.value|money if v.revenue else na() }}</td>
+          {% if loop.first %}<td class="num" rowspan="{{ r.versions|length }}">{% if taxrev %}{{ taxrev.value|money }}<div>{{ src(r.tax_doc) }}</div>
+            {% elif r.tax_doc %}{{ na() }}<div>{{ src(r.tax_doc) }}</div>{% else %}<span class="unavailable">No return filed</span>{% endif %}</td>{% endif %}
           <td class="num">{{ v['diff']|money if v['diff'] is not none else '' }}</td>
-          <td>{% if v.ties %}<span class="st ok">Agrees</span>
-              {% elif v.ties == false %}<span class="st bad">Variance</span>
-              {% elif v.months < 12 %}<span class="st">Year to date</span>
-              {% else %}<span class="st warn">Return outstanding</span>{% endif %}</td>
+          <td>{% if v.ties %}<span class="status ok">Agrees</span>
+              {% elif v.ties == false %}<span class="status bad">Differs</span>
+              {% elif v.months < 12 %}<span class="status">Part year, not compared</span>
+              {% else %}<span class="status warn">Return outstanding</span>{% endif %}</td>
         </tr>
         {% endfor %}
       {% else %}
-        <tr><td><strong>{{ r.year }}</strong></td><td class="muted">Financials outstanding</td><td class="num">-</td>
-          <td class="num">{{ taxrev.value|money if taxrev else '-' }}{% if taxrev %}<div class="src">{{ r.tax_doc.original_name }}</div>{% endif %}</td>
-          <td></td><td><span class="st warn">Return only</span></td></tr>
+        <tr><th scope="row" class="year">FY{{ r.year }}</th><td><span class="unavailable">No financial statement filed</span></td><td class="num"></td>
+          <td class="num">{% if taxrev %}{{ taxrev.value|money }}<div>{{ src(r.tax_doc) }}</div>{% elif r.tax_doc %}{{ na() }}<div>{{ src(r.tax_doc) }}</div>{% endif %}</td>
+          <td></td><td><span class="status warn">Return only</span></td></tr>
       {% endif %}
+      </tbody>
     {% endfor %}
   </table>
-</div>
+  </div>
+  <p class="schedule-note">Where a year has more than one P&amp;L, every version stays listed; the one that agrees with the return is used in the analysis.</p>
+</section>
 
-<div class="box flush">
-  <div class="panelhead"><span>Revenue: financial statements to bank deposits</span>
-    <span class="muted" style="font-weight:400">Tolerance ±15% <span class="help" title="Deposits can differ from sales because of loans, transfers and timing. Deposits well below reported revenue warrant follow-up.">i</span></span></div>
-  <table>
-    <tr><th>Year</th><th>Statements</th><th class="num">Deposits</th><th class="num">Revenue, same months</th><th class="num">Variance</th><th>Status</th></tr>
+<section class="panel flush" aria-labelledby="t2">
+  <header><h2 id="t2" style="margin:0">Revenue: financial statements to bank deposits</h2>
+    <span class="muted" style="font-size:13px">Consistent within ±{{ (tol.bank * 100)|round|int }}%</span></header>
+  <div class="table-scroll">
+  <table class="schedule">
+    <thead><tr><th scope="col">Fiscal year</th><th scope="col">Months of statements</th><th scope="col" class="num">Deposits</th>
+      <th scope="col" class="num">Revenue, same months</th><th scope="col" class="num">Difference</th><th scope="col">Result</th></tr></thead>
     {% for r in a.tie.years if r.bank %}
-    <tr><td><strong>{{ r.year }}</strong></td>
-      <td>{{ r.bank.months|length }} months <span class="muted">({{ r.bank.months[0] }} to {{ r.bank.months[-1] }})</span></td>
+    <tr class="{{ 'exception' if not r.bank.ok }}"><th scope="row" class="year">FY{{ r.year }}</th>
+      <td>{{ r.bank.months|length }} <span class="muted">({{ r.bank.months[0] }} to {{ r.bank.months[-1] }})</span>
+        {% if not r.bank.ok %}<div class="why">Deposits are outside the range for reported revenue. Loans, transfers and timing can explain it; ask the owner.</div>{% endif %}</td>
       <td class="num">{{ r.bank.deposits|money }}</td><td class="num">{{ r.bank.expected|money }}</td>
       <td class="num">{{ r.bank.pct|pct(true) }}</td>
-      <td>{% if r.bank.ok %}<span class="st ok">Consistent</span>{% else %}<span class="st bad">Follow up</span>{% endif %}</td></tr>
+      <td>{% if r.bank.ok %}<span class="status ok">Consistent</span>{% else %}<span class="status bad">Follow up</span>{% endif %}</td></tr>
     {% else %}
-    <tr><td colspan="6" class="muted">No overlapping bank statements.</td></tr>
+    <tr><td colspan="6" class="unavailable">No bank statements overlap a year with financial statements.</td></tr>
     {% endfor %}
   </table>
-</div>
+  </div>
+</section>
 
-<div class="box flush">
-  <div class="panelhead"><span>Summary by year</span>
-    {% if a.growth is not none %}<span class="muted" style="font-weight:400">Revenue CAGR {{ a.trend[0][0] }}–{{ a.trend[-1][0] }}: {{ a.growth|pct }}</span>{% endif %}</div>
-  <table>
-    <tr><th>Year</th><th class="num">Revenue</th><th class="num">Gross profit</th><th class="num">Net income</th><th class="num">SDE</th></tr>
+<section class="panel flush" aria-labelledby="t3">
+  <header><h2 id="t3" style="margin:0">Summary by year</h2>
+    {% if a.growth is not none %}<span class="muted" style="font-size:13px">Revenue growth, FY{{ a.trend[0][0] }}–FY{{ a.trend[-1][0] }}: {{ a.growth|pct }} a year</span>{% endif %}</header>
+  <div class="table-scroll">
+  <table class="schedule">
+    <thead><tr><th scope="col">Fiscal year</th><th scope="col" class="num">Revenue</th><th scope="col" class="num">Gross profit</th>
+      <th scope="col" class="num">Net income</th><th scope="col" class="num">SDE</th></tr></thead>
     {% for r in a.tie.years if r.chosen %}
       {% set f = r.chosen.figs %}{% set s = a.sde.get(r.year) %}
-      <tr><td><strong>{{ r.year }}</strong>{% if not r.full_year %} <span class="muted">YTD</span>{% endif %}</td>
-        <td class="num">{{ f.revenue.value|money if f.revenue else '-' }}</td>
-        <td class="num">{{ f.gross_profit.value|money if f.gross_profit else '-' }}</td>
-        <td class="num">{{ f.net_income.value|money if f.net_income else '-' }}</td>
-        <td class="num">{{ s.sde|money if s else '-' }}{% if s and s.n_pending %} <span class="help" title="{{ s.n_pending }} add-back(s) pending review">!</span>{% endif %}</td></tr>
+      <tr><th scope="row" class="year">FY{{ r.year }}{% if not r.full_year %} <span class="muted" style="font-weight:400">year to date</span>{% endif %}</th>
+        <td class="num">{{ f.revenue.value|money if f.revenue else na() }}</td>
+        <td class="num">{{ f.gross_profit.value|money if f.gross_profit else na() }}</td>
+        <td class="num">{{ f.net_income.value|money if f.net_income else na() }}</td>
+        <td class="num">{{ s.sde|money if s and s.sde is not none else na() }}{% if s and s.n_pending %}<div class="muted" style="font-size:12.5px">{{ s.n_pending }} add-back{{ '' if s.n_pending == 1 else 's' }} undecided</div>{% endif %}</td></tr>
     {% endfor %}
   </table>
-</div>
+  </div>
+  <p class="schedule-note">From the version of each year's P&amp;L used in the analysis. SDE counts accepted add-backs only. “Not found” means no figure could be read from the document; it is not zero.</p>
+</section>
 {% endif %}
 {% endblock %}

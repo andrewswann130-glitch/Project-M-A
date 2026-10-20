@@ -4,153 +4,53 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<title>{% block title %}Tieout · Sell-ready packages for small businesses{% endblock %}</title>
-<meta name="description" content="Tieout prepares small businesses for sale: every number tied to the tax returns and bank deposits.">
-<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-<style>
-  /* Public pages. Same palette and type as the data room (base.html): navy bar, blue accent, square corners. */
-  :root {
-    --bar: #12161d; --bar2: #1d232d; --bar-ink: #c5c9cf;
-    --canvas: #f5f3ee; --panel: #fffefb; --line: #d8d3c8; --line2: #e9e5dc; --head: #f8f6f1;
-    --ink: #1a1d23; --soft: #5e6168; --blue: #23407a; --blue-bg: #eceff6; --brass: #a8822f;
-    --green: #2f5d3a; --green-bg: #e7efe6; --amber: #86621a; --amber-bg: #f6eedb; --red: #8c2131; --red-bg: #f6e4e4;
-    --font: "Public Sans", "Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif;
-    --serif: "Source Serif 4", Georgia, "Times New Roman", serif;
-    --mono: "IBM Plex Mono", Consolas, monospace;
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--canvas); color: var(--ink);
-         font: 15px/1.6 var(--font); }
-  a { color: var(--blue); }
-  .topbar { background: var(--bar); border-bottom: 3px solid var(--blue); }
-  .topbar .in { max-width: 1040px; margin: 0 auto; padding: 0 20px; height: 52px; display: flex; align-items: center; gap: 16px; }
-  .brand { color: #fff; font-weight: 700; font-size: 16px; display: flex; align-items: center; gap: 10px; text-decoration: none; }
-  .brand .logo { width: 24px; height: 24px; border: 2px solid #fff; display: grid; place-items: center; font-size: 12px; font-weight: 800; }
-  .topbar .sp { flex: 1; }
-  .topbar a.nav { color: var(--bar-ink); text-decoration: none; font-size: 14px; }
-  .topbar a.nav:hover { color: #fff; }
-  .wrap { max-width: 1100px; margin: 0 auto; padding: 0 24px; }
-  .panel { background: var(--panel); border: 1px solid var(--line); padding: 24px; }
-  h1 { font-size: 30px; line-height: 1.2; margin: 0 0 12px; letter-spacing: -.2px; }
-  h2 { font-size: 19px; margin: 0 0 10px; }
-  h3 { font-size: 15px; margin: 0 0 6px; }
-  .muted { color: var(--soft); }
-  .btn { display: inline-block; background: var(--blue); color: #fff; border: 1px solid var(--blue); padding: 10px 18px;
-         font-family: inherit; font-size: 14px; font-weight: 600; line-height: 1.2; text-decoration: none; cursor: pointer; }
-  .btn:hover { background: #174d8e; }
-  .btn.ghost { background: transparent; color: var(--blue); }
-  .btn.ghost:hover { background: var(--blue-bg); }
-  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
-  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-  @media (max-width: 760px) { .grid3, .grid2 { grid-template-columns: 1fr; } h1 { font-size: 24px; } }
-  .num { font-size: 11px; font-weight: 700; letter-spacing: .6px; color: var(--blue); margin-bottom: 6px; }
-  label { display: block; font-size: 13px; font-weight: 600; margin: 12px 0 4px; }
-  input[type=text], input[type=email], input[type=password], select, textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--line);
-         font: inherit; font-size: 14px; background: #fff; color: var(--ink); }
-  input:focus, select:focus, textarea:focus { outline: 2px solid var(--blue-bg); border-color: var(--blue); }
-  .check { display: flex; gap: 8px; align-items: flex-start; font-weight: 400; }
-  .err { background: var(--red-bg); color: var(--red); border-left: 3px solid var(--red); padding: 8px 12px; margin: 0 0 12px; }
-  .note { font-size: 12.5px; color: var(--soft); }
-  .hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
-  footer { margin: 40px 0 30px; font-size: 12.5px; color: var(--soft); border-top: 1px solid var(--line); padding-top: 16px; }
-  table { width: 100%; border-collapse: collapse; font-size: 13px; background: #fff; }
-  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line2); vertical-align: top; }
-  th { background: var(--head); font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--soft); }
-  .tag { font-size: 10.5px; font-weight: 700; letter-spacing: .5px; padding: 1px 6px; border: 1px solid; }
-  .tag.test { color: var(--amber); border-color: #e3c98f; background: var(--amber-bg); }
-  .tag.real { color: var(--green); border-color: #a9d3b8; background: var(--green-bg); }
-  /* house style: serif titles, square ruled shapes, brass rule under the bar */
-  h1, h2, h3, .brand, .price { font-family: var(--serif); font-weight: 600; letter-spacing: -.01em; }
-  h1 { font-size: 38px; line-height: 1.15; } h2 { font-size: 24px; } h3 { font-size: 17px; }
-  .topbar { border-bottom: 2px solid var(--brass); }
-  .brand .logo { border-width: 1.5px; font-family: var(--serif); font-size: 14px; }
-  .num { font-family: var(--mono); font-weight: 500; color: var(--brass); letter-spacing: .1em; }
-  .panel { border-color: var(--line); }
-  .grid3 .panel { border-top: 3px solid var(--ink); }
-  .btn { letter-spacing: .01em; } .btn.ghost { border-color: var(--ink); color: var(--ink); }
-  .btn.ghost:hover { background: var(--ink); color: #fff; }
-  .rule { border: 0; border-top: 3px double var(--line); margin: 36px 0; }
-  @media (max-width: 760px) { h1 { font-size: 28px; } }
-  /* ---------------- landing: a printed brochure, not a SaaS template ---------------- */
-  .kicker { font-family: var(--mono); font-size: 11.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--brass); margin-bottom: 10px; }
-  .mast { background: var(--panel); border-bottom: 1px solid var(--line); margin: 0; }
-  .mast-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 56px; padding: 64px 24px 56px; align-items: start; }
-  .mast h1 { font-size: 44px; line-height: 1.1; margin: 0 0 18px; max-width: 14em; }
-  .lede { font-size: 17px; color: #3b3f46; max-width: 36em; margin: 0 0 26px; }
-  .cta .btn { margin-right: 8px; }
-  .note { font-size: 12.5px; color: var(--soft); }
-  .docket { border: 1px solid var(--ink); background: var(--canvas); margin-top: 6px; }
-  .docket-h { background: var(--ink); color: #fff; font-family: var(--mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; padding: 8px 14px; }
-  .docket ol { list-style: none; margin: 0; padding: 4px 14px 8px; counter-reset: d; }
-  .docket li { counter-increment: d; display: grid; grid-template-columns: 26px 1fr; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
-  .docket li:last-child { border-bottom: 0; }
-  .docket li::before { content: counter(d, lower-roman) "."; font-family: var(--serif); color: var(--brass); grid-row: span 2; }
-  .docket li span:first-child { font-weight: 600; } .docket li span:last-child { color: var(--soft); font-size: 13px; }
-  section { margin: 56px 0; }
-  h2.sec { font-size: 26px; border-bottom: 3px double var(--line); padding-bottom: 10px; margin: 0 0 22px; }
-  .exhibit { background: var(--panel); border: 1px solid var(--line); border-top: 4px solid var(--ink); padding: 26px 30px 18px; }
-  .ex-head { display: flex; justify-content: space-between; gap: 24px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 16px; }
-  .ex-head h2 { font-size: 24px; margin: 0; }
-  .ex-meta { font-size: 12.5px; color: var(--soft); text-align: right; }
-  .table-scroll { overflow-x: auto; }
-  table.ledger { background: transparent; font-size: 14px; }
-  table.ledger th { background: transparent; border-bottom: 1px solid var(--ink); border-top: 1px solid var(--ink); color: var(--ink);
-       text-transform: none; font-variant-caps: all-small-caps; letter-spacing: .05em; font-size: 13px; padding: 8px 10px; }
-  table.ledger td { padding: 9px 10px; border-bottom: 1px solid var(--line2); }
-  table.ledger tbody tr:last-child td { border-bottom: 1px solid var(--ink); }
-  .r { text-align: right; white-space: nowrap; }
-  .mono { font-family: var(--mono); font-size: 13px; font-variant-numeric: tabular-nums; }
-  tr.bad td { background: #fbf3f1; }
-  .finding { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; }
-  .finding::before { content: ""; width: 8px; height: 8px; background: #a5a7ab; }
-  .finding.ok::before { background: var(--green); } .finding.bad::before { background: var(--red); } .finding.warn::before { background: var(--brass); }
-  .finding.bad { color: var(--red); font-weight: 600; }
-  .footnotes { counter-reset: fn; margin-top: 14px; font-size: 12.5px; color: var(--soft); }
-  .footnotes p { counter-increment: fn; margin: 4px 0; padding-left: 22px; text-indent: -22px; }
-  .footnotes p::before { content: "(" counter(fn) ")"; font-family: var(--mono); font-size: 11px; color: var(--brass); display: inline-block; width: 22px; text-indent: 0; }
-  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; }
-  .two > div > p { margin: 0; }
-  .two .kicker + p { font-size: 15.5px; border-top: 1px solid var(--ink); padding-top: 12px; }
-  ol.steps { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--ink); }
-  ol.steps li { display: grid; grid-template-columns: 90px 1fr; gap: 20px; padding: 18px 0; border-bottom: 1px solid var(--line); }
-  ol.steps .n { font-family: var(--serif); font-size: 34px; line-height: 1; color: var(--brass); }
-  ol.steps h3 { margin: 2px 0 4px; font-size: 18px; } ol.steps p { margin: 0; color: #3b3f46; max-width: 46em; }
-  ol.toc { list-style: none; margin: 0 0 12px; padding: 0; counter-reset: t; }
-  ol.toc li { counter-increment: t; display: flex; align-items: baseline; gap: 10px; padding: 7px 0; font-size: 15px; }
-  ol.toc li::before { content: counter(t) "."; font-family: var(--serif); color: var(--brass); width: 18px; }
-  ol.toc li::after { content: ""; flex: 1; border-bottom: 1px dotted #b9b3a6; order: 2; transform: translateY(-4px); }
-  ol.toc li span { order: 1; }
-  table.fees { background: transparent; border-top: 1px solid var(--ink); font-size: 14.5px; margin-bottom: 12px; }
-  table.fees td { padding: 12px 0; border-bottom: 1px solid var(--line); background: transparent; }
-  table.fees .price { font-family: var(--serif); font-size: 30px; font-weight: 600; vertical-align: middle; }
-  .request { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 40px; align-items: start;
-             border-top: 3px double var(--line); padding-top: 34px; }
-  .request .panel { border-top: 3px solid var(--ink); }
-  @media (max-width: 860px) {
-    .mast-grid, .two, .request { grid-template-columns: 1fr; gap: 28px; } .mast-grid { padding: 40px 20px; }
-    .mast h1 { font-size: 31px; } .exhibit { padding: 18px 14px; } ol.steps li { grid-template-columns: 54px 1fr; }
-    .ex-meta { text-align: left; } .topbar a.nav { display: none; }
-  }
-</style>
+<title>{% block title %}Tieout · Business records ready for a buyer{% endblock %}</title>
+<meta name="description" content="Tieout prepares owner-run businesses for sale: financials tied to the tax returns and bank deposits, add-backs supported, issues listed before a buyer finds them.">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ asset_url('tieout.css') }}">
+<link rel="stylesheet" href="{{ asset_url('site.css') }}">
+<script>document.documentElement.classList.add("js")</script>
 </head>
-<body>
-<header class="topbar"><div class="in">
-  <a class="brand" href="{{ url_for('landing') }}"><span class="logo">T</span>Tieout</a>
-  <span class="sp"></span>
-  <a class="nav" href="{{ url_for('landing') }}#how">How it works</a>
-  {% if ex is defined and ex %}<a class="nav" href="{{ url_for('landing') }}#exa">Exhibit A</a>{% endif %}
-  <a class="nav" href="{{ url_for('home') }}">Demo room</a>
-  <a class="nav" href="{{ url_for('landing') }}#request">Contact</a>
-  {% if me and me.is_authenticated %}
-  <span class="nav" style="color:#fff">{{ me.name }}</span>
-  <form method="post" action="{{ url_for('logout') }}" style="margin:0"><button class="btn ghost" style="padding:5px 12px;font-size:13px;color:#fff;border-color:#5a606b">Sign out</button></form>
-  {% elif request.endpoint != 'login' %}<a class="nav" href="{{ url_for('login') }}">Sign in</a>{% endif %}
+<body class="site">
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header"><div class="in">
+  <a class="brand" href="{{ url_for('landing') }}"><span class="logo" aria-hidden="true">T</span><span class="brand-name">Tieout</span></a>
+  <button type="button" class="menu-toggle small" id="menu-toggle" aria-expanded="false" aria-controls="site-nav">Menu</button>
+  <nav class="site-nav" id="site-nav" aria-label="Site">
+    {% set home = url_for('landing') if request.endpoint != 'landing' else '' %}
+    <a href="{{ home }}#deliverables">What you get</a>
+    <a href="{{ home }}#how">How it works</a>
+    {% if ex is defined and ex %}<a href="{{ home }}#exa">Exhibit A</a>{% endif %}
+    <a href="{{ home }}#pricing">Pricing</a>
+    {% if me and me.is_authenticated %}
+      <a href="{{ url_for('portal_home') if me.is_owner else url_for('home') }}">{{ 'Your portal' if me.is_owner else 'Data rooms' }}</a>
+      <form method="post" action="{{ url_for('logout') }}"><button class="out small">Sign out</button></form>
+    {% elif request.endpoint != 'login' %}
+      <a href="{{ url_for('login') }}">Client sign in</a>
+    {% endif %}
+    {% if request.endpoint == 'landing' %}<a class="btn small" href="#request">Request a readiness check</a>
+    {% else %}<a class="btn small" href="{{ url_for('landing') }}#request">Request a readiness check</a>{% endif %}
+  </nav>
 </div></header>
+<main id="main">
 {% block body %}{% endblock %}
-<div class="wrap"><footer>
-  Tieout is a BUS 3221 student company at Washington and Lee University. We organize and cross-check an owner's
-  records; we are not a CPA firm and give no assurance on financial statements. Value ranges are estimates from
-  published sale data, not appraisals, and nothing here is legal, tax or investment advice.
-</footer></div>
+</main>
+<footer class="site-footer"><div class="wrap">
+  <p>Tieout is a BUS 3221 student company at Washington and Lee University. We organize and cross-check an owner's
+    records; we are not a CPA firm and give no assurance on financial statements.</p>
+  <p>Value ranges are estimates from published sale data, not appraisals, and nothing here is legal, tax or investment advice.</p>
+</div></footer>
+<script>
+  (() => {
+    const b = document.getElementById("menu-toggle"), nav = document.getElementById("site-nav");
+    const set = open => { document.body.classList.toggle("menu-open", open); b.setAttribute("aria-expanded", String(open)); };
+    b.addEventListener("click", () => { const open = b.getAttribute("aria-expanded") !== "true"; set(open); if (open) nav.querySelector("a").focus(); });
+    nav.addEventListener("click", e => { if (e.target.closest("a")) set(false); });
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && document.body.classList.contains("menu-open")) { set(false); b.focus(); } });
+    // A form that came back with an error: take the visitor to the message, not the top of the page.
+    const err = document.querySelector("form .err, .err[role=alert]");
+    if (err) { err.tabIndex = -1; err.scrollIntoView({ block: "center" }); err.focus({ preventScroll: true }); }
+  })();
+</script>
 </body>
 </html>

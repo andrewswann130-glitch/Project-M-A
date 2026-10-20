@@ -25,8 +25,8 @@ from pathlib import Path
 
 from flask_login import current_user, login_user, logout_user
 
-from . import (ai_assist, analysis, auth, briefing, config, demo, economics, exhibit, inquiries, notify, pipeline,
-               portal, portal_db, report, requests_owner, scorecard, staff_portal, store)
+from . import (ai_assist, analysis, assets, auth, briefing, config, demo, economics, exhibit, inquiries, notify, pipeline,
+               portal, portal_db, report, requests_owner, scorecard, staff_portal, store, tieout)
 from .auth import access
 from .classify import DOC_TYPES
 from .valuation import INDUSTRY_CHOICES, TIEOUT_FEE
@@ -213,7 +213,7 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
 
     def page(template: str, cid: int, active: str, **extra):
         c = load(cid)
-        a = analysis.run(conn, cid, as_of_date())
+        a = extra.pop("a", None) or analysis.run(conn, cid, as_of_date())
         return render_template(template, c=c, a=a, active=active, as_of=a["as_of"], **extra)
 
     def need_name():
@@ -334,7 +334,51 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
         load(cid)
         if (r := need_name()):
             return r
-        return page("overview.html", cid, "overview", log=store.access_log(conn, cid, limit=8))
+        a = analysis.run(conn, cid, as_of_date())
+        waiting, unanswered = staff_portal.owner_threads(conn, cid)
+        return page("overview.html", cid, "overview", log=store.access_log(conn, cid, limit=8),
+                    a=a, attention=needs_attention(cid, a, unanswered), waiting=waiting)
+
+    def needs_attention(cid: int, a: dict, unanswered: list[dict]) -> list[dict]:
+        """What a staff member should do next in this room, derived from records that already exist
+        (owner messages, checklist statuses, documents, issues, requests, add-backs). Nothing is stored."""
+        out = []
+
+        def add(tone, title, why, href, action):
+            out.append({"tone": tone, "title": title, "why": why, "href": href, "action": action})
+
+        for r in unanswered:
+            add("warn", f"The owner replied: {r.get('client_text') or r.get('text') or r['key']}",
+                f"{r['last']['author']} wrote on {r['last']['created_at'][:10]}; nobody has answered them yet.",
+                url_for("requests", cid=cid), "Reply in Requests")
+        uploaded = [i for i in portal_db.checklist(conn, cid) if i["status"] == "uploaded"]
+        if uploaded:
+            add("warn", f"{len(uploaded)} checklist item{'s' if len(uploaded) != 1 else ''} with new owner uploads",
+                "Check each file, then mark the item received or ask for a replacement: "
+                + ", ".join(i["label"] for i in uploaded[:3]) + ("…" if len(uploaded) > 3 else "."),
+                url_for("checklist_admin", cid=cid), "Open checklist")
+        for i in [i for i in a["issues"] if i.severity == "high" and i.status not in ("resolved", "accepted")][:3]:
+            add("bad", i.title, i.detail, url_for("issues", cid=cid), "Open issue")
+        review = [d for d in a["docs"] if d["needs_human"]]
+        if review:
+            reasons = sorted({(d["human_reason"] or "unclear").rstrip(".") for d in review})
+            add("warn", f"{len(review)} document{'s need' if len(review) != 1 else ' needs'} review",
+                "Filed automatically but flagged: " + "; ".join(reasons[:2]) + ".",
+                url_for("client_page", cid=cid, status="review"), "Review documents")
+        missing = [i for i in a["items"] if not i.have]
+        if missing:
+            add("warn", f"{len(missing)} required document{'s' if len(missing) != 1 else ''} not received",
+                ", ".join(i.label for i in missing[:3]) + ("…" if len(missing) > 3 else "."),
+                url_for("client_page", cid=cid, checklist=1) + "#required", "See checklist")
+        unsent = [r for r in a["requests"] if r["status"] == "open" and not r.get("sent_at")]
+        if unsent:
+            add("info", f"{len(unsent)} request{'s' if len(unsent) != 1 else ''} not yet sent to the owner",
+                "Drafted from missing documents, flagged files and open issues.",
+                url_for("requests", cid=cid), "Open requests")
+        if a["pending"]:
+            add("info", f"{a['pending']} add-back{'s' if a['pending'] != 1 else ''} waiting for a decision",
+                "Accept or reject each one before SDE is final.", url_for("addbacks", cid=cid), "Decide add-backs")
+        return out
 
     # ---------- Activity log (audit trail) ----------
     def _activity(cid):
@@ -460,9 +504,13 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
         prev_doc = live[pos - 2] if pos > 1 else None
         next_doc = live[pos] if 0 < pos < len(live) else None
         doc_log = [x for x in store.access_log(conn, cid, limit=1000) if x["document_id"] == doc_id][:25]
+        # Is an original file kept for this document? Only owner uploads keep one, and only until purged.
+        of = portal_db.file(conn, d["owner_file_id"]) if d.get("owner_file_id") else None
+        original = {"kept": bool(of and of["stored_path"]), "owner_upload": bool(of),
+                    "fid": of["id"] if of else None}
         return render_template("doc.html", c=c, d=d, a=a, active="client_page", as_of=a["as_of"],
                                fx=fx, index=f"{fx[0]}.{pos}", pos=pos, total=len(live),
-                               prev_doc=prev_doc, next_doc=next_doc, doc_log=doc_log)
+                               prev_doc=prev_doc, next_doc=next_doc, doc_log=doc_log, original=original)
 
     @app.post("/demo/c/<room:cid>/doc/<int:doc_id>/label")
     @access("staff")
@@ -486,7 +534,8 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
         load(cid)
         if (r := need_name()):
             return r
-        return page("numbers.html", cid, "numbers")
+        return page("numbers.html", cid, "numbers",
+                    tol={"dollars": tieout.TIE_DOLLARS, "pct": tieout.TIE_PCT, "bank": tieout.BANK_OK_PCT})
 
     # ---------- Add-backs ----------
     @app.get("/demo/c/<room:cid>/addbacks")
@@ -783,6 +832,8 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
                '<text x="32" y="45" text-anchor="middle" font-family="Georgia,serif" font-size="34" '
                'font-weight="700" fill="#fff">T</text>'
                '<rect x="8" y="58" width="48" height="3" fill="#a8822f"/></svg>')
+
+    assets.register(app)        # the five allow-listed CSS/JS files (assets.py); nothing else on disk is served
 
     @app.get("/favicon.svg")
     @access("public")

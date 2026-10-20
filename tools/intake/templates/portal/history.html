@@ -3,7 +3,7 @@
 {% block body %}
 <h1>Versions of “{{ file.name }}”</h1>
 <p class="lead">When you replace a file, we keep the earlier copies so nothing is lost.</p>
-<div class="card"><table class="rows">
+<div class="card" style="overflow-x:auto"><table class="rows">
   <tr><th>Version</th><th>File</th><th>Sent</th><th></th></tr>
   {% for v in versions %}
   <tr><td>{{ v.version }}{% if v.current %} <span class="status ok">current</span>{% endif %}</td><td style="overflow-wrap:anywhere">{{ v.name }}</td>

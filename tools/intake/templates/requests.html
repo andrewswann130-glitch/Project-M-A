@@ -1,21 +1,6 @@
 {% extends "room.html" %}
 {% block title %}Requests · {{ c.name }}{% endblock %}
 {% block room %}
-<style>
-  /* Internal vs client-visible must be impossible to confuse */
-  .note-internal { background: #fdf6e6; border: 1px solid #e6cf97; border-left: 4px solid #a8822f; }
-  .note-client { background: #eef2fa; border: 1px solid #c3cbdd; border-left: 4px solid #23407a; }
-  .note-owner { background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--green); }
-  .tmsg { padding: 8px 12px; margin: 6px 0; font-size: 12.5px; }
-  .tmsg .tl { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 2px; }
-  .note-internal .tl { color: #86621a; } .note-client .tl { color: #23407a; } .note-owner .tl { color: var(--green); }
-  .vis { display: inline-flex; border: 1px solid #c8d0db; }
-  .vis label { padding: 4px 10px; font-size: 12px; cursor: pointer; margin: 0; }
-  .vis input { display: none; }
-  .vis input[value=internal]:checked + span { background: #a8822f; color: #fff; }
-  .vis input[value=client]:checked + span { background: #23407a; color: #fff; }
-  .vis span { display: inline-block; padding: 4px 10px; }
-</style>
 <div class="box flush">
   <div class="panelhead"><span>Request list</span>
     <span class="muted" style="font-weight:400">{{ a.open_requests }} open · {{ a.requests|length - a.open_requests }} closed · owner sees only what you send</span></div>
@@ -59,7 +44,7 @@
     <tr><td colspan="5" class="muted">No open requests.</td></tr>
     {% endfor %}
   </table>
-  <form method="post" action="{{ url_for('new_request', cid=c.id) }}" class="row" style="padding:10px 14px;border-top:1px solid var(--line2)">
+  <form method="post" action="{{ url_for('new_request', cid=c.id) }}" class="row" style="padding:10px 14px;border-top:1px solid var(--border-2)">
     <input type="text" name="text" placeholder="New request" style="flex:1;min-width:260px">
     <button>Add</button>
   </form>

@@ -2,32 +2,41 @@
 {% block title %}About your business{% endblock %}
 {% block body %}
 <h1>About your business</h1>
-<p class="lead">Answer in your own words. Your answers save by themselves as you type, so you can stop and come back any time.</p>
+<p class="lead">Answer in your own words. Each answer saves a moment after you stop typing; the note under it says when it
+  was saved. You can stop and come back any time.</p>
 <form method="post" action="{{ url_for('portal_about_save') }}" id="qform">
   {% for f in fields %}
   <div class="card">
     <label for="{{ f.key }}" style="margin-top:0">{{ f.q }}</label>
-    <p class="hint">{{ f.hint }}</p>
-    <textarea id="{{ f.key }}" name="{{ f.key }}" data-field="{{ f.key }}" maxlength="5000">{{ f.value }}</textarea>
+    <p class="hint" id="h_{{ f.key }}">{{ f.hint }}</p>
+    <textarea id="{{ f.key }}" name="{{ f.key }}" data-field="{{ f.key }}" maxlength="5000" aria-describedby="h_{{ f.key }} s_{{ f.key }}"
+      {{ 'readonly' if viewing_as }}>{{ f.value }}</textarea>
     <div class="saved" id="s_{{ f.key }}" aria-live="polite">{% if f.saved %}Saved {{ f.saved }}{% endif %}</div>
   </div>
   {% endfor %}
-  <p><button>Save</button></p>
+  <p><button>Save all answers</button></p>
 </form>
+{% if not viewing_as %}
 <script>
 (() => {
-  const timers = {}, dirty = new Set();
+  // Each field has an edit counter. "Saved" is shown only when the server confirmed the latest text;
+  // a reply for older text (the owner kept typing) leaves the note at "Saving…".
+  const timers = {}, edits = {}, dirty = new Set();
+  const note = (k, text, cls) => { const n = document.getElementById('s_' + k); n.textContent = text; n.className = 'saved ' + (cls || ''); };
   const save = (k, value, keepalive) => fetch('{{ url_for("portal_about_save") }}', {method: 'POST', keepalive,
     headers: {'Content-Type': 'application/json', 'X-CSRF-Token': '{{ csrf_token() }}'}, body: JSON.stringify({field: k, value})});
+  const time = () => new Date().toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'});
   document.querySelectorAll('textarea[data-field]').forEach(t => t.addEventListener('input', () => {
-    const k = t.dataset.field, note = document.getElementById('s_' + k);
-    note.textContent = 'Saving…'; clearTimeout(timers[k]); dirty.add(k);
+    const k = t.dataset.field, mine = edits[k] = (edits[k] || 0) + 1;
+    dirty.add(k); note(k, 'Not saved yet'); clearTimeout(timers[k]);
     timers[k] = setTimeout(async () => {
+      note(k, 'Saving…');
       try {
         const r = await save(k, t.value, false);
-        if (r.ok) dirty.delete(k);
-        note.textContent = r.ok ? 'Saved' : 'Not saved yet. Use the Save button below.';
-      } catch (e) { note.textContent = 'Not saved yet. Use the Save button below.'; }
+        if (edits[k] !== mine) return;                       // newer typing is on its way
+        if (r.ok) { dirty.delete(k); note(k, 'Saved at ' + time(), 'ok'); }
+        else note(k, 'Not saved. Check your connection, then use “Save all answers”.', 'bad');
+      } catch (e) { if (edits[k] === mine) note(k, 'Not saved. Check your connection, then use “Save all answers”.', 'bad'); }
     }, 900);
   }));
   // Leaving the page (or switching apps on a phone) sends anything not yet saved.
@@ -35,4 +44,5 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) dirty.forEach(k => save(k, document.getElementById(k).value, true)); });
 })();
 </script>
+{% endif %}
 {% endblock %}

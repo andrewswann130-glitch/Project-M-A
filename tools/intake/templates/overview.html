@@ -1,95 +1,84 @@
 {% extends "room.html" %}
 {% from "_icons.html" import icon with context %}
 {% block title %}Overview · {{ c.name }}{% endblock %}
-{% block actions %}<a class="btn quiet" href="{{ url_for('client_page', cid=c.id) }}">{{ icon('folder') }}Open documents</a>{% endblock %}
+{% block actions %}<a class="btn secondary" href="{{ url_for('client_page', cid=c.id) }}">{{ icon('folder') }}Open documents</a>{% endblock %}
 {% block room %}
+{#- What needs doing first (derived from existing records), then compact facts, then context. -#}
 {% set docs = a.docs %}
-{% set red = namespace(n=0) %}{% for d in docs %}{% set red.n = red.n + d.redactions.values()|sum %}{% endfor %}
 {% set have = a['items']|selectattr('have')|list|length %}
 {% set need = a['items']|length %}
 {% set hi = a.issues|selectattr('severity', 'equalto', 'high')|list|length %}
 {% set review = docs|selectattr('needs_human')|list|length %}
 
-<div class="kpis">
-  <a class="kpi" href="{{ url_for('client_page', cid=c.id) }}"><div class="k">{{ icon('file') }}Documents</div>
-    <div class="v">{{ docs|length }}</div><div class="d">in {{ folders|length }} folders · {{ review }} need review</div></a>
-  <a class="kpi" href="{{ url_for('client_page', cid=c.id) }}"><div class="k">{{ icon('check2') }}Required items</div>
-    <div class="v">{{ have }}<span class="muted" style="font-size:15px;font-weight:500"> / {{ need }}</span></div>
-    <div class="bar {{ 'green' if have == need else '' }}" style="margin-top:6px"><span style="width:{{ (100 * have / need)|round|int if need else 0 }}%"></span></div></a>
-  <a class="kpi" href="{{ url_for('issues', cid=c.id) }}"><div class="k">{{ icon('alert') }}Diligence issues</div>
-    <div class="v">{{ a.issues|length }}</div><div class="d">{% if hi %}<span class="st bad">{{ hi }} high severity</span>{% else %}none high severity{% endif %}</div></a>
-  <a class="kpi" href="{{ url_for('requests', cid=c.id) }}"><div class="k">{{ icon('inbox') }}Open requests</div>
-    <div class="v">{{ a.open_requests }}</div><div class="d">to the owner</div></a>
-  <a class="kpi" href="{{ url_for('client_page', cid=c.id) }}"><div class="k">{{ icon('shield') }}Redactions</div>
-    <div class="v">{{ red.n }}</div><div class="d">identifiers hidden on upload</div></a>
+<section class="panel flush" aria-labelledby="attn-h">
+  <header><h2 id="attn-h" style="margin:0">Needs attention</h2>
+    <span class="muted" style="font-size:13px">{{ attention|length or 'Nothing' }} item{{ '' if attention|length == 1 else 's' }}</span></header>
+  {% if attention %}
+  <ul class="attention">
+    {% for t in attention %}
+    <li><span class="dot {{ t.tone }}" aria-hidden="true"></span>
+      <div><div class="what">{{ t.title }}</div><div class="why">{{ t.why }}</div></div>
+      <a class="btn secondary small" href="{{ t.href }}">{{ t.action }}</a></li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="empty" style="margin:0">Nothing is waiting on the team: no owner replies to answer, no flagged documents, no open high-priority issues.</p>
+  {% endif %}
+</section>
+
+<div class="facts" role="list" aria-label="Room facts">
+  <div role="listitem"><div class="k">Documents</div><div class="v">{{ docs|length }}</div>
+    <div class="muted" style="font-size:12.5px">{{ review }} need review</div></div>
+  <div role="listitem"><div class="k">Required documents received</div><div class="v">{{ have }} <span class="muted" style="font-size:14px;font-weight:500">of {{ need }}</span></div>
+    <div class="bar {{ 'green' if have == need }}" style="margin-top:6px"><span style="width:{{ (100 * have / need)|round|int if need else 0 }}%"></span></div></div>
+  <div role="listitem"><div class="k">Waiting on the owner</div><div class="v">{{ waiting|length }}</div>
+    <div class="muted" style="font-size:12.5px">{% if waiting %}{% set oldest = waiting|map(attribute='days')|reject('none')|max %}oldest sent {{ oldest }} day{{ '' if oldest == 1 else 's' }} ago{% else %}requests with no reply{% endif %}</div></div>
+  <div role="listitem"><div class="k">Diligence issues</div><div class="v">{{ a.issues|length }}</div>
+    <div class="muted" style="font-size:12.5px">{{ hi }} high priority</div></div>
 </div>
 
 <div class="grid-2-1">
   <div>
-    <div class="box">
-      <div class="panelhead"><span>Readiness · {{ a.readiness.score }} / 100 · {{ a.readiness.label }}</span>
-        <a href="{{ url_for('owner_report', cid=c.id) }}">Owner report</a></div>
-      <table>
-        {% for name, w, got in a.readiness.parts %}
-        <tr><td style="width:40%">{{ name }}</td>
-          <td style="vertical-align:middle"><div class="bar {{ 'green' if got == w else ('amber' if got < w / 2 else '') }}"><span style="width:{{ (100 * got / w)|round|int if w else 0 }}%"></span></div></td>
-          <td class="num" style="width:70px">{{ got }} / {{ w }}</td></tr>
-        {% endfor %}
-      </table>
-    </div>
-
-    <div class="box flush">
-      <div class="panelhead"><span>Folders</span><a href="{{ url_for('client_page', cid=c.id) }}">All documents</a></div>
-      <table>
-        <tr><th>Index</th><th>Folder</th><th class="num">Documents</th><th>Status</th></tr>
-        {% for fx, fname, types in folders %}
-          {% set fdocs = docs|selectattr('doc_type', 'in', types)|list %}
-          {% set flagged = fdocs|selectattr('needs_human')|list|length %}
-          <tr><td class="ixcell">{{ fx }}</td>
-            <td><a class="docname" href="{{ url_for('client_page', cid=c.id, folder=fx) }}">{{ icon('folder') }}&nbsp;&nbsp;{{ fname }}</a></td>
-            <td class="num">{{ fdocs|length }}</td>
-            <td>{% if not fdocs %}<span class="st">Empty</span>{% elif flagged %}<span class="st warn">{{ flagged }} need review</span>{% else %}<span class="st ok">Filed</span>{% endif %}</td></tr>
-        {% endfor %}
-      </table>
-    </div>
-
     {% if a.value %}
-    <div class="box">
-      <div class="panelhead"><span>Key figures · FY{{ a.latest }}</span><a href="{{ url_for('value', cid=c.id) }}">Valuation</a></div>
-      <div class="stats" style="margin:-4px -16px -14px">
-        {% set latest_sde = a.sde.get(a.latest) if a.sde else None %}
-        <div class="stat">{{ a.trend[-1][1]|money if a.trend else '-' }}<small>Revenue</small></div>
-        <div class="stat">{{ latest_sde.sde|money if latest_sde and latest_sde.sde is not none else '-' }}<small>SDE (accepted add-backs)</small></div>
-        <div class="stat" style="font-size:19px">{{ a.value.likely_low|money }}–{{ a.value.likely_high|money }}<small>Indicative value range</small></div>
-      </div>
-    </div>
+    {% set latest_sde = a.sde.get(a.latest) if a.sde else None %}
+    <section class="panel">
+      <header><h2 style="margin:0">Key figures · FY{{ a.latest }}</h2><a href="{{ url_for('numbers', cid=c.id) }}">Financial tie-out</a></header>
+      <dl class="kv">
+        <dt>Revenue</dt><dd class="num">{{ a.trend[-1][1]|money if a.trend else 'Not available' }}</dd>
+        <dt>SDE (accepted add-backs only)</dt><dd class="num">{{ latest_sde.sde|money if latest_sde and latest_sde.sde is not none else 'Not available' }}</dd>
+        <dt>Indicative value range</dt><dd class="num">{{ a.value.likely_low|money }}–{{ a.value.likely_high|money }}
+          <div class="muted" style="font-size:12.5px">ESTIMATE from market multiples; see <a href="{{ url_for('value', cid=c.id) }}">Valuation</a>.</div></dd>
+      </dl>
+    </section>
     {% endif %}
+
+    <section class="panel">
+      <header><h2 style="margin:0">Readiness estimate</h2><a href="{{ url_for('owner_report', cid=c.id) }}">Owner report</a></header>
+      <p style="margin:0 0 var(--s3)"><strong class="num">{{ a.readiness.score }} / 100</strong> · {{ a.readiness.label }}</p>
+      <table class="schedule">
+        <thead><tr><th scope="col">Part</th><th scope="col" class="num">Points</th><th scope="col" class="num">Weight</th></tr></thead>
+        {% for name, w, got in a.readiness.parts %}
+        <tr><td>{{ name }}</td><td class="num">{{ got }}</td><td class="num">{{ w }}</td></tr>
+        {% endfor %}
+      </table>
+      <p class="caption">ESTIMATE. Points are earned in proportion: share of required documents received (40), share of years
+        with a full-year P&amp;L and a tax return that agree (20), share of add-backs a person has decided (20), and share of
+        high and medium issues resolved or knowingly accepted (20). The weights are our judgment. It is not a valuation,
+        and not an assurance about the records.</p>
+    </section>
   </div>
 
   <div>
-    <div class="box">
-      <div class="panelhead"><span>Outstanding</span><a href="{{ url_for('requests', cid=c.id) }}">Requests</a></div>
-      {% set missing = a['items']|rejectattr('have')|list %}
-      {% if missing %}<ul class="check">{% for i in missing %}
-        <li><span class="st bad"></span><span>{{ i.label }}{% if i.detail %}<br><span class="muted">{{ i.detail }}</span>{% endif %}</span></li>{% endfor %}</ul>
-      {% else %}<p class="muted" style="margin:0">Every required document is in.</p>{% endif %}
-    </div>
-    <div class="box">
-      <div class="panelhead"><span>Top issues</span><a href="{{ url_for('issues', cid=c.id) }}">All issues</a></div>
-      {% if a.issues %}<ul class="check">{% for i in a.issues[:5] %}
-        <li><span class="sev {{ i.severity }}" style="margin:0" title="{{ i.severity }}"></span><span>{{ i.title }}</span></li>{% endfor %}</ul>
-      {% else %}<p class="muted" style="margin:0">No issues found.</p>{% endif %}
-    </div>
-    <div class="box">
-      <div class="panelhead"><span>Recent activity</span><a href="{{ url_for('activity', cid=c.id) }}">Activity log</a></div>
+    <section class="panel">
+      <header><h2 style="margin:0">Recent activity</h2><a href="{{ url_for('activity', cid=c.id) }}">Activity log</a></header>
       <ul class="feed">
         {% for l in log %}
-        <li><span class="av">{{ l.who|initials }}</span>
-          <span><b>{{ l.who }}</b> · {{ action_labels.get(l.action, l.action|capitalize) }}{% if l.original_name %}<br><span class="muted">{{ l.original_name }}</span>{% endif %}</span>
+        <li><span class="av" aria-hidden="true">{{ l.who|initials }}</span>
+          <span><strong>{{ l.who }}</strong> · {{ action_labels.get(l.action, l.action|capitalize) }}{% if l.original_name %}<br><span class="muted">{{ l.original_name }}</span>{% endif %}</span>
           <span class="when" title="{{ l.at }}">{{ l.at|ago }}</span></li>
         {% else %}<li class="muted">No activity yet.</li>{% endfor %}
       </ul>
-    </div>
+    </section>
   </div>
 </div>
 {% endblock %}

@@ -27,6 +27,21 @@ def _days(ts: str | None) -> int | None:
     return (datetime.now(timezone.utc) - datetime.fromisoformat(ts)).days
 
 
+def owner_threads(conn, cid: int) -> tuple[list[dict], list[dict]]:
+    """Requests sent to the owner, split into (waiting for the owner, owner replied and nobody has answered)."""
+    waiting, unanswered = [], []
+    for r in portal_db.sent_requests(conn, cid):
+        msgs = portal_db.thread(conn, r["id"])
+        owner_msgs = [m for m in msgs if m["author_role"] == "owner"]
+        staff_after = owner_msgs and any(m["author_role"] == "staff" and m["visibility"] == "client"
+                                         and m["id"] > owner_msgs[-1]["id"] for m in msgs)
+        if r["status"] in ("sent", "open") and not owner_msgs:
+            waiting.append(dict(r, days=_days(r["sent_at"])))
+        elif owner_msgs and not staff_after and r["status"] != "closed":
+            unanswered.append(dict(r, last=owner_msgs[-1]))
+    return waiting, unanswered
+
+
 def register(app, conn, cfg, helpers):
     load, as_of_date = helpers["load"], helpers["as_of_date"]
 
@@ -41,17 +56,7 @@ def register(app, conn, cfg, helpers):
         last = portal_db.seen_at(conn, current_user.id, cid)
         files = portal_db.files(conn, cid)
         new_files = [f for f in files if not last or f["uploaded_at"] > last]
-        sent = portal_db.sent_requests(conn, cid)
-        waiting, unanswered = [], []
-        for r in sent:
-            msgs = portal_db.thread(conn, r["id"])
-            owner_msgs = [m for m in msgs if m["author_role"] == "owner"]
-            staff_after = owner_msgs and any(m["author_role"] == "staff" and m["visibility"] == "client"
-                                             and m["id"] > owner_msgs[-1]["id"] for m in msgs)
-            if r["status"] in ("sent", "open") and not owner_msgs:
-                waiting.append(dict(r, days=_days(r["sent_at"])))
-            elif owner_msgs and not staff_after and r["status"] != "closed":
-                unanswered.append(dict(r, last=owner_msgs[-1]))
+        waiting, unanswered = owner_threads(conn, cid)
         proposed = [x for x in store.adjustments(conn, cid) if x["kind"] == "owner" and x["status"] == "proposed"]
         page = render_template("client_admin.html", c=c, a=analysis.run(conn, cid, as_of_date()), active="client_admin",
                                as_of=as_of_date(), new_files=new_files, last_seen=last, files=files,

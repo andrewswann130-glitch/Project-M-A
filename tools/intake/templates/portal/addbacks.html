@@ -8,7 +8,7 @@
 
 {% if proposals %}
 <h2>What you've told us</h2>
-<div class="card"><table class="rows">
+<div class="card" style="overflow-x:auto"><table class="rows">
   <tr><th>Expense</th><th>Year</th><th style="text-align:right">Amount</th><th>Status</th></tr>
   {% for p in proposals %}
   <tr><td>{{ p.label }}{% if p.explanation %}<br><span class="muted">{{ p.explanation }}</span>{% endif %}</td><td>{{ p.year }}</td>

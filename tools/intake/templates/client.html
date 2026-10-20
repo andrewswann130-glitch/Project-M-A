@@ -1,150 +1,132 @@
 {% extends "room.html" %}
 {% from "_icons.html" import icon with context %}
-{% block title %}{{ 'Documents' if not folder else (folders|selectattr(0, 'equalto', folder)|first)[1] }} · {{ c.name }}{% endblock %}
+{% set curf = (folders|selectattr(0, 'equalto', folder)|first) if folder else None %}
+{% block title %}{{ curf[1] if curf else 'Documents' }} · {{ c.name }}{% endblock %}
 {% block actions %}
-  <a class="btn quiet" href="{{ url_for('index_csv', cid=c.id) }}" title="Download the document index as a spreadsheet (CSV)">{{ icon('download') }}Export index</a>
-  {% if uploads_on %}<label class="btn" for="files" style="cursor:pointer">{{ icon('upload') }}Upload</label>
-  {% else %}<span class="btn disabled" title="Uploads are switched off on the public demo">{{ icon('lock') }}Upload disabled</span>{% endif %}
+  <a class="btn secondary" href="{{ url_for('index_csv', cid=c.id) }}" title="Download the document index as a spreadsheet (CSV)">{{ icon('download') }}Export index</a>
+  {% if uploads_on %}<label class="btn" for="files" style="cursor:pointer">{{ icon('upload') }}Upload</label>{% endif %}
 {% endblock %}
 {% block room %}
+{#- The register. Server-side filters (?q=, ?status=) make the same result without JavaScript;
+    app.js then filters live and keeps the address in sync. -#}
 {% set docs = a.docs %}
+{% set fq = (request.args.get('q') or '')|trim %}
+{% set fst = request.args.get('status') if request.args.get('status') in ('filed', 'review', 'duplicate') else '' %}
+{% set shown_folders = folders|selectattr(0, 'equalto', folder)|list if folder else folders %}
+{% set ns = namespace(total=0, shown=0) %}
+{% for fx, fname, types in shown_folders %}{% for d in docs if d.doc_type in types %}
+  {% set st = 'review' if d.needs_human else ('duplicate' if d.duplicate_of else 'filed') %}
+  {% set ns.total = ns.total + 1 %}
+  {% if (not fq or fq|lower in d.original_name|lower) and (not fst or fst == st) %}{% set ns.shown = ns.shown + 1 %}{% endif %}
+{% endfor %}{% endfor %}
+
 {% if uploads_on %}
-<form id="up" method="post" enctype="multipart/form-data" action="{{ url_for('upload', cid=c.id) }}" style="margin-bottom:14px">
-  <label class="drop" id="drop">
-    {{ icon('upload', 'big-ico') }}
-    <span><strong>Drop documents here</strong><br><span class="muted">or use Upload. PDF, XLSX, DOCX, CSV, TXT.
-      Personal identifiers are redacted on upload; originals are not retained.</span></span>
+<form id="up" method="post" enctype="multipart/form-data" action="{{ url_for('upload', cid=c.id) }}" style="margin-bottom:var(--s3)">
+  <label class="drop" id="drop" for="files">
+    {{ icon('upload') }}
+    <span><strong>Drop documents here</strong>, or use Upload. PDF, Excel, Word, CSV or text.
+      <span class="muted">Identifiers are redacted on upload. Files you add here are not kept in their original form.</span></span>
     <input type="file" name="files" id="files" multiple hidden>
   </label>
 </form>
 {% else %}
-<div class="flash">{{ icon('lock') }}<span>Uploads are switched off on the public demo. These documents belong to a made-up company; real owner files are only handled on our own computers, after an NDA.</span></div>
+<p class="notice">{{ icon('lock') }}<span>Uploads are switched off on the public demo. These documents belong to a made-up company.</span></p>
 {% endif %}
 
 {% if docs %}
-{% set red = namespace(n=0) %}{% for d in docs %}{% set red.n = red.n + d.redactions.values()|sum %}{% endfor %}
-{% if not folder %}
-<div class="box stats">
-  <div class="stat">{{ docs|length }}<small>Documents</small></div>
-  <div class="stat">{{ red.n }}<small>Redactions</small></div>
-  <div class="stat">{{ a.n_missing }}<small>Outstanding items</small></div>
-  <div class="stat">{{ docs|selectattr('needs_human')|list|length }}<small>Flagged for review</small></div>
-</div>
-
-<details class="box" style="padding:0" {{ 'open' if a.n_missing }}>
-  <summary class="panelhead" style="margin:0;list-style:none;cursor:pointer"><span>Required documents checklist · {{ a['items']|selectattr('have')|list|length }} of {{ a['items']|length }} received</span>
-    <a href="{{ url_for('requests', cid=c.id) }}">{{ a.open_requests }} open request{{ '' if a.open_requests == 1 else 's' }}</a></summary>
-  <table>
-    <tr><th>Item</th><th>Status</th><th>Filed as</th></tr>
-    {% for i in a['items'] %}
-    <tr><td>{{ i.label }}</td>
-      <td>{% if i.have %}<span class="st ok">Received</span>{% else %}<span class="st bad">Outstanding</span>{% endif %}</td>
-      <td class="muted">{{ i.detail or '' }}</td></tr>
-    {% endfor %}
-  </table>
-</details>
-{% endif %}
-
-<div class="toolbar">
-  <span class="search">{{ icon('search') }}<input type="search" id="dq" placeholder="Filter by name" aria-label="Filter documents by name"></span>
+{% set have = a['items']|selectattr('have')|list|length %}
+<form class="toolbar" id="register-tools" method="get" role="search" aria-label="Filter documents">
+  {% if folder %}<input type="hidden" name="folder" value="{{ folder }}">{% endif %}
+  <span class="search">{{ icon('search') }}<label class="sr-only" for="dq">Filter by document name</label>
+    <input type="search" id="dq" name="q" value="{{ fq }}" placeholder="Filter by name" autocomplete="off"></span>
   <div class="seg" role="group" aria-label="Status">
-    <button type="button" class="on" data-st="">All</button><button type="button" data-st="filed">Filed</button>
-    <button type="button" data-st="review">Needs review</button><button type="button" data-st="duplicate">Duplicate</button>
+    {% for k, v in (('', 'All'), ('filed', 'Filed'), ('review', 'Needs review'), ('duplicate', 'Duplicate')) %}
+    <button type="submit" name="status" value="{{ k }}" class="secondary" data-status="{{ k }}" aria-pressed="{{ 'true' if fst == k else 'false' }}">{{ v }}</button>
+    {% endfor %}
   </div>
+  <a class="btn link small" href="{{ url_for('client_page', cid=c.id, folder=folder) if folder else url_for('client_page', cid=c.id) }}" id="reset"
+     {{ 'hidden' if not fq and not fst }}>Reset filters</a>
   <span class="grow"></span>
-  <span class="muted" id="dcount">{{ docs|length if not folder else docs|selectattr('doc_type', 'in', (folders|selectattr(0, 'equalto', folder)|first)[2])|list|length }} documents</span>
-  <button type="button" class="quiet" id="expand" title="Expand or collapse all folders">{{ icon('folder') }}Collapse all</button>
-</div>
+  <span class="result-count" id="dcount" role="status" aria-live="polite">{% if fq or fst %}{{ ns.shown }} of {{ ns.total }} documents match{% else %}{{ ns.total }} document{{ '' if ns.total == 1 else 's' }}{% endif %}</span>
+  <button type="button" class="secondary small" id="toggle-all" hidden>Collapse all folders</button>
+</form>
 
-<div class="box flush">
-  <table id="docs">
-    <thead><tr><th class="sortable" data-k="ix">Index</th><th class="sortable" data-k="name">Name</th><th class="sortable" data-k="type">Type</th>
-      <th class="sortable" data-k="period">Period</th><th class="sortable num" data-k="size">Size</th><th>Redactions</th>
-      <th class="sortable" data-k="status">Status</th><th class="sortable" data-k="added">Added</th></tr></thead>
-    {% for fx, fname, types in folders if not folder or folder == fx %}
+<div class="register-wrap">
+  <table class="register" id="docs" data-room="{{ c.uid }}" data-user="{{ me.id if me and me.is_authenticated else '' }}">
+    <caption class="sr-only">Documents in {{ curf[1] if curf else 'this room' }}, grouped by folder</caption>
+    <thead><tr>
+      <th scope="col" data-key="ix" aria-sort="none"><button type="button" class="sort">Index</button></th>
+      <th scope="col" data-key="name" aria-sort="none"><button type="button" class="sort">Document</button></th>
+      <th scope="col" data-key="period" aria-sort="none"><button type="button" class="sort">Period</button></th>
+      <th scope="col" data-key="status" aria-sort="none"><button type="button" class="sort">Status</button></th>
+      <th scope="col" class="opt" data-key="added" aria-sort="none"><button type="button" class="sort">Added</button></th>
+      <th scope="col" class="opt"><span class="sr-only">Original</span></th>
+    </tr></thead>
+    {% for fx, fname, types in shown_folders %}
       {% set fdocs = docs|selectattr('doc_type', 'in', types)|list %}
-      <tbody class="grp">
-      <tr class="folder" data-f="{{ fx }}"><td class="ixcell" style="color:#2f3c50"><span class="caret">▾</span>{{ fx }}</td>
-        <td colspan="7"><span style="display:inline-flex;align-items:center;gap:8px">{{ icon('folder') }}<a href="{{ url_for('client_page', cid=c.id, folder=fx) }}" style="color:inherit" onclick="event.stopPropagation()">{{ fname }}</a>
-          <span class="muted" style="font-weight:400">{{ fdocs|length }} item{{ '' if fdocs|length == 1 else 's' }}</span></span></td></tr>
+      {% set fmatch = namespace(n=0) %}
+      {% for d in fdocs %}{% set st = 'review' if d.needs_human else ('duplicate' if d.duplicate_of else 'filed') %}
+        {% if (not fq or fq|lower in d.original_name|lower) and (not fst or fst == st) %}{% set fmatch.n = fmatch.n + 1 %}{% endif %}{% endfor %}
+      <tbody class="grp" id="f-{{ fx|replace('.', '-') }}" data-folder="{{ fx }}" {{ 'hidden' if (fq or fst) and not fmatch.n }}>
+      <tr class="folder-row"><td colspan="6">
+        <button type="button" class="folder-toggle" aria-expanded="true" aria-controls="f-{{ fx|replace('.', '-') }}" data-folder="{{ fx }}">
+          <span class="caret" aria-hidden="true">▾</span><span class="ix">{{ fx }}</span>{{ fname }}
+          <span class="count">{{ fdocs|length }} item{{ '' if fdocs|length == 1 else 's' }}</span></button></td></tr>
       {% for d in fdocs %}
       {% set st = 'review' if d.needs_human else ('duplicate' if d.duplicate_of else 'filed') %}
-      <tr class="doc {{ 'flag' if d.needs_human }}" data-ix="{{ fx }}.{{ '%03d'|format(loop.index) }}" data-name="{{ d.original_name|lower }}"
-          data-type="{{ doc_types[d.doc_type] }}" data-period="{{ (d.months or d.years or [''])|first }}" data-size="{{ d.bytes }}"
-          data-status="{{ st }}" data-added="{{ d.uploaded_at }}">
+      {% set match = (not fq or fq|lower in d.original_name|lower) and (not fst or fst == st) %}
+      <tr class="doc {{ 'flag' if st == 'review' }}" data-ix="{{ fx }}.{{ '%03d'|format(loop.index) }}" data-name="{{ d.original_name|lower }}"
+          data-period="{{ (d.months|first) or (d.years|first) or '' }}" data-status="{{ st }}" data-added="{{ d.uploaded_at }}" {{ 'hidden' if not match }}>
         <td class="ixcell">{{ fx }}.{{ loop.index }}</td>
-        <td><a class="docname" href="{{ url_for('doc_page', cid=c.id, doc_id=d.id) }}">{{ d.original_name|ft }}{{ d.original_name }}</a></td>
-        <td>{{ doc_types[d.doc_type] }}</td>
-        <td style="white-space:nowrap">{{ d|period }}</td>
-        <td class="num muted">{{ '{:,.0f}'.format(d.bytes / 1024) }} KB</td>
-        <td class="muted">{{ d.redactions|hidden }}</td>
-        <td>{% if st == 'review' %}<span class="st warn" title="{{ d.human_reason }}">Needs review</span>
-            {% elif st == 'duplicate' %}<span class="st" title="Same file as {{ d.duplicate_of }}">Duplicate</span>
-            {% else %}<span class="st ok">Filed</span>{% endif %}</td>
-        <td class="muted" style="white-space:nowrap">{{ d.uploaded_at[:10] }} · {{ d.uploaded_by }}</td>
+        <td><a class="docname" href="{{ url_for('doc_page', cid=c.id, doc_id=d.id) }}">{{ d.original_name }}</a>
+          <div class="docmeta">{{ d.original_name|ft }}<span>{{ doc_types[d.doc_type] }}</span><span>{{ '{:,.0f}'.format(d.bytes / 1024) }} KB</span>
+            {% if d.redactions %}<span>{{ d.redactions|hidden }} hidden</span>{% endif %}</div></td>
+        <td class="period">{{ d|period }}</td>
+        <td>{% if st == 'review' %}<span class="status warn">Needs review</span><div class="docmeta">{{ d.human_reason }}</div>
+            {% elif st == 'duplicate' %}<span class="status">Duplicate</span><div class="docmeta">Same file as {{ d.duplicate_of }}</div>
+            {% else %}<span class="status ok">Filed</span>{% endif %}</td>
+        <td class="added opt">{{ d.uploaded_at[:10] }}<div class="docmeta">{{ d.uploaded_by }}</div></td>
+        <td class="acts opt">{% if d.owner_file_id %}<a class="btn link small" href="{{ url_for('staff_file', cid=c.id, fid=d.owner_file_id) }}"
+            title="Download the original the owner uploaded (logged)">{{ icon('download') }}<span class="sr-only">Original of {{ d.original_name }}</span></a>{% endif %}</td>
       </tr>
       {% else %}
-      <tr class="none"><td></td><td colspan="7" class="muted">No documents in this folder</td></tr>
+      <tr class="none"><td></td><td colspan="5">No documents in this folder yet.</td></tr>
       {% endfor %}
       </tbody>
     {% endfor %}
   </table>
-  <div class="empty" id="nomatch" hidden>{{ icon('search') }}<br>No documents match this filter.</div>
+  <div class="empty" id="nomatch" {{ 'hidden' if ns.shown or not (fq or fst) }}><strong>No documents match these filters.</strong>
+    <a href="{{ url_for('client_page', cid=c.id, folder=folder) if folder else url_for('client_page', cid=c.id) }}" data-reset>Reset filters</a></div>
 </div>
+
+{% if not folder %}
+<details class="panel" id="required" style="margin-top:var(--s4)" {{ 'open' if request.args.get('checklist') }}>
+  <summary><strong>Required documents</strong> · {{ have }} of {{ a['items']|length }} received{% if a.n_missing %} · <span class="bad">{{ a.n_missing }} outstanding</span>{% endif %}</summary>
+  <div class="table-scroll" style="margin-top:var(--s3)">
+  <table>
+    <thead><tr><th scope="col">Item</th><th scope="col">Status</th><th scope="col">Filed as</th></tr></thead>
+    {% for i in a['items'] %}
+    <tr><td>{{ i.label }}</td>
+      <td>{% if i.have %}<span class="status ok">Received</span>{% else %}<span class="status bad">Outstanding</span>{% endif %}</td>
+      <td class="muted">{{ i.detail or '' }}</td></tr>
+    {% endfor %}
+  </table>
+  </div>
+  <p class="caption"><a href="{{ url_for('requests', cid=c.id) }}">{{ a.open_requests }} open request{{ '' if a.open_requests == 1 else 's' }} to the owner</a></p>
+</details>
+{% endif %}
 {% else %}
-<div class="box"><div class="empty">{{ icon('folder') }}<br>No documents yet.{% if uploads_on %} Drop the owner's files above.{% endif %}</div></div>
+<div class="panel empty"><strong>This room has no documents yet.</strong>
+  {% if uploads_on %}Drop the owner's files above, or invite the owner from the Client portal page.{% else %}Documents appear here once they are uploaded.{% endif %}</div>
 {% endif %}
 
-<script>
-(() => {
-  const table = document.getElementById('docs'); if (!table) return;
-  const rows = [...table.querySelectorAll('tr.doc')], q = document.getElementById('dq'), count = document.getElementById('dcount');
-  let status = '', sortKey = null, dir = 1;
-  function apply() {
-    const term = q.value.trim().toLowerCase(); let shown = 0;
-    rows.forEach(r => { const ok = (!term || r.dataset.name.includes(term)) && (!status || r.dataset.status === status);
-                        r.dataset.hidden = ok ? '' : '1'; if (ok) shown++; });
-    const filtering = !!(term || status || sortKey);
-    table.querySelectorAll('tbody.grp').forEach(g => {
-      const head = g.querySelector('tr.folder'), closed = head.classList.contains('closed');
-      const any = [...g.querySelectorAll('tr.doc')].some(r => !r.dataset.hidden);
-      head.hidden = filtering && (sortKey || !any);
-      g.querySelectorAll('tr.none').forEach(r => r.hidden = filtering || closed);
-      g.querySelectorAll('tr.doc').forEach(r => r.hidden = !!r.dataset.hidden || (!sortKey && closed));
-    });
-    count.textContent = shown + ' document' + (shown === 1 ? '' : 's');
-    document.getElementById('nomatch').hidden = shown > 0;
-  }
-  q.addEventListener('input', apply);
-  document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => {
-    document.querySelectorAll('.seg button').forEach(x => x.classList.remove('on')); b.classList.add('on'); status = b.dataset.st; apply(); }));
-  table.querySelectorAll('tr.folder').forEach(h => h.addEventListener('click', () => { h.classList.toggle('closed'); apply(); }));
-  const exp = document.getElementById('expand');
-  exp.addEventListener('click', () => { const heads = [...table.querySelectorAll('tr.folder')], close = !heads.every(h => h.classList.contains('closed'));
-    heads.forEach(h => h.classList.toggle('closed', close)); exp.lastChild.textContent = close ? 'Expand all' : 'Collapse all'; apply(); });
-  // Sorting flattens the folders into one list; click the same header a third time to go back to folders.
-  table.querySelectorAll('th.sortable').forEach(th => th.addEventListener('click', () => {
-    const k = th.dataset.k;
-    if (sortKey === k && dir === -1) { sortKey = null; } else { dir = sortKey === k ? -1 : 1; sortKey = k; }
-    table.querySelectorAll('th.sortable').forEach(x => x.classList.remove('asc', 'desc'));
-    const groups = [...table.querySelectorAll('tbody.grp')];
-    if (sortKey) {
-      th.classList.add(dir === 1 ? 'asc' : 'desc');
-      const num = k === 'size', flat = groups[0];
-      [...rows].sort((a, b) => { const x = a.dataset[k], y = b.dataset[k];
-        return (num ? (+x - +y) : x.localeCompare(y, undefined, {numeric: true})) * dir; }).forEach(r => flat.appendChild(r));
-    } else {
-      rows.forEach(r => groups.find(g => g.querySelector('tr.folder').dataset.f === r.dataset.ix.split('.').slice(0, 2).join('.')).appendChild(r));
-    }
-    apply();
-  }));
-})();
-</script>
 {% if uploads_on %}<script>
-  const drop = document.getElementById('drop'), input = document.getElementById('files'), form = document.getElementById('up');
-  input.addEventListener('change', () => { if (input.files.length) { drop.querySelector('strong').textContent = 'Uploading ' + input.files.length + ' document(s)…'; form.submit(); } });
-  ['dragenter', 'dragover'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add('over'); }));
-  ['dragleave', 'drop'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove('over'); }));
-  drop.addEventListener('drop', ev => { input.files = ev.dataTransfer.files; input.dispatchEvent(new Event('change')); });
+  (() => {
+    const drop = document.getElementById('drop'), input = document.getElementById('files'), form = document.getElementById('up');
+    input.addEventListener('change', () => { if (input.files.length) { drop.querySelector('strong').textContent = 'Uploading ' + input.files.length + ' document(s)…'; form.submit(); } });
+    ['dragenter', 'dragover'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add('over'); }));
+    ['dragleave', 'drop'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove('over'); }));
+    drop.addEventListener('drop', ev => { input.files = ev.dataTransfer.files; input.dispatchEvent(new Event('change')); });
+  })();
 </script>{% endif %}
 {% endblock %}

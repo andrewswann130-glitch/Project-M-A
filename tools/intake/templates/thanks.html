@@ -1,13 +1,12 @@
 {% extends "site.html" %}
-{% block title %}Thanks · Tieout{% endblock %}
+{% block title %}Request received · Tieout{% endblock %}
 {% block body %}
-<div class="wrap" style="padding-top:48px">
-  <div class="panel" style="max-width:640px">
-    <h1 style="font-size:24px">Thanks, we got your request.</h1>
-    <p class="muted">We'll reply by email. In the meantime you can look around the demo room, which is built on a
-      made-up company.</p>
-    <a class="btn" href="{{ url_for('home') }}">See the demo room</a>
-    <a class="btn ghost" href="{{ url_for('landing') }}" style="margin-left:8px">Back to home</a>
-  </div>
+<div class="narrow" style="max-width:640px">
+  <div class="kicker">Request a readiness check</div>
+  <h1>Thanks, we have your request.</h1>
+  <p>A member of the Tieout team will read it and reply to the email address you gave. There is no automatic
+    confirmation email, so don't worry if nothing arrives right away.</p>
+  <p class="note">Please don't send documents until we've signed an NDA with you.</p>
+  <div class="cta"><a class="btn" href="{{ url_for('landing') }}">Back to Tieout home</a></div>
 </div>
 {% endblock %}

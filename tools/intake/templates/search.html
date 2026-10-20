@@ -14,7 +14,7 @@
 <div class="box flush">
   {% for h in hits %}
   {% set d = h.doc %}
-  <div style="padding:12px 16px;border-bottom:1px solid var(--line2)">
+  <div style="padding:12px 16px;border-bottom:1px solid var(--border-2)">
     <div class="row" style="justify-content:space-between">
       <a class="docname" href="{{ url_for('doc_page', cid=c.id, doc_id=d.id) }}">{{ d.original_name|ft }}{{ d.original_name|hl(q) }}</a>
       <span class="muted">{{ doc_types[d.doc_type] }} · {{ d|period }} · {{ h.count }} match{{ '' if h.count == 1 else 'es' }} in text</span>

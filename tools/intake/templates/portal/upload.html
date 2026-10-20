@@ -2,7 +2,8 @@
 {% block title %}Send documents{% endblock %}
 {% block body %}
 <h1>{% if replace %}Replace “{{ replace.name }}”{% else %}Send documents{% endif %}</h1>
-<p class="lead">PDF, photos, Excel, CSV or Word. Up to {{ max_mb }} MB each. A clear phone photo of a paper page is fine.</p>
+<p class="lead">PDF, photos (JPG, PNG or HEIC), Excel, CSV or Word, up to {{ max_mb }} MB each. A clear phone photo of a
+  paper page is fine. If you send the same file twice, we keep one copy.</p>
 
 {% if blocked %}
 <div class="card" style="border-left:4px solid var(--brass)"><b>Not quite yet.</b><p style="margin:6px 0 0">{{ blocked }}</p>
@@ -30,8 +31,8 @@
     <input type="number" name="year" id="year" min="1990" max="{{ this_year }}" placeholder="e.g. {{ this_year - 1 }}">
   </noscript>
 
-  <p style="margin-top:24px"><button id="go" disabled>Send</button>
-    <a class="btn quiet" href="{{ url_for('portal_documents') }}" style="margin-left:8px">Cancel</a></p>
+  <p style="margin-top:var(--s5);display:flex;gap:var(--s2);flex-wrap:wrap"><button id="go" disabled>Send</button>
+    <a class="btn quiet" href="{{ url_for('portal_documents') }}">Cancel</a></p>
 </form>
 
 <template id="rowtpl">

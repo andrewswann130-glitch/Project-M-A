@@ -1,11 +1,11 @@
 {% extends "site.html" %}
 {% block title %}{{ title }} · Tieout{% endblock %}
 {% block body %}
-<div class="wrap" style="padding:72px 24px 40px">
+<div class="narrow" style="max-width:640px">
   <div class="kicker">Error {{ code }}</div>
-  <h1 style="font-size:34px;margin:0 0 12px">{{ title }}</h1>
-  <p class="lede" style="font-size:16px">{{ text }}</p>
-  <p class="cta"><a class="btn" href="{{ url_for('landing') }}">Tieout home</a>
-    <a class="btn ghost" href="{{ url_for('home') }}">Demo data room</a></p>
+  <h1>{{ title }}</h1>
+  <p class="lede">{{ text }}</p>
+  <div class="cta"><a class="btn" href="{{ url_for('landing') }}">Tieout home</a>
+    {% if me and me.is_authenticated %}<a class="btn ghost" href="{{ url_for('portal_home') if me.is_owner else url_for('home') }}">{{ 'Your portal' if me.is_owner else 'Data rooms' }}</a>{% endif %}</div>
 </div>
 {% endblock %}

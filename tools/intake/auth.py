@@ -132,7 +132,7 @@ def enforce(conn):
     if level == "public":
         return None
     if not current_user.is_authenticated:
-        return redirect(url_for("login", next=request.full_path if request.method == "GET" else None))
+        return redirect(url_for("login", next=request.full_path.rstrip("?") if request.method == "GET" else None))
     if level == "staff":
         if not current_user.is_staff:
             abort(403)

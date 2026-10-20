@@ -1,38 +1,42 @@
 {% extends "portal/base.html" %}
 {% block title %}Home{% endblock %}
 {% block body %}
-<h1>Welcome{% if me and not viewing_as %}, {{ me.split(' (')[0].split()[0] }}{% endif %}.</h1>
-<p class="lead">Here is where things stand, and what we need from you next.</p>
+{#- First screen answers "what do I need to do next?": questions, then documents to send, then progress. -#}
+{% set first = me.split(' (')[0].split()[0] if me and not viewing_as else '' %}
+<p class="muted" style="margin:0 0 var(--s1)">{{ 'Hello, ' ~ first ~ '.' if first else 'Owner home' }}</p>
+<h1>{% if questions_waiting or next_items %}What we need from you next{% else %}You're all caught up{% endif %}</h1>
+<p class="lead">{% if questions_waiting or next_items %}Start at the top. Send what you have; it doesn't need to be perfect.
+  {% else %}Nothing is waiting on you right now. We'll ask here if we need anything else.{% endif %}</p>
 
-<div class="card top">
-  <h3>Documents</h3>
-  <div class="meter" role="img" aria-label="{{ progress.done }} of {{ progress.total }} documents received">
-    <i style="width:{{ progress.pct }}%"></i><i class="sent" style="width:{{ progress.sent_pct }}%"></i></div>
-  <p style="margin:0">{{ progress.done }} of {{ progress.total }} received{% if progress.sent %}, {{ progress.sent }} more being checked{% endif %}.</p>
-</div>
-
-<h2>What we need next</h2>
-{% if next_items %}
-<div class="card">
-  {% for i in next_items %}
-  <div class="item">
-    <div><b>{{ i.label }}</b><br><span class="status {{ i.tone }}">{{ i.status_words }}</span></div>
-    <a class="btn small" href="{{ url_for('portal_upload', item=i.id) }}">Send this</a>
-    {% if i.reason %}<div class="reason">{{ i.reason }}</div>{% endif %}
-  </div>
-  {% endfor %}
-  {% if n_next > next_items|length %}<p class="muted" style="margin:12px 0 0"><a href="{{ url_for('portal_documents') }}">See all {{ n_next }} items</a></p>{% endif %}
-</div>
-{% else %}
-<div class="card"><p style="margin:0">Nothing right now. Thank you. We'll let you know if we need anything else.</p></div>
-{% endif %}
 {% if questions_waiting %}
-<div class="card" style="border-left:4px solid var(--brass)">
-  <b>We have {{ questions_waiting }} question{{ '' if questions_waiting == 1 else 's' }} for you.</b>
-  <p style="margin:6px 0 12px" class="muted">Short answers are fine.</p>
+<div class="card attn">
+  <h3>We have {{ questions_waiting }} question{{ '' if questions_waiting == 1 else 's' }} for you</h3>
+  <p class="muted">Short answers are fine, and you can attach a file.</p>
   <a class="btn" href="{{ url_for('portal_questions') }}">Answer questions</a>
 </div>
 {% endif %}
+
+{% if next_items %}
+<div class="card">
+  <h3 style="margin-bottom:var(--s3)">Documents to send</h3>
+  {% for i in next_items %}
+  <div class="item">
+    <div><b>{{ i.label }}</b><br><span class="status {{ i.tone }}">{{ i.status_words }}</span>
+      {% if i.reason %}<div class="reason"><b>Why we need a new copy:</b> {{ i.reason }}</div>{% endif %}</div>
+    <a class="btn small" href="{{ url_for('portal_upload', item=i.id) }}">{{ 'Send a new copy' if i.status == 'needs_replacement' else 'Send this' }}<span class="sr-only">: {{ i.label }}</span></a>
+  </div>
+  {% endfor %}
+  {% if n_next > next_items|length %}<p class="muted" style="margin:var(--s3) 0 0"><a href="{{ url_for('portal_documents') }}">See all {{ n_next }} documents still to send</a></p>{% endif %}
+</div>
+{% endif %}
+
+<div class="card">
+  <h3>Your progress</h3>
+  <div class="meter" role="img" aria-label="{{ progress.done }} of {{ progress.total }} documents received">
+    <i style="width:{{ progress.pct }}%"></i><i class="sent" style="width:{{ progress.sent_pct }}%"></i></div>
+  <p style="margin:0">{{ progress.done }} of {{ progress.total }} documents received{% if progress.sent %}; {{ progress.sent }} sent and being checked{% endif %}{% if n_next %}; {{ n_next }} still to send{% endif %}.
+    <a href="{{ url_for('portal_documents') }}">See all documents</a></p>
+</div>
 
 <h2>How this works</h2>
 <div class="card">
@@ -47,6 +51,7 @@
 {% if activity %}
 <h2>Recent activity</h2>
 <div class="card"><table class="rows">
+  <caption class="sr-only">Recent activity, newest first</caption>
   {% for e in activity %}<tr><td style="width:150px" class="muted">{{ e.when }}</td><td>{{ e.text }}</td></tr>{% endfor %}
 </table></div>
 {% endif %}
@@ -54,5 +59,5 @@
 <h2>Your contact</h2>
 <div class="card"><p style="margin:0"><b>{{ contact.name }}</b><br>
   {% if contact.email %}<a href="mailto:{{ contact.email }}">{{ contact.email }}</a>{% endif %}{% if contact.phone %}<br>{{ contact.phone }}{% endif %}</p>
-  <p class="muted" style="margin:10px 0 0">Call or email any time. There are no silly questions.</p></div>
+  <p class="muted" style="margin:var(--s2) 0 0">Call or email any time. There are no silly questions.</p></div>
 {% endblock %}

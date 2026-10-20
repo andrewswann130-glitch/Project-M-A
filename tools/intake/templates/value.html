@@ -33,7 +33,7 @@
     <div class="pin" style="left:{{ ((v.multiple - v.low) / span * 100)|round(1) }}%"></div>
     <span class="lbl top" style="left:{{ ((v.multiple - v.low) / span * 100)|round(1) }}%">Current {{ '%.2f'|format(v.multiple) }}x</span>
     <div class="pin alt" style="left:{{ ((a.value_fixed.multiple - v.low) / span * 100)|round(1) }}%"></div>
-    <span class="lbl top" style="color:var(--green);left:{{ ((a.value_fixed.multiple - v.low) / span * 100)|round(1) }}%">Remediated {{ '%.2f'|format(a.value_fixed.multiple) }}x</span>
+    <span class="lbl top" style="color:var(--ok);left:{{ ((a.value_fixed.multiple - v.low) / span * 100)|round(1) }}%">Remediated {{ '%.2f'|format(a.value_fixed.multiple) }}x</span>
   </div>
   <p class="caption">Interquartile range of SDE multiples for comparable sold businesses: {{ v.market_low|money }} – {{ v.market_high|money }} at current SDE.</p>
 </div>

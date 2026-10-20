@@ -5,111 +5,33 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}Your documents{% endblock %} · Tieout</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet">
-<style>
-  /* Owner portal. Same paper-and-ink house style as the rest of Tieout, set larger: owners in their
-     50s and 60s, often on a phone. Big type, big buttons, one column, plain words. */
-  :root { --ink: #1a1d23; --soft: #55585f; --line: #d8d3c8; --line2: #e9e5dc; --paper: #f5f3ee; --panel: #fffefb;
-          --blue: #23407a; --blue-d: #172d58; --blue-bg: #eceff6; --brass: #a8822f; --green: #2f5d3a; --green-bg: #e7efe6;
-          --amber: #86621a; --amber-bg: #f6eedb; --red: #8c2131; --red-bg: #f6e4e4;
-          --serif: "Source Serif 4", Georgia, serif; --font: "Public Sans", "Segoe UI", system-ui, sans-serif; }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.6 var(--font); -webkit-font-smoothing: antialiased; }
-  a { color: var(--blue); text-underline-offset: 3px; }
-  .bar { background: #12161d; color: #fff; border-bottom: 2px solid var(--brass); }
-  .bar .in { max-width: 920px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-  .mark { width: 30px; height: 30px; border: 1.5px solid #fff; display: grid; place-items: center; font: 700 16px var(--serif); }
-  .bar .biz { font: 600 19px var(--serif); flex: 1; min-width: 0; }
-  .bar .biz small { display: block; font: 400 13px var(--font); color: #b9bdc4; }
-  .bar form button { background: transparent; color: #fff; border: 1px solid #5a606b; font: 600 15px var(--font); padding: 8px 14px; min-height: 0; }
-  .demo { background: var(--amber-bg); color: var(--amber); text-align: center; font-size: 15px; font-weight: 600; padding: 8px 16px; border-bottom: 1px solid #e2d3ad; }
-  .viewas { background: var(--blue); color: #fff; text-align: center; font-size: 15px; padding: 8px 16px; }
-  .viewas form { display: inline; } .viewas button { background: #fff; color: var(--blue); border: 0; padding: 4px 12px; min-height: 0; font-size: 14px; margin-left: 10px; }
-  nav.tabs { background: var(--panel); border-bottom: 1px solid var(--line); }
-  nav.tabs .in { max-width: 920px; margin: 0 auto; padding: 0 12px; display: flex; overflow-x: auto; }
-  nav.tabs a { padding: 14px 14px 12px; color: var(--soft); text-decoration: none; font-weight: 600; white-space: nowrap; border-bottom: 3px solid transparent; }
-  nav.tabs a.on { color: var(--ink); border-bottom-color: var(--ink); }
-  nav.tabs a .n { display: inline-block; background: var(--red); color: #fff; font-size: 13px; padding: 0 7px; margin-left: 6px; }
-  main { max-width: 920px; margin: 0 auto; padding: 28px 20px 70px; }
-  h1 { font: 700 30px/1.2 var(--serif); margin: 0 0 8px; }
-  h2 { font: 700 22px/1.3 var(--serif); margin: 34px 0 12px; }
-  h3 { font-size: 18px; margin: 0 0 4px; }
-  p.lead { font-size: 18px; color: var(--soft); margin: 0 0 22px; }
-  .card { background: var(--panel); border: 1px solid var(--line); padding: 20px 22px; margin-bottom: 16px; }
-  .card.top { border-top: 3px solid var(--ink); }
-  .btn, button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 12px 22px;
-                 font: 600 17px var(--font); background: var(--blue); color: #fff; border: 1px solid var(--blue); text-decoration: none; cursor: pointer; }
-  .btn:hover, button:hover { background: var(--blue-d); }
-  .btn.quiet, button.quiet { background: #fff; color: var(--ink); border-color: #9a968c; }
-  .btn.quiet:hover, button.quiet:hover { background: var(--paper); }
-  .btn.small, button.small { min-height: 44px; padding: 9px 14px; font-size: 15px; }
-  label { display: block; font-weight: 600; margin: 16px 0 6px; }
-  .hint { font-size: 15px; color: var(--soft); font-weight: 400; margin: -2px 0 8px; }
-  input[type=text], input[type=email], input[type=password], input[type=number], select, textarea {
-    width: 100%; font: 17px var(--font); padding: 12px 14px; border: 1px solid #a9a59b; background: #fff; color: var(--ink); }
-  textarea { min-height: 110px; }
-  input:focus, select:focus, textarea:focus, button:focus, .btn:focus, a:focus { outline: 3px solid #f0c75e; outline-offset: 2px; }
-  .flash { background: var(--blue-bg); border-left: 4px solid var(--blue); padding: 12px 16px; margin: 0 0 18px; }
-  .meter { height: 14px; background: #e6e1d6; display: flex; margin: 10px 0 6px; }
-  .meter i { display: block; height: 100%; background: var(--green); } .meter i.sent { background: #8fa4c9; }
-  .status { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; }
-  .status::before { content: ""; width: 12px; height: 12px; background: #a3a6ab; flex: none; }
-  .status.ok::before { background: var(--green); } .status.wait::before { background: #8fa4c9; }
-  .status.todo::before { background: var(--brass); } .status.fix::before { background: var(--red); } .status.fix { color: var(--red); }
-  .item { border-top: 1px solid var(--line2); padding: 16px 0; display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; align-items: start; }
-  .item:first-of-type { border-top: 0; }
-  .reason { grid-column: 1 / -1; background: var(--red-bg); border-left: 4px solid var(--red); padding: 10px 14px; font-size: 16px; }
-  .files { grid-column: 1 / -1; margin: 0; padding: 0; list-style: none; font-size: 15px; }
-  .files li { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 6px 0; border-top: 1px dashed var(--line2); }
-  .files li .nm { flex: 1; min-width: 180px; overflow-wrap: anywhere; }
-  .muted { color: var(--soft); font-size: 15px; }
-  .steps { list-style: none; margin: 0; padding: 0; counter-reset: s; }
-  .steps li { counter-increment: s; display: grid; grid-template-columns: 44px 1fr; gap: 12px; padding: 10px 0; }
-  .steps li::before { content: counter(s); font: 700 26px/1 var(--serif); color: var(--brass); }
-  .steps li.now::before { color: var(--ink); }
-  .steps li.now b::after { content: "  \2190 you are here"; font-weight: 400; color: var(--brass); font-size: 15px; }
-  .msg { border: 1px solid var(--line); padding: 12px 16px; margin: 10px 0; background: #fff; }
-  .msg.mine { background: var(--blue-bg); border-color: #c3cbdd; margin-left: 36px; }
-  .msg .who { font-size: 14px; font-weight: 700; color: var(--soft); margin-bottom: 4px; }
-  .drop { border: 2px dashed #8f8a7e; background: #fff; padding: 26px 18px; text-align: center; cursor: pointer; }
-  .drop.over { border-color: var(--blue); background: var(--blue-bg); }
-  table.rows { width: 100%; border-collapse: collapse; font-size: 16px; }
-  table.rows th { text-align: left; font-size: 14px; color: var(--soft); border-bottom: 2px solid var(--ink); padding: 8px 6px; }
-  table.rows td { border-bottom: 1px solid var(--line2); padding: 10px 6px; vertical-align: top; }
-  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  .saved { font-size: 14px; color: var(--green); min-height: 20px; }
-  footer { max-width: 920px; margin: 0 auto; padding: 0 20px 40px; font-size: 14px; color: var(--soft); }
-  @media (max-width: 640px) {
-    body { font-size: 17px; } h1 { font-size: 26px; } main { padding: 20px 16px 60px; }
-    .item { grid-template-columns: 1fr; } .grid2 { grid-template-columns: 1fr; } .msg.mine { margin-left: 14px; }
-    .btn, button { width: 100%; } .bar form button, .viewas button, .files .btn { width: auto; }
-  }
-</style>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ asset_url('tieout.css') }}">
+<link rel="stylesheet" href="{{ asset_url('portal.css') }}">
 </head>
-<body>
+<body class="portal">
+<a class="skip-link" href="#main">Skip to content</a>
 <header class="bar"><div class="in">
   <span class="mark" aria-hidden="true">T</span>
   <div class="biz">{{ room.name }}<small>Your private Tieout portal</small></div>
-  {% if not viewing_as %}<form method="post" action="{{ url_for('logout') }}"><button>Sign out</button></form>{% endif %}
+  {% if not viewing_as %}<form method="post" action="{{ url_for('logout') }}"><button class="small">Sign out</button></form>{% endif %}
 </div></header>
 {% if demo_mode or room.synthetic %}<div class="demo" role="note">Demo: synthetic company and data.</div>{% endif %}
 {% if viewing_as %}<div class="viewas" role="note">You're seeing exactly what the owner sees. Buttons are switched off while you look.
   <form method="post" action="{{ url_for('exit_view_as') }}"><button>Back to the data room</button></form></div>{% endif %}
-<nav class="tabs" aria-label="Portal"><div class="in">
-  <a href="{{ url_for('portal_home') }}" class="{{ 'on' if active == 'home' }}">Home</a>
-  <a href="{{ url_for('portal_documents') }}" class="{{ 'on' if active in ('documents', 'upload') }}">Documents</a>
-  <a href="{{ url_for('portal_questions') }}" class="{{ 'on' if active == 'questions' }}">Questions{% if questions_waiting %}<span class="n">{{ questions_waiting }}</span>{% endif %}</a>
-  <a href="{{ url_for('portal_about') }}" class="{{ 'on' if active == 'about' }}">About your business</a>
-  <a href="{{ url_for('portal_addbacks') }}" class="{{ 'on' if active == 'addbacks' }}">Personal expenses</a>
-  <a href="{{ url_for('portal_reports') }}" class="{{ 'on' if active == 'reports' }}">Reports</a>
+<nav class="tabs" aria-label="Portal sections"><div class="in">
+  {% for ep, key, label in (('portal_home', ('home',), 'Home'), ('portal_documents', ('documents', 'upload'), 'Documents'),
+                            ('portal_questions', ('questions', 'question'), 'Questions'), ('portal_about', ('about',), 'About your business'),
+                            ('portal_addbacks', ('addbacks',), 'Personal expenses'), ('portal_reports', ('reports',), 'Reports')) %}
+  <a href="{{ url_for(ep) }}" {{ 'aria-current="page"'|safe if active in key }}>{{ label }}
+    {%- if ep == 'portal_questions' and questions_waiting %}<span class="n" aria-label="{{ questions_waiting }} waiting for your answer">{{ questions_waiting }}</span>{% endif %}</a>
+  {% endfor %}
 </div></nav>
-<main>
+<main class="portal-main" id="main">
   {% for m in get_flashed_messages() %}<div class="flash" role="status">{{ m }}</div>{% endfor %}
   {% block body %}{% endblock %}
 </main>
-<footer>Questions? {{ contact.name }}{% if contact.email %} · <a href="mailto:{{ contact.email }}">{{ contact.email }}</a>{% endif %}{% if contact.phone %} · {{ contact.phone }}{% endif %}.
+<footer class="portal-foot">Questions? {{ contact.name }}{% if contact.email %} · <a href="mailto:{{ contact.email }}">{{ contact.email }}</a>{% endif %}{% if contact.phone %} · {{ contact.phone }}{% endif %}.
   Only you and the Tieout team can see this portal.</footer>
 {% if viewing_as %}<script>document.querySelectorAll('main form button, main form input[type=submit]').forEach(b => { b.disabled = true; b.title = 'Switched off while viewing as the client'; });</script>{% endif %}
 </body>

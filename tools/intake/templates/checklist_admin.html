@@ -37,7 +37,7 @@
     </tr>
     {% endfor %}
   </table>
-  <form method="post" action="{{ url_for('checklist_save', cid=c.id) }}" class="row" style="padding:10px 14px;border-top:1px solid var(--line2)">
+  <form method="post" action="{{ url_for('checklist_save', cid=c.id) }}" class="row" style="padding:10px 14px;border-top:1px solid var(--border-2)">
     <input type="hidden" name="action" value="add">
     <select name="folder" aria-label="Folder">{% for fx, fn in folder_names.items() %}<option value="{{ fx }}">{{ fx }} {{ fn }}</option>{% endfor %}</select>
     <input type="text" name="label" placeholder="New item, e.g. Equipment list" style="flex:1;min-width:220px" required>

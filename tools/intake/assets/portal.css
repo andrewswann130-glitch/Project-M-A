@@ -1,0 +1,109 @@
+/* Owner portal. Builds on tieout.css, set larger: owners are often in their 50s and 60s and on a
+   phone. 17px text, 48px buttons, one column, plain words, no data-room concepts. */
+
+body.portal { --text-size: 17px; line-height: 1.6; }
+.portal h1 { font: 600 28px/1.2 var(--serif); margin: 0 0 var(--s2); }
+.portal h2 { font: 600 21px/1.3 var(--serif); margin: var(--s6) 0 var(--s3); }
+.portal h3 { font-size: 18px; margin: 0 0 var(--s1); }
+.portal p { margin: 0 0 var(--s3); }
+p.lead { font-size: 18px; color: var(--text-2); margin: 0 0 var(--s5); }
+.portal .muted { font-size: 15px; }
+
+/* header */
+.bar { background: var(--ink); color: #fff; }
+.bar .in { max-width: 920px; margin: 0 auto; padding: var(--s3) var(--s5); display: flex; align-items: center; gap: var(--s3); }
+.mark { width: 32px; height: 32px; border: 1.5px solid #fff; border-radius: 3px; display: grid; place-items: center; flex: none;
+  font: 700 16px var(--serif); box-shadow: inset 0 -3px 0 var(--brass); }
+.bar .biz { font: 600 19px/1.25 var(--serif); flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.bar .biz small { display: block; font: 400 14px var(--sans); color: var(--on-ink-2); }
+.bar form { margin: 0; }
+.portal .bar button { background: transparent; color: #fff; border-color: var(--ink-3); min-height: var(--touch-h); width: auto; font-size: 15px; }
+.demo { background: var(--brass-bg); color: #6b4f12; text-align: center; font-size: 15px; font-weight: 600; padding: var(--s2) var(--s4);
+  border-bottom: 1px solid #e6d6ad; }
+.viewas { background: var(--info-bg); color: var(--text); border-bottom: 1px solid #c4d3ea; text-align: center; font-size: 15px; padding: var(--s2) var(--s4); }
+.viewas form { display: inline; }
+.portal .viewas button { min-height: 36px; font-size: 14px; margin-left: var(--s2); width: auto; }
+
+/* section tabs: on phones they wrap into a grid, so every section is visible without sideways scrolling */
+nav.tabs { background: var(--surface); border-bottom: 1px solid var(--border); }
+nav.tabs .in { max-width: 920px; margin: 0 auto; padding: 0 var(--s3); display: flex; flex-wrap: wrap; }
+nav.tabs a { display: inline-flex; align-items: center; min-height: 52px; padding: 0 var(--s3); color: var(--text-2); text-decoration: none;
+  font-weight: 600; border-bottom: 3px solid transparent; }
+nav.tabs a:hover { color: var(--text); }
+nav.tabs a[aria-current="page"] { color: var(--text); border-bottom-color: var(--ink); }
+nav.tabs .n { display: inline-block; background: var(--bad); color: #fff; font-size: 13px; line-height: 20px; padding: 0 7px; border-radius: 10px; margin-left: 6px; }
+
+main.portal-main { max-width: 920px; margin: 0 auto; padding: var(--s6) var(--s5) 72px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--s5); margin-bottom: var(--s4); }
+.card.top { border-top: 3px solid var(--ink); }
+.card.attn { border-left: 4px solid var(--brass); }
+
+/* controls: bigger than the data room */
+.portal .btn, .portal button { min-height: 48px; padding: 0 var(--s5); font-size: 17px; }
+.portal .btn.small, .portal button.small { min-height: var(--touch-h); padding: 0 var(--s4); font-size: 15px; }
+.portal .btn.quiet, .portal button.quiet { background: var(--surface); color: var(--text); border-color: #9aa2ad; }
+.portal label { display: block; margin: var(--s4) 0 var(--s1); }
+.hint { font-size: 15px; color: var(--text-2); font-weight: 400; margin: 0 0 var(--s2); }
+.portal input[type=text], .portal input[type=email], .portal input[type=password], .portal input[type=number], .portal select, .portal textarea {
+  width: 100%; min-height: 48px; font-size: 17px; padding: 10px 14px; border-color: #a3abb6; }
+.portal textarea { min-height: 120px; }
+.portal input[type=file] { font-size: 16px; }
+.flash { font-size: 16px; }
+
+/* progress + statuses (Requested / Uploaded / Received / Needs replacement / Accepted) */
+.meter { height: 12px; background: var(--border-2); border-radius: 6px; display: flex; overflow: hidden; margin: var(--s2) 0 var(--s2); }
+.meter i { display: block; height: 100%; background: var(--ok); } .meter i.sent { background: #8fa4c9; }
+.portal .status { font-weight: 600; font-size: 15px; }
+.portal .status::before { width: 10px; height: 10px; }
+.status.todo::before { background: var(--brass); } .status.wait::before { background: #8fa4c9; }
+.status.fix::before { background: var(--bad); } .status.fix { color: var(--bad); }
+dl.legend { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--s2) var(--s4); margin: var(--s3) 0 0; font-size: 15px; }
+dl.legend dd { margin: 0; color: var(--text-2); }
+
+.item { border-top: 1px solid var(--border-2); padding: var(--s4) 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s2) var(--s4); align-items: start; }
+.item:first-of-type { border-top: 0; padding-top: 0; }
+.item:last-child { padding-bottom: 0; }
+.reason { background: var(--bad-bg); border-left: 4px solid var(--bad); padding: var(--s2) var(--s3); font-size: 16px; margin-top: var(--s2); border-radius: 0 var(--radius) var(--radius) 0; }
+.files { grid-column: 1 / -1; margin: 0; padding: 0; list-style: none; font-size: 15px; }
+.files li { display: flex; gap: var(--s2) var(--s3); align-items: center; flex-wrap: wrap; padding: var(--s2) 0; border-top: 1px dashed var(--border-2); }
+.files li form { margin: 0; }
+.files li .nm { flex: 1; min-width: 180px; overflow-wrap: anywhere; }
+
+.steps { list-style: none; margin: 0; padding: 0; counter-reset: s; }
+.steps li { counter-increment: s; display: grid; grid-template-columns: 40px 1fr; gap: var(--s3); padding: var(--s2) 0; }
+.steps li::before { content: counter(s); font: 600 22px/1.2 var(--serif); color: var(--text-3); }
+.steps li.now::before { color: var(--ink); }
+.steps li.now b::after { content: " (you are here)"; font-weight: 400; color: var(--text-2); font-size: 15px; }
+
+/* questions */
+.thread { list-style: none; margin: 0 0 var(--s5); padding: 0; }
+.msg { border: 1px solid var(--border); border-radius: var(--radius); padding: var(--s3) var(--s4); margin: var(--s3) 0; background: var(--surface); }
+.msg.mine { background: var(--info-bg); border-color: #c4d3ea; margin-left: var(--s6); }
+.msg .who { font-size: 14px; font-weight: 700; color: var(--text-2); margin-bottom: var(--s1); }
+.msg .body { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.drop { display: block; border: 2px dashed #8e97a3; border-radius: var(--radius); background: var(--surface); padding: var(--s5) var(--s4); text-align: center; cursor: pointer; }
+.drop.over { border-color: var(--link); background: var(--info-bg); }
+table.rows { width: 100%; border-collapse: collapse; font-size: 16px; }
+table.rows td { border-bottom: 1px solid var(--border-2); padding: var(--s2) var(--s1); vertical-align: top; }
+table.rows th { text-align: left; font-size: 14px; color: var(--text-2); border-bottom: 2px solid var(--ink); padding: var(--s2) var(--s1); }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s4); }
+.saved { font-size: 15px; min-height: 22px; margin-top: var(--s1); color: var(--text-2); }
+.saved.ok { color: var(--ok); } .saved.bad { color: var(--bad); }
+.portal-foot { max-width: 920px; margin: 0 auto; padding: 0 var(--s5) var(--s6); font-size: 15px; color: var(--text-2); }
+
+@media (max-width: 640px) {
+  .bar .in, main.portal-main, .portal-foot { padding-left: var(--s4); padding-right: var(--s4); }
+  main.portal-main { padding-top: var(--s5); }
+  .portal h1 { font-size: 25px; }
+  nav.tabs .in { display: grid; grid-template-columns: 1fr 1fr; padding: 0; }
+  nav.tabs a { min-height: 48px; padding: 0 var(--s4); border-bottom: 1px solid var(--border-2); border-left: 3px solid transparent; font-size: 16px; }
+  nav.tabs a:nth-child(odd) { border-right: 1px solid var(--border-2); }
+  nav.tabs a[aria-current="page"] { border-bottom-color: var(--border-2); border-left-color: var(--ink); background: var(--surface-2); }
+  .card { padding: var(--s4); }
+  .item, .grid2 { grid-template-columns: minmax(0, 1fr); }
+  .item > .btn { width: 100%; }
+  .msg.mine { margin-left: var(--s4); }
+  .portal form > p > button, .portal form > p > .btn { width: 100%; margin: 0 0 var(--s2); }
+}
+@media print { .bar form, nav.tabs, .viewas { display: none !important; } }
