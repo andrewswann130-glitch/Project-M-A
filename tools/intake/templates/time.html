@@ -14,13 +14,13 @@
     <h2>Log time</h2>
     <form method="post">
       <div class="row">
-        <select name="task" style="flex:1">{% for x in tasks %}<option>{{ x }}</option>{% endfor %}</select>
-        <input type="date" name="worked_on" value="{{ today.isoformat() }}">
+        <select name="task" aria-label="Task" style="flex:1">{% for x in tasks %}<option>{{ x }}</option>{% endfor %}</select>
+        <input type="date" name="worked_on" aria-label="Date worked" value="{{ today.isoformat() }}">
       </div>
       <div class="row" style="margin-top:8px">
-        <input type="text" name="hours" placeholder="Hours" size="6">
-        <input type="text" name="minutes" placeholder="Minutes" size="7">
-        <input type="text" name="note" placeholder="Note" style="flex:1;min-width:120px">
+        <input type="text" name="hours" aria-label="Hours" placeholder="Hours" size="6">
+        <input type="text" name="minutes" aria-label="Minutes" placeholder="Minutes" size="7">
+        <input type="text" name="note" aria-label="Note" placeholder="Note" style="flex:1;min-width:120px">
         <button>Log</button>
       </div>
     </form>

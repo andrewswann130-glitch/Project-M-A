@@ -2,7 +2,7 @@
 {% block title %}Test scorecard · {{ c.name }}{% endblock %}
 {% block room %}
 <form method="post" enctype="multipart/form-data" class="toolbar">
-  <strong>Answer key</strong><input type="file" name="key" accept=".json" required>
+  <label for="score-key"><strong>Answer key</strong></label><input type="file" id="score-key" name="key" accept=".json" required>
   <button>Score</button>
   {% if key_name %}<span class="muted">{{ key_name }}</span>{% endif %}
   <span style="flex:1"></span>

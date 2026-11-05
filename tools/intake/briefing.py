@@ -72,7 +72,7 @@ def build(a: dict, client: dict, show_issues: bool = True, show_price: bool = Fa
         fin.append(dict(year=r["year"], revenue=r["revenue"].value,
                         source="tax return" if r["tax"].get("revenue") else "P&L",
                         sde=s["sde"] if s and reviewed else None,
-                        sde_note="in review" if s and not reviewed else "-"))
+                        sde_note="Not final" if s and not reviewed else "Not available"))
     addbacks = [x for x in a["adjustments"] if x["year"] == latest and x["status"] == "accepted"]
 
     verified = []
@@ -85,8 +85,8 @@ def build(a: dict, client: dict, show_issues: bool = True, show_price: bool = Fa
             verified.append(f"{len(b['months'])} months of {r['year']} bank deposits line up with reported revenue "
                             f"(within {abs(b['pct']):.0%}).")
     if addbacks:
-        verified.append(f"{len(addbacks)} add-back(s) to earnings reviewed one by one against source documents.")
-    verified.append("Every figure here traces to a line in the owner's documents.")
+        verified.append(f"{len(addbacks)} add-back(s) to earnings checked one by one against source documents.")
+    verified.append("Financial figures here come from documents provided by the owner.")
 
     customers_txt = []
     named = cust.get("named", []) if cust else []

@@ -76,7 +76,7 @@ body.site { --text-size: 17px; background: var(--surface); line-height: 1.6; }
 .finding-box p { margin: 0; }
 .exhibit details { padding: 0 var(--s5) var(--s4); }
 .exhibit summary { cursor: pointer; padding: var(--s4) 0 var(--s3); font-weight: 600; color: var(--link); min-height: var(--touch-h); }
-.table-scroll { overflow-x: auto; }
+.table-scroll { overflow-x: auto; position: relative; }
 table.ledger { width: 100%; border-collapse: collapse; font-size: 15px; }
 table.ledger th { text-align: left; font-size: 13px; font-weight: 600; color: var(--text-2); padding: 8px 10px; border-bottom: 1px solid var(--ink); }
 table.ledger td { padding: 10px; border-bottom: 1px solid var(--border-2); vertical-align: top; }

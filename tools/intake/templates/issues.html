@@ -22,8 +22,8 @@
     {% if i.kind %}
     <form method="post" action="{{ url_for('issue_status', cid=c.id) }}" class="statusform">
       <input type="hidden" name="kind" value="{{ i.kind }}">
-      <select name="status">{% for k, v in issue_statuses.items() %}<option value="{{ k }}" {{ 'selected' if k == i.status }}>{{ v }}</option>{% endfor %}</select>
-      <input type="text" name="note" placeholder="Note" style="flex:1;min-width:220px">
+      <select name="status" aria-label="Status of {{ i.title }}">{% for k, v in issue_statuses.items() %}<option value="{{ k }}" {{ 'selected' if k == i.status }}>{{ v }}</option>{% endfor %}</select>
+      <input type="text" name="note" aria-label="Note on {{ i.title }}" placeholder="Note" style="flex:1;min-width:220px">
       <button class="quiet">Update</button>
     </form>
     {% endif %}

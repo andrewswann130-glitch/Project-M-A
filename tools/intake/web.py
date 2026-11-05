@@ -357,7 +357,7 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
                 "Check each file, then mark the item received or ask for a replacement: "
                 + ", ".join(i["label"] for i in uploaded[:3]) + ("…" if len(uploaded) > 3 else "."),
                 url_for("checklist_admin", cid=cid), "Open checklist")
-        for i in [i for i in a["issues"] if i.severity == "high" and i.status not in ("resolved", "accepted")][:3]:
+        for i in [i for i in a["issues"] if i.severity == "high" and i.status not in ("resolved", "accepted")]:
             add("bad", i.title, i.detail, url_for("issues", cid=cid), "Open issue")
         review = [d for d in a["docs"] if d["needs_human"]]
         if review:

@@ -45,7 +45,7 @@ main.portal-main { max-width: 920px; margin: 0 auto; padding: var(--s6) var(--s5
 .portal label { display: block; margin: var(--s4) 0 var(--s1); }
 .hint { font-size: 15px; color: var(--text-2); font-weight: 400; margin: 0 0 var(--s2); }
 .portal input[type=text], .portal input[type=email], .portal input[type=password], .portal input[type=number], .portal select, .portal textarea {
-  width: 100%; min-height: 48px; font-size: 17px; padding: 10px 14px; border-color: #a3abb6; }
+  width: 100%; min-height: 48px; font-size: 17px; padding: 10px 14px; border-color: #868f9c; }
 .portal textarea { min-height: 120px; }
 .portal input[type=file] { font-size: 16px; }
 .flash { font-size: 16px; }

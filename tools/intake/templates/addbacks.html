@@ -6,31 +6,31 @@
   <div class="panelhead"><span>FY{{ y }}</span>
     <span style="font-weight:400">Net income {{ s.net_income.value|money }} &nbsp;+&nbsp; accepted {{ s.accepted|money }} &nbsp;=&nbsp; <strong>SDE {{ s.sde|money }}</strong>
       {% if s.n_pending %}<span class="muted"> &nbsp;·&nbsp; {{ s.n_pending }} pending</span>{% endif %}</span></div>
-  <table>
-    <tr><th>Adjustment</th><th class="num">Amount</th><th>Basis</th><th>Source</th><th style="width:230px">Status</th></tr>
+  <div class="table-scroll"><table>
+    <tr><th>Adjustment</th><th class="num">Amount</th><th>Basis</th><th>Source</th><th style="width:290px">Decision</th></tr>
     {% for x in a.adjustments if x.year == y %}
     <tr id="a{{ x.id }}">
       <td><strong>{{ x.label }}</strong>{% if x.kind == 'owner' %} <span class="tag new" title="Proposed by the owner in the client portal">Owner-proposed</span>{% endif %}</td>
       <td class="num">{% if x.amount is none %}<span class="muted">TBD</span>{% else %}{{ x.amount|money }}{% endif %}</td>
       <td class="muted" style="max-width:260px">{{ x.reason }}</td>
-      <td class="src" style="max-width:240px">{{ x.source }}</td>
+      <td class="addback-source">{{ x.source }}</td>
       <td>
         {% if x.status == 'proposed' %}
-        <form method="post" action="{{ url_for('decide', cid=c.id, aid=x.id) }}" class="row" style="gap:4px">
-          <input type="text" name="amount" value="{{ '%.0f'|format(x.amount) if x.amount is not none else '' }}" placeholder="Amount" size="8">
-          <button name="status" value="accepted" style="padding:4px 9px">Accept</button>
-          <button name="status" value="rejected" class="quiet" style="padding:4px 9px">Reject</button>
+        <form method="post" action="{{ url_for('decide', cid=c.id, aid=x.id) }}" class="decide">
+          <input type="text" name="amount" aria-label="Amount for {{ x.label }}" value="{{ '%.0f'|format(x.amount) if x.amount is not none else '' }}" placeholder="Amount" inputmode="decimal">
+          <button name="status" value="accepted" class="small">Accept</button>
+          <button name="status" value="rejected" class="secondary small">Reject</button>
         </form>
         {% else %}
         <span class="st {{ 'ok' if x.status == 'accepted' else '' }}">{{ x.status|capitalize }}</span>
         <span class="muted">{{ x.decided_by }}</span>
         <form method="post" action="{{ url_for('decide', cid=c.id, aid=x.id) }}" style="display:inline">
-          <button name="status" value="proposed" class="quiet" style="padding:1px 7px;font-size:11px;font-weight:400">Reopen</button></form>
+          <button name="status" value="proposed" class="link small">Reopen<span class="sr-only">: {{ x.label }}</span></button></form>
         {% endif %}
       </td>
     </tr>
     {% endfor %}
-  </table>
+  </table></div>
 </div>
 {% else %}
 <div class="box"><p class="muted" style="margin:0">Add-backs are identified once a full-year P&amp;L is filed.</p></div>
@@ -39,10 +39,10 @@
 <div class="box">
   <h2>Add adjustment</h2>
   <form method="post" action="{{ url_for('new_addback', cid=c.id) }}" class="row">
-    <input type="text" name="year" placeholder="Year" size="5">
-    <input type="text" name="label" placeholder="Description" style="flex:1;min-width:200px">
-    <input type="text" name="amount" placeholder="Amount" size="9">
-    <input type="text" name="evidence" placeholder="Support (e.g. Amex statement, July)" style="flex:1;min-width:160px">
+    <input type="text" name="year" aria-label="Year" placeholder="Year" size="5">
+    <input type="text" name="label" aria-label="Description" placeholder="Description" style="flex:1;min-width:200px">
+    <input type="text" name="amount" aria-label="Amount" placeholder="Amount" size="9">
+    <input type="text" name="evidence" aria-label="Support" placeholder="Support (e.g. Amex statement, July)" style="flex:1;min-width:160px">
     <button>Add</button>
   </form>
 </div>

@@ -23,6 +23,7 @@ that note gives it.
 """
 from __future__ import annotations
 
+import html.parser
 import json
 import os
 import re
@@ -31,6 +32,8 @@ import tempfile
 import unittest
 from datetime import date
 from pathlib import Path
+
+from markupsafe import escape
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "tools"))
@@ -875,6 +878,75 @@ def test_36_sign_in_return_path_has_no_stray_question_mark():
     r = app.test_client().get("/demo")
     check("36. a signed-out visit to /demo returns to /demo after sign-in (no trailing '?')",
           r.status_code == 302 and r.headers["Location"].endswith("next=/demo"), r.headers.get("Location"))
+
+
+class _PageAudit(html.parser.HTMLParser):
+    """Form controls with no accessible name, repeated ids and the h1 count of one page."""
+
+    def __init__(self):
+        super().__init__()
+        self.controls, self.for_ids, self.ids, self.h1 = [], set(), [], 0
+        self.label_depth = 0
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if a.get("id"):
+            self.ids.append(a["id"])
+        if tag == "h1":
+            self.h1 += 1
+        if tag == "label":
+            self.label_depth += 1
+            if a.get("for"):
+                self.for_ids.add(a["for"])
+        if tag in ("select", "textarea") or (tag == "input" and a.get("type") not in ("hidden", "submit")):
+            named = self.label_depth or a.get("aria-label") or a.get("aria-labelledby")
+            self.controls.append((a.get("name"), a.get("id"), bool(named)))
+
+    def handle_endtag(self, tag):
+        if tag == "label":
+            self.label_depth -= 1
+
+    def problems(self):
+        out = [f"unlabeled {n}" for n, i, named in self.controls if not named and i not in self.for_ids]
+        out += [f"repeated id {x}" for x in sorted({x for x in self.ids if self.ids.count(x) > 1})]
+        if self.h1 != 1:
+            out.append(f"{self.h1} h1s")
+        return out
+
+
+def test_37_staff_pages_name_their_controls():
+    # Found Nov 4: controls on eight pages had only placeholder text, and Requests repeated id="q".
+    _, web, d = _site(demo=True)
+    conn = store.connect(d / "intake.db")
+    cid = next(c["id"] for c in store.clients(conn) if c["name"] == "SYNTHETIC Hollins Creek Lawn")
+    conn.close()
+    room = f"/demo/c/{_uid(d, cid)}"
+    bad = {}
+    for page in ("", "/overview", "/about", "/numbers", "/addbacks", "/issues", "/value", "/summary", "/requests", "/report",
+                 "/time", "/score", "/activity", "/search?q=lease", "/client", "/checklist", "/releases", "/doc/1"):
+        audit = _PageAudit()
+        audit.feed(web.get(room + page).get_data(as_text=True))
+        if audit.problems():
+            bad[page] = audit.problems()
+    check("37. every staff form control has a name, ids are unique, and each page has one h1", not bad, f"{bad}")
+
+
+def test_38_overview_and_buyer_summary_do_not_overstate():
+    _, web, d = _site(demo=True)
+    conn = store.connect(d / "intake.db")
+    cid = next(c["id"] for c in store.clients(conn) if c["name"] == "SYNTHETIC Hollins Creek Lawn")
+    from intake import demo
+    a = analysis.run(conn, cid, demo.as_of())
+    conn.close()
+    room = f"/demo/c/{_uid(d, cid)}"
+    page = web.get(room + "/overview").get_data(as_text=True)
+    high = [i.title for i in a["issues"] if i.severity == "high" and i.status not in ("resolved", "accepted")]
+    missing = [t for t in high if str(escape(t)) not in page]
+    check("38a. Needs attention lists every open high-priority issue, not just the first few",
+          len(high) > 3 and not missing, f"{missing}")
+    page = web.get(room + "/summary").get_data(as_text=True)
+    check("38b. the buyer summary makes no line-level claim and doesn't show a bare dash for missing SDE",
+          "traces to a line" not in page and "Not available" in page and "reviewed one by one" not in page)
 
 
 # ---------------------------------------------------------------------------

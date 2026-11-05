@@ -64,7 +64,7 @@
     <form method="post" action="{{ url_for('invite', cid=c.id) }}" style="margin-top:12px">
       <label class="f" for="iname">Invite an owner</label>
       <div class="row"><input type="text" id="iname" name="name" placeholder="Full name" required style="flex:1;min-width:140px">
-        <input type="text" name="email" placeholder="Email" required style="flex:1;min-width:160px">
+        <input type="text" name="email" aria-label="Owner's email" placeholder="Email" required style="flex:1;min-width:160px">
         <button>Create invitation</button></div>
       <p class="caption">One-time link, valid 7 days. The owner chooses their own password. There is no public sign-up.</p>
     </form>
