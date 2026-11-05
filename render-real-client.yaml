@@ -27,7 +27,23 @@ services:
         value: "true"
       - key: SECRET_KEY
         generateValue: true          # its own key, never the demo's
-      - key: ADMIN_PASSWORD
-        sync: false                  # its own password, never the demo's
+      - key: ACCOUNT_SECRETS_KEY
+        generateValue: true          # encrypts authenticator secrets and queued links; keep a copy with the backups
+      - key: PUBLIC_BASE_URL
+        sync: false                  # this site's https address; links in email are built from it
+      - key: TRUSTED_PROXY_HOPS
+        value: "1"                   # confirm against Render's current X-Forwarded-For behaviour (runbook)
+      - key: ACCOUNTS_ENABLED
+        value: "false"               # turn on last: docs/client-launch-checklist.md
+      - key: MAIL_PROVIDER
+        value: smtp
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_USERNAME
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: MAIL_FROM
+        sync: false
       - key: DATABASE_URL
         sync: false                  # a separate Neon database, or leave unset for DATA_DIR/inquiries.db

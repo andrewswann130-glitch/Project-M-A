@@ -11,7 +11,8 @@
                        into a room just by calling it SYNTHETIC.
     DATA_DIR           folder for the SQLite files (intake.db, inquiries.db). Default: intake/.
     PORT               port to listen on. Render sets it; locally 5050.
-    ADMIN_PASSWORD     password for /admin/inquiries. If unset, the admin page is switched off.
+    ADMIN_PASSWORD     password for /admin/inquiries on the demo. If unset, the admin page is switched off.
+                       A real-client or staging server refuses it: named staff accounts only.
     SECURE_COOKIES     "true" to send session cookies over HTTPS only. On automatically in DEMO_MODE
                        (the hosted site is HTTPS); off locally so http://127.0.0.1 still works.
     DEMO_STAFF_PASSWORD, DEMO_OWNER_PASSWORD
@@ -20,14 +21,25 @@
     DATABASE_URL       Postgres for website inquiries (Neon). If unset, inquiries go to
                        DATA_DIR/inquiries.db. Use Postgres anywhere the disk is wiped on
                        redeploy (Render free), or inquiries are lost.
-    TIEOUT_DEPLOYMENT  "real-client" on the real-client server (render-real-client.yaml). There, and on
+    TIEOUT_DEPLOYMENT  "real-client" (render-real-client.yaml) or "staging" (render-staging.yaml). There, and on
                        any non-demo Render service, the app won't start unless deployment_problems() is empty.
+    ACCOUNTS_ENABLED   "true" to open registration, invitations and real uploads. Turning off DEMO_MODE doesn't do
+                       it, and neither does this on its own: see opening_problems().
+    PUBLIC_BASE_URL    the site's own https address. Links in email are built from this, never from a request's
+                       Host header, which a visitor controls.
+    ACCOUNT_SECRETS_KEY  encrypts authenticator secrets and links waiting in the mail queue. Separate from
+                       SECRET_KEY, so that one leaked setting doesn't expose both.
+    MAIL_PROVIDER      outbox (records only, sends nothing) | capture (files, local only) | smtp. SMTP_HOST, SMTP_PORT,
+                       SMTP_USERNAME, SMTP_PASSWORD, SMTP_SECURITY (starttls | ssl), MAIL_FROM: docs/runbook-real-client.md.
+    TRUSTED_PROXY_HOPS how many proxies in front of the app add to X-Forwarded-For. 0 ignores that header.
 """
 from __future__ import annotations
 
 import os
 import tempfile
+import json
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from . import ai_assist
@@ -51,14 +63,44 @@ class Settings:
     secure_cookies: bool = False
     demo_staff_password: str = "tieout-demo-staff"
     demo_owner_password: str = "hollins-demo-owner"
+    deployment: str = "local"             # local | demo | staging | real-client
+    accounts_enabled: bool = False
+    public_url: str | None = None
+    secrets_key: str | None = None
+    mail_provider: str = "outbox"
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_username: str | None = None
+    smtp_password: str | None = None
+    smtp_security: str = "starttls"
+    mail_from: str | None = None
+    trusted_proxy_hops: int = 0
+    session_idle_minutes: int = 120
+    session_max_hours: int = 24
 
 
 TEMP_ROOTS = ("/tmp", "/var/tmp", "/dev/shm")
 
 
+STORAGE_MARKER = ".tieout-storage"
+RESTORE_PROOF = ".restore-proof.json"
+RESTORE_PROOF_MAX_DAYS = 90
+SERVER_DEPLOYMENTS = ("staging", "real-client")
+
+
 def must_be_strict(cfg: Settings) -> bool:
     """A non-demo server. Local use (the site on your laptop, create-staff) stays unchecked."""
-    return not cfg.demo_mode and (os.environ.get("TIEOUT_DEPLOYMENT") == "real-client" or bool(os.environ.get("RENDER")))
+    return not cfg.demo_mode and (cfg.deployment in SERVER_DEPLOYMENTS or os.environ.get("TIEOUT_DEPLOYMENT") in SERVER_DEPLOYMENTS
+                                  or bool(os.environ.get("RENDER")))
+
+
+def synthetic_only(cfg: Settings) -> bool:
+    """The demo and staging hold made-up companies and nothing else."""
+    return cfg.demo_mode or cfg.deployment == "staging"
+
+
+def _system_temp() -> str:
+    return tempfile.gettempdir().replace("\\", "/")
 
 
 def deployment_problems(cfg: Settings, temp_roots: tuple[str, ...] | None = None) -> list[str]:
@@ -69,7 +111,7 @@ def deployment_problems(cfg: Settings, temp_roots: tuple[str, ...] | None = None
     if isinstance(cfg.secret_key, bytes) or len(cfg.secret_key) < 32:
         out.append("SECRET_KEY must be set to at least 32 characters, or every restart signs everyone out.")
     data = str(cfg.data_dir).replace("\\", "/")
-    roots = temp_roots if temp_roots is not None else (*TEMP_ROOTS, tempfile.gettempdir().replace("\\", "/"))
+    roots = temp_roots if temp_roots is not None else (*TEMP_ROOTS, _system_temp())
     if not (data.startswith("/") or (len(data) > 2 and data[1] == ":")):
         out.append(f"DATA_DIR must be an absolute path on a persistent disk, not {data!r}.")
     elif any(data == r or data.startswith(r.rstrip("/") + "/") for r in (*roots, *TEMP_ROOTS)):
@@ -84,11 +126,72 @@ def deployment_problems(cfg: Settings, temp_roots: tuple[str, ...] | None = None
             out.append(f"DATA_DIR isn't writable ({exc}).")
     if not cfg.secure_cookies:
         out.append("SECURE_COOKIES must be true: session cookies go over HTTPS only.")
-    if not cfg.admin_password:
-        out.append("ADMIN_PASSWORD must be set.")
+    if cfg.admin_password:
+        out.append("ADMIN_PASSWORD must be unset: on this server inquiries are read through named staff accounts with MFA.")
     if cfg.demo_allow_uploads:
         out.append("DEMO_ALLOW_UPLOADS must be off.")
+    if not (cfg.public_url or "").startswith("https://"):
+        out.append("PUBLIC_BASE_URL must be this site's https address; links in email are built from it.")
+    if not cfg.secrets_key or len(cfg.secrets_key) < 32 or cfg.secrets_key == cfg.secret_key:
+        out.append("ACCOUNT_SECRETS_KEY must be set to at least 32 characters and differ from SECRET_KEY.")
+    if cfg.mail_provider == "capture":
+        out.append("MAIL_PROVIDER=capture writes secure links to disk and is for a laptop only.")
+    if cfg.trusted_proxy_hops < 1:
+        out.append("TRUSTED_PROXY_HOPS must be set for the proxies in front of this server, or every visitor shares one rate limit.")
     return out
+
+
+def opening_problems(cfg: Settings) -> list[str]:
+    """What keeps accounts, invitations and real uploads closed on a server that has started. Separate from
+    deployment_problems() because these can only be fixed from a shell on the running server."""
+    if cfg.demo_mode:
+        return ["This is the public demo. It holds a made-up company and takes no real accounts."]
+    out = []
+    if not cfg.accounts_enabled:
+        out.append("ACCOUNTS_ENABLED isn't on.")
+    if cfg.deployment == "local":
+        if cfg.mail_provider != "capture":
+            out.append("On a laptop, accounts need MAIL_PROVIDER=capture.")
+        return out
+    out += deployment_problems(cfg)
+    if cfg.mail_provider != "smtp" or not cfg.smtp_host or not cfg.mail_from:
+        out.append("MAIL_PROVIDER=smtp with SMTP_HOST and MAIL_FROM is needed: without email, nobody can verify an address.")
+    if cfg.mail_provider == "smtp" and cfg.smtp_security not in ("starttls", "ssl"):
+        out.append("SMTP_SECURITY must be starttls or ssl.")
+    if not storage_marker_ok(cfg):
+        out.append(f"This storage hasn't been confirmed as persistent: run `python -m intake.backup init-storage --deployment {cfg.deployment}` "
+                   "after checking the disk. If this appears later, the disk isn't attached.")
+    if cfg.deployment == "real-client" and not restore_proof_ok(cfg):
+        out.append(f"No restore has been proved in the last {RESTORE_PROOF_MAX_DAYS} days: run `python -m intake.backup prove-restore`.")
+    return out
+
+
+def accounts_open(cfg: Settings) -> bool:
+    return not opening_problems(cfg)
+
+
+def real_uploads_open(cfg: Settings) -> bool:
+    """May this server take a real business's file? A laptop stays as it was. A server only after opening."""
+    if cfg.demo_mode or cfg.deployment == "staging":
+        return False
+    if not must_be_strict(cfg):
+        return True
+    return accounts_open(cfg)
+
+
+def storage_marker_ok(cfg: Settings) -> bool:
+    try:
+        return json.loads((Path(cfg.data_dir) / STORAGE_MARKER).read_text())["deployment"] == cfg.deployment
+    except (OSError, ValueError, KeyError):
+        return False
+
+
+def restore_proof_ok(cfg: Settings) -> bool:
+    try:
+        proof = json.loads((Path(cfg.data_dir) / RESTORE_PROOF).read_text())
+        return proof["ok"] and datetime.fromisoformat(proof["at"]) > datetime.now(timezone.utc) - timedelta(days=RESTORE_PROOF_MAX_DAYS)
+    except (OSError, ValueError, KeyError):
+        return False
 
 
 def load() -> Settings:
@@ -105,4 +208,16 @@ def load() -> Settings:
         secure_cookies=_flag("SECURE_COOKIES") or _flag("DEMO_MODE"),
         demo_staff_password=os.environ.get("DEMO_STAFF_PASSWORD") or "tieout-demo-staff",
         demo_owner_password=os.environ.get("DEMO_OWNER_PASSWORD") or "hollins-demo-owner",
+        deployment="demo" if _flag("DEMO_MODE") else (os.environ.get("TIEOUT_DEPLOYMENT") or "local").strip().lower(),
+        accounts_enabled=_flag("ACCOUNTS_ENABLED"),
+        public_url=(os.environ.get("PUBLIC_BASE_URL") or "").rstrip("/") or None,
+        secrets_key=os.environ.get("ACCOUNT_SECRETS_KEY") or None,
+        mail_provider=(os.environ.get("MAIL_PROVIDER") or "outbox").strip().lower(),
+        smtp_host=os.environ.get("SMTP_HOST") or None,
+        smtp_port=int(os.environ.get("SMTP_PORT") or 587),
+        smtp_username=os.environ.get("SMTP_USERNAME") or None,
+        smtp_password=os.environ.get("SMTP_PASSWORD") or None,
+        smtp_security=(os.environ.get("SMTP_SECURITY") or "starttls").strip().lower(),
+        mail_from=os.environ.get("MAIL_FROM") or None,
+        trusted_proxy_hops=int(os.environ.get("TRUSTED_PROXY_HOPS") or 0),
     )

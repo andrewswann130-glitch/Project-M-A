@@ -304,6 +304,9 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
             flash("This is the public demo: only practice rooms with SYNTHETIC in the name can be created. "
                   "Real owner rooms run on our own computers, after an NDA.")
             return redirect(url_for("home"))
+        if cfg.deployment == "staging" and "synthetic" not in name.lower():
+            flash("This is the staging server: only rooms with SYNTHETIC in the name can be created.")
+            return redirect(url_for("home"))
         cid = store.add_client(conn, name, who())
         return redirect(url_for("about", cid=cid))
 
@@ -475,6 +478,10 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
             store.log(conn, who(), "upload refused (demo)", cid)
             flash("Uploads are switched off on the public demo. Its documents are a made-up company's; "
                   "real owner files are only handled on our own computers, after an NDA.")
+            return redirect(url_for("client_page", cid=cid))
+        if not c["is_synthetic"] and not config.real_uploads_open(cfg):
+            store.log(conn, who(), "upload refused (not open for real records)", cid)
+            flash("This server isn't open for real records yet, so only SYNTHETIC rooms take uploads.")
             return redirect(url_for("client_page", cid=cid))
         # Open risk #3: no real owner data before a signed NDA. Practice rooms are exempt.
         if not c["is_synthetic"] and not store.engagement(conn, cid).get("nda_signed_on"):

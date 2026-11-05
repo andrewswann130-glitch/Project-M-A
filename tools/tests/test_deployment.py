@@ -11,17 +11,22 @@ import sys
 import tempfile
 from pathlib import Path
 
+import json
+
 import pytest
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(REPO / "tools"), str(REPO / "tools" / "tests")]
+
+from datetime import datetime, timezone  # noqa: E402
 
 from intake import backup, config, portal_db, store  # noqa: E402
 
 
 def _good(tmp_path) -> config.Settings:
     return config.Settings(secret_key="x" * 40, demo_mode=False, demo_allow_uploads=False, data_dir=tmp_path, port=0,
-                           admin_password="SYNTHETIC-not-a-real-password", database_url=None, secure_cookies=True)
+                           admin_password=None, database_url=None, secure_cookies=True, deployment="real-client",
+                           public_url="https://clients.tieout.example", secrets_key="y" * 40, trusted_proxy_hops=1)
 
 
 def _check(cfg, monkeypatch):
@@ -40,7 +45,13 @@ def test_a_complete_real_client_configuration_passes(tmp_path, monkeypatch):
     ({"secret_key": b"random-at-start"}, "SECRET_KEY"),
     ({"secret_key": "short"}, "SECRET_KEY"),
     ({"secure_cookies": False}, "SECURE_COOKIES"),
-    ({"admin_password": None}, "ADMIN_PASSWORD"),
+    ({"admin_password": "SYNTHETIC-not-a-real-password"}, "ADMIN_PASSWORD"),
+    ({"public_url": None}, "PUBLIC_BASE_URL"),
+    ({"public_url": "http://clients.tieout.example"}, "PUBLIC_BASE_URL"),
+    ({"secrets_key": None}, "ACCOUNT_SECRETS_KEY"),
+    ({"secrets_key": "x" * 40}, "ACCOUNT_SECRETS_KEY"),
+    ({"mail_provider": "capture"}, "capture"),
+    ({"trusted_proxy_hops": 0}, "TRUSTED_PROXY_HOPS"),
     ({"demo_allow_uploads": True}, "DEMO_ALLOW_UPLOADS"),
 ])
 def test_missing_critical_settings_are_named(tmp_path, monkeypatch, change, word):
@@ -72,7 +83,7 @@ def test_a_declared_real_client_server_will_not_start_when_misconfigured():
     d = tempfile.mkdtemp(prefix="tieout_wsgi_")
     r = _wsgi({"TIEOUT_DEPLOYMENT": "real-client", "DATA_DIR": d})
     assert r.returncode != 0 and "STARTED" not in r.stdout
-    assert "SECRET_KEY" in r.stderr and "ADMIN_PASSWORD" in r.stderr
+    assert "SECRET_KEY" in r.stderr and "PUBLIC_BASE_URL" in r.stderr
     r = _wsgi({"RENDER": "true", "DATA_DIR": "/tmp/tieout"})
     assert r.returncode != 0 and "DATA_DIR" in r.stderr
 
@@ -185,3 +196,80 @@ def test_the_real_client_blueprint_is_separate_from_the_demo():
     assert 'key: DEMO_MODE\n        value: "false"' in real and "mountPath: /var/data" in real
     assert "/tmp" not in real and "--workers 1" in real and 'key: TIEOUT_DEPLOYMENT\n        value: real-client' in real
     assert "name: tieout\n" not in real, "must not share the demo service's name"
+
+
+# ---------------------------------------------------------------- what opens accounts and real uploads
+
+def _opened(tmp_path):
+    return dataclasses.replace(_good(tmp_path), accounts_enabled=True, mail_provider="smtp", smtp_host="smtp.example",
+                               mail_from="SYNTHETIC <noreply@tieout.example>")
+
+
+def _ready(tmp_path, monkeypatch, cfg):
+    monkeypatch.setattr(config, "TEMP_ROOTS", ("/definitely-temporary",))
+    monkeypatch.setattr(config, "_system_temp", lambda: "/definitely-temporary")
+    (tmp_path / "intake.db").parent.mkdir(exist_ok=True)
+    store.connect(tmp_path / "intake.db").close()
+    backup.init_storage(tmp_path, cfg.deployment)
+    assert backup.prove_restore(tmp_path)["ok"]
+
+
+def test_turning_off_demo_mode_opens_nothing(tmp_path):
+    cfg = config.Settings(secret_key="x" * 40, demo_mode=False, demo_allow_uploads=False, data_dir=tmp_path, port=0,
+                          admin_password=None, database_url=None)
+    assert not config.accounts_open(cfg)
+
+
+def test_the_demo_never_opens_even_when_told_to(tmp_path):
+    cfg = dataclasses.replace(_opened(tmp_path), demo_mode=True, deployment="demo")
+    assert not config.accounts_open(cfg) and not config.real_uploads_open(cfg)
+
+
+def test_neon_is_not_evidence_that_accounts_or_documents_last(tmp_path, monkeypatch):
+    """DATABASE_URL holds inquiries only. Temporary DATA_DIR stays refused with it set."""
+    cfg = dataclasses.replace(_opened(tmp_path), database_url="postgresql://neon.example/synthetic", data_dir=Path("/tmp/tieout"))
+    assert any("DATA_DIR" in p for p in config.opening_problems(cfg))
+    assert not config.accounts_open(cfg) and not config.real_uploads_open(cfg)
+
+
+def test_a_fully_prepared_server_opens(tmp_path, monkeypatch):
+    cfg = _opened(tmp_path)
+    _ready(tmp_path, monkeypatch, cfg)
+    assert config.opening_problems(cfg) == []
+    assert config.real_uploads_open(cfg)
+
+
+def test_a_missing_disk_closes_accounts_and_uploads(tmp_path, monkeypatch):
+    cfg = _opened(tmp_path)
+    _ready(tmp_path, monkeypatch, cfg)
+    (tmp_path / config.STORAGE_MARKER).unlink()
+    assert any("persistent" in p for p in config.opening_problems(cfg))
+    assert not config.real_uploads_open(cfg)
+
+
+def test_a_stale_or_failed_restore_proof_closes_a_real_client_server(tmp_path, monkeypatch):
+    cfg = _opened(tmp_path)
+    _ready(tmp_path, monkeypatch, cfg)
+    proof = tmp_path / config.RESTORE_PROOF
+    proof.write_text(json.dumps({"ok": True, "at": "2020-01-01T00:00:00+00:00"}))
+    assert any("restore" in p for p in config.opening_problems(cfg))
+    proof.write_text(json.dumps({"ok": False, "at": datetime.now(timezone.utc).isoformat()}))
+    assert any("restore" in p for p in config.opening_problems(cfg))
+
+
+def test_staging_opens_accounts_but_never_real_uploads(tmp_path, monkeypatch):
+    cfg = dataclasses.replace(_opened(tmp_path), deployment="staging")
+    _ready(tmp_path, monkeypatch, cfg)
+    assert config.accounts_open(cfg) and config.synthetic_only(cfg) and not config.real_uploads_open(cfg)
+
+
+def test_a_marker_from_staging_does_not_open_real_clients(tmp_path, monkeypatch):
+    cfg = dataclasses.replace(_opened(tmp_path), deployment="staging")
+    _ready(tmp_path, monkeypatch, cfg)
+    assert any("persistent" in p for p in config.opening_problems(dataclasses.replace(cfg, deployment="real-client")))
+
+
+def test_init_storage_refuses_to_run_twice(tmp_path):
+    backup.init_storage(tmp_path, "staging")
+    with pytest.raises(backup.BackupError):
+        backup.init_storage(tmp_path, "staging")

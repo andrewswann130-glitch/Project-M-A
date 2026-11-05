@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 from flask import Response, abort, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user
 
-from . import auth, notify, owner_templates, pipeline, portal_db, store, uploads
+from . import config, auth, notify, owner_templates, pipeline, portal_db, store, uploads
 from .auth import access
 
 FOLDER_NAMES = {"2.1": "Financial statements", "2.2": "Tax returns", "2.3": "Bank statements", "2.4": "Customers",
@@ -141,6 +141,8 @@ def register(app, conn, cfg):
     def nda_problem(c) -> str | None:
         if c["is_synthetic"]:
             return None
+        if not config.real_uploads_open(cfg):
+            return "This site isn't taking documents right now. Please don't send anything yet; your Tieout contact will let you know."
         if store.engagement(conn, c["id"]).get("nda_signed_on"):
             return None
         return ("Before you upload anything, we sign a confidentiality agreement (an NDA) with you. "

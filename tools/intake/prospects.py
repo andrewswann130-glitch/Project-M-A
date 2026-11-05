@@ -88,8 +88,8 @@ def register(app, conn, cfg, leads, admin_ok):
         """Why this inquiry can't get a room yet, if it can't."""
         if row["stage"] not in ROOM_STAGES:
             return "Qualify the inquiry before creating a room."
-        if not row["is_test"] and (cfg.demo_mode or not config.must_be_strict(cfg) or config.deployment_problems(cfg)):
-            return ("Real records can't be onboarded here. This needs the real-client deployment, passing its startup checks "
+        if not row["is_test"] and (cfg.demo_mode or cfg.deployment != "real-client" or not config.must_be_strict(cfg) or not config.accounts_open(cfg)):
+            return ("Real records can't be onboarded here. This needs the real-client deployment, open under its checks "
                     "(docs/runbook-real-client.md).")
         return None
 

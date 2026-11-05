@@ -305,11 +305,19 @@ def test_5_uploads():
           gone["purged_at"] and not gone["stored_path"] and ob.get(f"/portal/files/{old['id']}").status_code == 404)
     oc, cc = w["owner_c"], w["c"]
     t = _up(oc, [(io.BytesIO(PDF), "pl.pdf")]).get_data(as_text=True)
-    check("5i. NDA gate: a real room refuses uploads until an NDA is recorded, and says why",
-          not portal_db.files(conn, cc["id"]) and "confidentiality agreement" in t)
-    store.save_engagement(conn, cc["id"], "setup", "2026-09-30", "Owner C", None, None)
-    _up(oc, [(io.BytesIO(PDF), "pl.pdf")])
-    check("5j. after the NDA date is recorded the same upload goes through", len(portal_db.files(conn, cc["id"])) == 1)
+    check("5i-0. this demo refuses a real room's upload, whatever the NDA says",
+          not portal_db.files(conn, cc["id"]) and "taking documents" in t)
+    closed = config.real_uploads_open
+    config.real_uploads_open = lambda _cfg: True      # the same rules on a server that is open for real records
+    try:
+        t = _up(oc, [(io.BytesIO(PDF), "pl.pdf")]).get_data(as_text=True)
+        check("5i. NDA gate: a real room refuses uploads until an NDA is recorded, and says why",
+              not portal_db.files(conn, cc["id"]) and "confidentiality agreement" in t)
+        store.save_engagement(conn, cc["id"], "setup", "2026-09-30", "Owner C", None, None)
+        _up(oc, [(io.BytesIO(PDF), "pl.pdf")])
+        check("5j. after the NDA date is recorded the same upload goes through", len(portal_db.files(conn, cc["id"])) == 1)
+    finally:
+        config.real_uploads_open = closed
     check("5k. uploads are never served as static files", w["app"].test_client().get(
         f"/uploads/{w['b']['uid']}/{new['id']}").status_code == 404 and "static" not in w["app"].view_functions)
 

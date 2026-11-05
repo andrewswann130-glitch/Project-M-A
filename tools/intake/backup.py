@@ -129,14 +129,49 @@ def verify(data_dir: Path) -> dict:
     return {"ok": not problems, "problems": problems, "counts": counts, "files_verified": checked}
 
 
+def init_storage(data_dir: Path, deployment: str) -> Path:
+    """Mark this folder as the confirmed persistent storage. Run once, after checking the disk is mounted.
+    A marker that later goes missing means the disk isn't attached, and accounts and uploads close."""
+    from . import config
+    data_dir = Path(data_dir)
+    data_dir.mkdir(parents=True, exist_ok=True)
+    marker = data_dir / config.STORAGE_MARKER
+    if marker.exists():
+        raise BackupError(f"{marker} already exists; this storage has already been confirmed.")
+    marker.write_text(json.dumps({"deployment": deployment, "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}))
+    return marker
+
+
+def prove_restore(data_dir: Path, work_dir: Path | None = None) -> dict:
+    """Back up, restore into an isolated folder, verify, delete the copy, and record the result in DATA_DIR."""
+    from . import config
+    data_dir = Path(data_dir)
+    with tempfile.TemporaryDirectory(dir=work_dir) as tmp:
+        tmp = Path(tmp)
+        result = restore(create(data_dir, tmp / "archives"), tmp / "restored")
+    proof = {"ok": result["ok"], "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+             "files_verified": result["files_verified"], "counts": result["counts"], "problems": result["problems"]}
+    (data_dir / config.RESTORE_PROOF).write_text(json.dumps(proof, indent=1))
+    return proof
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="intake.backup", description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("create"); c.add_argument("--data-dir", required=True); c.add_argument("--out", required=True)
     r = sub.add_parser("restore"); r.add_argument("--archive", required=True); r.add_argument("--target", required=True)
     v = sub.add_parser("verify"); v.add_argument("--data-dir", required=True)
+    i = sub.add_parser("init-storage"); i.add_argument("--data-dir", required=True); i.add_argument("--deployment", required=True, choices=("staging", "real-client"))
+    pr = sub.add_parser("prove-restore"); pr.add_argument("--data-dir", required=True); pr.add_argument("--work-dir")
     a = ap.parse_args(argv)
     try:
+        if a.cmd == "init-storage":
+            print(init_storage(Path(a.data_dir), a.deployment))
+            return 0
+        if a.cmd == "prove-restore":
+            result = prove_restore(Path(a.data_dir), Path(a.work_dir) if a.work_dir else None)
+            print(json.dumps(result, indent=1))
+            return 0 if result["ok"] else 1
         if a.cmd == "create":
             print(create(Path(a.data_dir), Path(a.out)))
             return 0
