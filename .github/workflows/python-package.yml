@@ -1,5 +1,6 @@
-# Lint and test on every push and pull request. Render waits for this to pass before it deploys
-# main (render.yaml: autoDeployTrigger: checksPass), so a red X here means no deploy.
+# Lint and test on every pull request and push to main, every Monday, and on demand. These run on GitHub, not a laptop.
+# A red X here does NOT stop a deploy today: on 2026-11-05 the live service updated while this was still running.
+# See docs/client-ready-handoff.md until the setting on the Render service is confirmed.
 #
 # Started from GitHub's "Python package" template (Sept 30). Changed: one Python version, the
 # one Render runs (.python-version), instead of 3.9-3.11; the template's 3.9 job could never pass
@@ -12,6 +13,9 @@ on:
     branches: [ "main" ]
   pull_request:
     branches: [ "main" ]
+  schedule:
+    - cron: "0 12 * * 1"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -47,13 +51,15 @@ jobs:
         flake8 . --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
     - name: Test with pytest
       env:
+        TIEOUT_KEEP_SCREENS: "1"         # screenshots of the client flows, kept below
         TIEOUT_REQUIRE_BROWSER: "1"      # a missing or broken browser fails the run; it never skips
       run: |
-        python -m pytest tools/tests -q
-    - name: Keep browser screenshots and traces from a failed run (synthetic data only)
-      if: failure()
+        python -m pytest tools/tests -q -rfEs --junitxml=test-artifacts/results.xml
+    - name: Keep results, screenshots and traces (synthetic data only)
+      if: always()
       uses: actions/upload-artifact@v4
       with:
-        name: browser-failures
+        name: test-evidence
         path: test-artifacts/
-        if-no-files-found: ignore
+        retention-days: 30
+        if-no-files-found: warn

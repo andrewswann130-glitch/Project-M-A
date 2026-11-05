@@ -43,6 +43,7 @@ def owner_threads(conn, cid: int) -> tuple[list[dict], list[dict]]:
 
 
 def register(app, conn, cfg, helpers):
+    from . import staff_ops
     load, as_of_date = helpers["load"], helpers["as_of_date"]
 
     def who():
@@ -76,15 +77,13 @@ def register(app, conn, cfg, helpers):
         if "@" not in email or not name:
             flash("An invite needs the owner's name and email.")
             return redirect(url_for("client_admin", cid=cid))
-        if portal_db.user_by_email(conn, email):
-            flash("That email already has an account. Invites can't be used to take over an existing login.")
+        refusal = staff_ops.invite_refusal(conn, cfg, c, email)
+        if refusal:
+            flash(refusal)
             return redirect(url_for("client_admin", cid=cid))
-        token = portal_db.create_invite(conn, cid, email, name, who())
-        link = url_for("accept_invite", token=token, _external=True)
-        session["invite_link"] = link          # shown once, on the next page; only its hash is stored
-        notify.send(conn, "invite", email, "Your Tieout portal invitation",
-                    f"Hello {name},\n\nTieout has set up a private portal for {c['name']}. Use this link within 7 days "
-                    f"to choose your password:\n\n{link}\n\nThe Tieout team", cid)
+        link = staff_ops.issue_invite(conn, cfg, cid, email, name, who(), request.url_root, lambda t: url_for("accept_invite", token=t))
+        if notify.transport(cfg).name == "outbox":
+            session["invite_link"] = link      # no mail provider here to carry it. Shown once; only its hash is stored
         store.log(conn, who(), "invite created", cid, detail=f"{name} <{email}>")
         return redirect(url_for("client_admin", cid=cid))
 
@@ -201,7 +200,7 @@ def register(app, conn, cfg, helpers):
             flash("Write the question the way the owner should read it before sending.")
             return redirect(url_for("requests", cid=cid))
         rid = portal_db.send_request(conn, cid, key, text, who(), request.form.get("source") or "auto")
-        notify.new_request(conn, c, text)
+        notify.new_request(conn, c, dedupe=f"request:{rid}")
         store.log(conn, who(), "request sent to owner", cid, detail=text[:200])
         return redirect(url_for("requests", cid=cid) + f"#q{rid}")
 
@@ -255,7 +254,7 @@ def register(app, conn, cfg, helpers):
             path = uploads.store_bytes(cfg.data_dir, c["uid"] + "_releases", _uuid.uuid4().hex, data)
         rid = portal_db.add_release(conn, cid, kind, RELEASE_KINDS[kind], path, who())
         rel = portal_db.release(conn, rid)
-        notify.released(conn, c, rel["title"])
+        notify.released(conn, c, dedupe=f"release:{rel['id']}")
         store.log(conn, who(), "release", cid, detail=rel["title"])
         flash(f"Released {rel['title']} to the owner.")
         return redirect(url_for("releases_admin", cid=cid))

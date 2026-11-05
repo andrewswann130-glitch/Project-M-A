@@ -69,8 +69,9 @@ def register(app, conn, cfg, leads, admin_ok):
         """Who is looking. Owners never get in; a demo staff login can't see real people."""
         admin = admin_ok()
         staff = current_user.is_authenticated and current_user.is_staff
-        if not staff and not admin or (request.args.get("admin") and not admin and cfg.admin_password):
-            if cfg.admin_password:
+        basic = cfg.admin_password and not config.must_be_strict(cfg)
+        if not staff and not admin or (request.args.get("admin") and not admin and basic):
+            if basic:
                 return Response("Sign in to see inquiries.", 401, {"WWW-Authenticate": 'Basic realm="Tieout admin", charset="UTF-8"'})
             return redirect(url_for("login", next=request.path))
         return {"who": current_user.name if staff else "Admin", "real": admin or not cfg.demo_mode, "admin": admin}
@@ -88,8 +89,8 @@ def register(app, conn, cfg, leads, admin_ok):
         """Why this inquiry can't get a room yet, if it can't."""
         if row["stage"] not in ROOM_STAGES:
             return "Qualify the inquiry before creating a room."
-        if not row["is_test"] and (cfg.demo_mode or not config.must_be_strict(cfg) or config.deployment_problems(cfg)):
-            return ("Real records can't be onboarded here. This needs the real-client deployment, passing its startup checks "
+        if not row["is_test"] and (cfg.demo_mode or cfg.deployment != "real-client" or not config.must_be_strict(cfg) or not config.accounts_open(cfg)):
+            return ("Real records can't be onboarded here. This needs the real-client deployment, open under its checks "
                     "(docs/runbook-real-client.md).")
         return None
 

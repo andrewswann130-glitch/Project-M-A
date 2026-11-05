@@ -21,8 +21,15 @@ DOC_TYPES = {
     "payroll": "Payroll",
     "lease": "Lease",
     "contract": "Contract",
+    "debt_schedule": "Debt schedule",
     "other": "Unclassified",
 }
+
+# Files made from the owner portal's templates (owner_templates.py) say what they are on their first
+# lines, e.g. "TIEOUT TEMPLATE payroll v1 years 2025". No guessing needed. debt_schedule is only ever
+# set this way (or by a person relabeling a file), so no file that was classified before changes type.
+TEMPLATE_TYPES = {"customer_revenue": "customer_list", "payroll": "payroll", "debt_equipment": "debt_schedule"}
+TEMPLATE_RE = re.compile(r"^TIEOUT TEMPLATE ([a-z_]+) v\d+(?: years((?: 20\d{2})+))?\s*$", re.M)
 
 # (phrase, weight). Phrases are matched case-insensitively.
 # Heavy weights go to phrases that basically only appear in that kind of document.
@@ -188,7 +195,18 @@ def _lease_end(text: str) -> str | None:
     return None
 
 
+def _from_template(text: str) -> Classified | None:
+    m = TEMPLATE_RE.search(text)        # whole text: in an Excel file the marker sheet comes last
+    if not m or m.group(1) not in TEMPLATE_TYPES:
+        return None
+    years = sorted(int(y) for y in (m.group(2) or "").split())
+    return Classified(TEMPLATE_TYPES[m.group(1)], "high", "Filled in from the Tieout portal template", years)
+
+
 def classify(name: str, text: str) -> Classified:
+    made = _from_template(text)
+    if made:
+        return made
     scores, hits = _score(name, text)
     ranked = sorted(scores.items(), key=lambda kv: kv[1], reverse=True)
     (best, top), (_, second) = ranked[0], ranked[1]

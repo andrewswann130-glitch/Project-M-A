@@ -10,12 +10,13 @@ Rules this file keeps:
 from __future__ import annotations
 
 import os
+import re
 from datetime import datetime, timezone
 
 from flask import Response, abort, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user
 
-from . import auth, notify, pipeline, portal_db, store, uploads
+from . import auth, config, notify, onboarding, owner_templates, pipeline, portal_db, store, uploads
 from .auth import access
 
 FOLDER_NAMES = {"2.1": "Financial statements", "2.2": "Tax returns", "2.3": "Bank statements", "2.4": "Customers",
@@ -45,17 +46,21 @@ def _date(ts: str | None) -> str:
 
 def owner_file(f: dict) -> dict:
     return {"id": f["id"], "name": f["original_name"], "year": f["year"], "uploaded": _date(f["uploaded_at"]),
-            "version": f["version"], "size_kb": round(f["bytes"] / 1024)}
+            "version": f["version"], "size_kb": round(f["bytes"] / 1024), "replace_reason": f.get("replace_reason"),
+            "processing": "We couldn't read this file automatically, so a person will look at it." if f.get("processing_error")
+            else "Uploaded and read. A person at Tieout checks it next."}
 
 
 def owner_items(conn, cid: int) -> list[dict]:
     files = portal_db.files(conn, cid)
+    fills = [(t.checklist_words, t.key) for t in owner_templates.all_templates().values() if t.checklist_words]
     out = []
     for i in portal_db.checklist(conn, cid):
         words, tone = STATUS_WORDS[i["status"]]
         out.append({"id": i["id"], "folder": i["folder"], "folder_name": FOLDER_NAMES.get(i["folder"], "Other"),
                     "label": i["label"], "help": i["help"], "status": i["status"], "status_words": words, "tone": tone,
                     "reason": i["client_reason"] if i["status"] == "needs_replacement" else None,
+                    "template": next((k for w, k in fills if w in i["label"].lower()), None),
                     "files": [owner_file(f) for f in files if f["item_id"] == i["id"]]})
     return out
 
@@ -127,6 +132,7 @@ def register(app, conn, cfg):
 
     def ctx(active: str, **extra):
         c = room()
+        extra.setdefault("unread", portal_db.unread_requests(conn, current_user.id, c["id"]) if current_user.is_owner else set())
         extra.setdefault("questions_waiting", sum(r["status"] in ("sent", "open") for r in portal_db.sent_requests(conn, c["id"])))
         return dict(room={"name": c["name"], "synthetic": bool(c["is_synthetic"])}, active=active,
                     viewing_as=current_user.is_staff, contact=contact(), demo_mode=cfg.demo_mode,
@@ -138,10 +144,40 @@ def register(app, conn, cfg):
     def nda_problem(c) -> str | None:
         if c["is_synthetic"]:
             return None
+        if not config.real_uploads_open(cfg):
+            return "This site isn't taking documents right now. Please don't send anything yet; your Tieout contact will let you know."
         if store.engagement(conn, c["id"]).get("nda_signed_on"):
             return None
         return ("Before you upload anything, we sign a confidentiality agreement (an NDA) with you. "
                 "Once it's signed and we've recorded it, this page will accept your files.")
+
+    def save_upload(c, name, data, mime, item, year, replace, action="owner upload", reason=None) -> str:
+        """Keep the original, make the redacted copy, file it under its checklist item. Returns the file id."""
+        import uuid as _uuid
+        path = uploads.store_bytes(cfg.data_dir, c["uid"], _uuid.uuid4().hex, data)
+        doc_id, unread = None, None
+        try:
+            doc_id = pipeline.process(conn, c["id"], name, data, who(), use_ai=False)
+        except Exception as exc:  # noqa: BLE001  the original is safe; a file we can't read must not lose the upload
+            conn.rollback()
+            unread = type(exc).__name__
+        if doc_id and not conn.execute("SELECT redacted_text FROM documents WHERE id=?", (doc_id,)).fetchone()[0]:
+            unread = "no readable text"        # kept, and a person looks: a photo of a page, for example
+        fid = portal_db.add_file(conn, client_id=c["id"], item_id=item, year=year, original_name=name,
+                                 stored_path=path, sha256=uploads.sha256(data), bytes=len(data), mime=mime, document_id=doc_id,
+                                 uploaded_by=who(), version=(replace["version"] + 1) if replace else 1,
+                                 replaces_id=replace["id"] if replace else None)
+        conn.execute("UPDATE documents SET owner_file_id=? WHERE id=?", (fid, doc_id))
+        conn.execute("UPDATE owner_files SET processing_error=?, replace_reason=? WHERE id=?", (unread, reason, fid))
+        conn.commit()
+        if replace:
+            portal_db.supersede(conn, replace["id"])
+        if item:
+            it = portal_db.checklist_item(conn, item)
+            if it["status"] in ("requested", "needs_replacement"):
+                portal_db.set_item_status(conn, item, "uploaded", who())
+        store.log(conn, who(), action, c["id"], doc_id, f"{name} ({len(data):,} bytes)")
+        return fid
 
     @app.get("/portal")
     @access("owner")
@@ -151,7 +187,11 @@ def register(app, conn, cfg):
         nxt = [i for i in items if i["status"] in ("needs_replacement", "requested")]
         nxt.sort(key=lambda i: i["status"] != "needs_replacement")
         qs = owner_questions(conn, c["id"])
+        # View as client shows what the room's owner sees, so it reads the owner's state, never the staff member's.
+        holder = portal_db.user_by_id(conn, current_user.id) if current_user.is_owner else next(iter(portal_db.owners(conn, c["id"])), {})
+        onboard = onboarding.steps(conn, {"email_verified_at": holder.get("email_verified_at") or holder.get("created_at") or c["created_at"], "client_id": c["id"]})
         return render_template("portal/home.html", **ctx("home", items=items, progress=owner_progress(items),
+                               onboard=onboard, stage=onboarding.stage(conn, c["id"]), agreement_needed=not c["is_synthetic"] and not store.engagement(conn, c["id"]).get("nda_signed_on"),
                                next_items=nxt[:4], n_next=len(nxt), questions_waiting=sum(q["waiting"] for q in qs),
                                reports=owner_releases(conn, c["id"]), activity=owner_activity(conn, c["id"])))
 
@@ -230,31 +270,18 @@ def register(app, conn, cfg):
                 item = replace["item_id"]
             year = request.form.get(f"year_{n}", type=int) or request.form.get("year", type=int)
             year = year if year and 1990 <= year <= 2100 else None
-            import uuid as _uuid
-            fid_hint = _uuid.uuid4().hex
-            path = uploads.store_bytes(cfg.data_dir, c["uid"], fid_hint, data)
-            doc_id = pipeline.process(conn, c["id"], name, data, who(), use_ai=False)
-            fid = portal_db.add_file(conn, client_id=c["id"], item_id=item, year=year, original_name=name,
-                                     stored_path=path, sha256=sha, bytes=len(data), mime=mime, document_id=doc_id,
-                                     uploaded_by=who(), version=(replace["version"] + 1) if replace else 1,
-                                     replaces_id=replace["id"] if replace else None)
-            conn.execute("UPDATE documents SET owner_file_id=? WHERE id=?", (fid, doc_id))
-            conn.commit()
-            if replace:
-                portal_db.supersede(conn, replace["id"])
-                replace = None              # only the first file replaces
-            if item:
-                it = portal_db.checklist_item(conn, item)
-                if it["status"] in ("requested", "needs_replacement"):
-                    portal_db.set_item_status(conn, item, "uploaded", who())
-            store.log(conn, who(), "owner upload", c["id"], doc_id, f"{name} ({len(data):,} bytes)")
+            save_upload(c, name, data, mime, item, year, replace, reason=(request.form.get("replace_reason") or "").strip()[:300] or None if replace else None)
+            replace = None                  # only the first file replaces
             ok.append(name)
         if ok:
             notify.new_upload(conn, c, who(), ok)
-            flash(f"Thank you. We received {len(ok)} file{'s' if len(ok) != 1 else ''}: " + ", ".join(ok) + ".")
+            flash(f"Thank you. We received {len(ok)} file{'s' if len(ok) != 1 else ''}: " + ", ".join(ok) + ". A person at Tieout checks each one next.")
         for p in problems:
             flash(p)
-        return redirect(url_for("portal_documents"))
+        target = url_for("portal_documents")
+        if request.headers.get("X-Upload-Progress"):      # the page's script follows this itself, so the messages above aren't used up
+            return jsonify({"redirect": target})
+        return redirect(target)
 
     def _my_file(fid):
         c = room()
@@ -310,6 +337,8 @@ def register(app, conn, cfg):
         q = next((q for q in owner_questions(conn, c["id"]) if q["id"] == rid), None)
         if not q:
             abort(404)
+        if current_user.is_owner:                   # a staff member viewing as the client must not change anything
+            portal_db.mark_read(conn, current_user.id, rid)
         return render_template("portal/question.html", **ctx("questions", q=q, accept=uploads.ACCEPT_ATTR))
 
     @app.post("/portal/questions/<int:rid>")
@@ -346,6 +375,7 @@ def register(app, conn, cfg):
         conn.execute("UPDATE requests SET status='received', who=?, at=? WHERE id=?", (who(), portal_db.now(), rid))
         conn.commit()
         store.log(conn, who(), "owner answer", c["id"], detail=f"question {rid}")
+        notify.new_answer(conn, c)
         flash("Thank you. Your answer was sent to Tieout.")
         return redirect(url_for("portal_question", rid=rid))
 
@@ -424,6 +454,199 @@ def register(app, conn, cfg):
                                      "owner", who(), evidence_doc_id=evidence_doc)
         flash("Thank you. We'll review it." if added else "You already proposed an expense with that name for that year.")
         return redirect(url_for("portal_addbacks"))
+
+    # -------- templates: a simple table (or the same thing in Excel) for records owners keep in scattered places
+    def template_or_404(kind):
+        t = owner_templates.get(kind)
+        if not t:
+            abort(404)
+        return t
+
+    def template_item(c, t):
+        """The checklist item this template fills, if the room's checklist still has one."""
+        if not t.checklist_words:
+            return None
+        return next((i for i in portal_db.checklist(conn, c["id"]) if t.checklist_words in i["label"].lower()), None)
+
+    def template_blocked(c, t):
+        # Templates that become documents wait for the NDA, like uploads. Personal expenses don't, like
+        # the Personal expenses form.
+        return nda_problem(c) if t.doc_type else None
+
+    def form_rows(t) -> dict:
+        """The table's inputs are named section.row.column; rows come back in order, blank ones dropped."""
+        by = {}
+        for k, v in request.form.items():
+            m = re.fullmatch(r"([a-z_]+)\.(\d{1,3})\.([a-z_0-9]+)", k)
+            if m:
+                by.setdefault(m.group(1), {}).setdefault(int(m.group(2)), {})[m.group(3)] = v
+        return owner_templates.tidy(t, {sec: [r for _, r in sorted(rows.items())] for sec, rows in by.items()})
+
+    def template_page(c, t, data, problems=(), status=200):
+        draft = portal_db.template_draft(conn, c["id"], t.key)
+        sent = portal_db.file(conn, draft["sent_file_id"]) if draft and draft["sent_file_id"] else None
+        secs = {s.key: s for s in t.sections}
+        listed = []
+        for p in problems:
+            s = secs[p.section]
+            where = f"{s.title}, row {p.row + 1}" if len(t.sections) > 1 else f"Row {p.row + 1}"
+            label = next(col.label for col in s.cols if col.key == p.col)
+            listed.append(f"{where}, {label}: {p.message}.")
+        return render_template("portal/template.html", **ctx(
+            "template", t=t, data=data, bad={(p.section, p.row, p.col): p.message for p in problems}, problems=listed,
+            totals=owner_templates.totals(t, data), show=owner_templates.show, blocked=template_blocked(c, t),
+            saved_on=_date(draft["updated_at"]) if draft and owner_templates.row_count(draft["data"]) else "",
+            sent_on=_date(draft["sent_at"]) if draft and draft["sent_at"] else "",
+            sent_file=owner_file(sent) if sent and not (sent["withdrawn_at"] or sent["purged_at"]) else None)), status
+
+    @app.get("/portal/templates")
+    @access("owner")
+    def portal_templates():
+        c = room()
+        drafts = portal_db.template_drafts(conn, c["id"])
+        cards = []
+        for t in owner_templates.all_templates().values():
+            d = drafts.get(t.key)
+            n = owner_templates.row_count(d["data"]) if d else 0
+            if d and d["sent_at"] and d["sent_at"] >= d["updated_at"]:
+                state = (f"Sent {_date(d['sent_at'])}", "ok")
+            elif n and d["sent_at"]:
+                state = (f"Changed since you sent it on {_date(d['sent_at'])}", "wait")
+            elif n:
+                state = (f"Started: {n} row{'s' if n != 1 else ''} saved", "wait")
+            else:
+                state = ("Not started", "todo")
+            cards.append({"key": t.key, "title": t.title, "short": t.short, "state": state[0], "tone": state[1]})
+        return render_template("portal/templates.html", **ctx("templates", cards=cards))
+
+    @app.get("/portal/templates/<kind>")
+    @access("owner")
+    def portal_template(kind):
+        c = room()
+        t = template_or_404(kind)
+        d = portal_db.template_draft(conn, c["id"], t.key)
+        return template_page(c, t, owner_templates.tidy(t, d["data"] if d else None))
+
+    @app.post("/portal/templates/<kind>")
+    @access("owner")
+    def portal_template_post(kind):
+        c = room()
+        t = template_or_404(kind)
+        action = request.form.get("action", "save")
+        blocked = template_blocked(c, t)
+        if blocked:
+            if action == "autosave":
+                return jsonify({"saved": False}), 403
+            flash(blocked)
+            return redirect(url_for("portal_template", kind=t.key))
+        data = form_rows(t)
+        portal_db.save_template_draft(conn, c["id"], t.key, data, who())
+        if action == "autosave":
+            return jsonify({"saved": True})
+        if action != "send":
+            flash("Saved. You can come back and finish it any time.")
+            return redirect(url_for("portal_template", kind=t.key))
+        if not owner_templates.row_count(data):
+            flash("Add at least one row before sending.")
+            return redirect(url_for("portal_template", kind=t.key))
+        problems = owner_templates.check(t, data)
+        if problems:
+            return template_page(c, t, data, problems, status=422)
+        if t.doc_type is None:
+            return send_expenses(c, t, data)
+        return send_template_document(c, t, data)
+
+    def send_expenses(c, t, data):
+        """Each row becomes an owner-proposed add-back, exactly as if sent from the Personal expenses form."""
+        sec = t.sections[0]
+        cols = {col.key: col for col in sec.cols}
+        added = repeated = 0
+        for r in data[sec.key]:
+            new = store.add_adjustment(conn, c["id"], owner_templates.value(cols["year"], r["year"]), r["label"],
+                                       owner_templates.value(cols["amount"], r["amount"]),
+                                       "Owner-proposed. Needs supporting documents and a decision.",
+                                       f"Owner explanation: {r['why'] or '(none given)'}\nFrom the personal expenses table\n"
+                                       f"Proposed by {who()}", "owner", who())
+            added += new
+            repeated += not new
+        # Sent rows now live in `adjustments`; keeping them in the draft too would be a second copy.
+        portal_db.save_template_draft(conn, c["id"], t.key, owner_templates.blank_data(t), who())
+        portal_db.mark_template_sent(conn, c["id"], t.key, None)
+        store.log(conn, who(), "owner template", c["id"], detail=f"{t.title}: {added} sent, {repeated} already proposed")
+        msg = f"Thank you. We received {added} expense{'s' if added != 1 else ''}; they're listed below." if added else ""
+        if repeated:
+            msg += (f" {repeated} {'was' if repeated == 1 else 'were'} already on your list for the same year, "
+                    f"so we didn't add {'it' if repeated == 1 else 'them'} again.")
+        flash(msg.strip())
+        return redirect(url_for("portal_addbacks"))
+
+    def send_template_document(c, t, data):
+        """The rows become a CSV document, sent through the same steps as an upload."""
+        if cfg.demo_mode and len(portal_db.files(conn, c["id"], include_inactive=True)) + 1 > DEMO_FILE_CAP:
+            flash("This practice room is full. Withdraw a few files and try again.")
+            return redirect(url_for("portal_template", kind=t.key))
+        body = owner_templates.to_csv(t, data, c["name"], who(), bool(c["is_synthetic"]))
+        name, mime = uploads.check(t.filename, body)
+        if portal_db.active_duplicate(conn, c["id"], uploads.sha256(body)):
+            flash("Nothing has changed since you sent this today, so we didn't send it again.")
+            return redirect(url_for("portal_template", kind=t.key))
+        draft = portal_db.template_draft(conn, c["id"], t.key)
+        prev = portal_db.file(conn, draft["sent_file_id"]) if draft and draft["sent_file_id"] else None
+        if prev and (prev["client_id"] != c["id"] or not prev["stored_path"] or prev["withdrawn_at"] or prev["superseded_at"]):
+            prev = None
+        item = prev["item_id"] if prev else (template_item(c, t) or {}).get("id")
+        fid = save_upload(c, name, body, mime, item, t.years[0] if len(t.years) == 1 else None, prev, "owner template")
+        portal_db.mark_template_sent(conn, c["id"], t.key, fid)
+        notify.new_upload(conn, c, who(), [name])
+        flash(f"Thank you. We received your {t.title.lower()}"
+              + (", and it replaces the one you sent before." if prev else ".")
+              + " You can still change it here and send it again.")
+        return redirect(url_for("portal_template", kind=t.key))
+
+    @app.get("/portal/templates/<kind>/blank.xlsx")
+    @access("owner")
+    def portal_template_xlsx(kind):
+        t = template_or_404(kind)
+        return Response(owner_templates.to_xlsx(t), mimetype=uploads.ALLOWED[".xlsx"],
+                        headers={"Content-Disposition": f'attachment; filename="{t.title} (Tieout template).xlsx"'})
+
+    @app.post("/portal/templates/<kind>/import")
+    @access("owner")
+    def portal_template_import(kind):
+        """Read a filled-in Excel template into the table. Nothing is sent: the owner checks it first."""
+        c = room()
+        t = template_or_404(kind)
+        blocked = template_blocked(c, t)
+        if blocked:
+            flash(blocked)
+            return redirect(url_for("portal_template", kind=t.key))
+        f = request.files.get("file")
+        if not f or not f.filename:
+            flash("Please choose your filled-in Excel file.")
+            return redirect(url_for("portal_template", kind=t.key))
+        data = f.read()
+        try:
+            name, _ = uploads.check(f.filename, data)
+            if not name.lower().endswith(".xlsx"):
+                raise owner_templates.Bad(f"“{name}” isn't an Excel (.xlsx) file. Download the blank template from this "
+                                          "page, fill it in, and upload that.")
+            rows = owner_templates.from_xlsx(t, data)
+        except uploads.Rejected as exc:
+            flash(str(exc))
+            return redirect(url_for("portal_template", kind=t.key))
+        except owner_templates.Bad as exc:
+            msg = str(exc)
+            flash(msg if msg.startswith("“") else "Sorry, " + msg)
+            return redirect(url_for("portal_template", kind=t.key))
+        n = owner_templates.row_count(rows)
+        if not n:
+            flash("We didn't find any rows in that file. Type your rows under the grey example row, save the file, "
+                  "and upload it again.")
+            return redirect(url_for("portal_template", kind=t.key))
+        portal_db.save_template_draft(conn, c["id"], t.key, rows, who())
+        store.log(conn, who(), "owner template import", c["id"], detail=f"{t.title}: {n} rows from {name}")
+        flash(f"We read {n} row{'s' if n != 1 else ''} from “{name}”. Check them below, then press Send to Tieout.")
+        return redirect(url_for("portal_template", kind=t.key))
 
     # -------- released deliverables
     @app.get("/portal/reports")

@@ -1,0 +1,13 @@
+{% extends "site.html" %}
+{% block title %}{{ title }} · Tieout{% endblock %}
+{% block body %}
+<div class="narrow" style="max-width:560px">
+  <h1>{{ title }}</h1>
+  {% if ok %}
+  <form method="post" class="panel"><button type="submit" style="width:100%">{{ button }}</button></form>
+  {% else %}
+  <p class="lede">{{ bad }}</p>
+  <p><a class="btn" href="{{ url_for('login') }}">Go to sign in</a></p>
+  {% endif %}
+</div>
+{% endblock %}

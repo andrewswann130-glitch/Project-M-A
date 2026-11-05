@@ -1,0 +1,10 @@
+{% extends "site.html" %}
+{% block title %}Forgot your password · Tieout{% endblock %}
+{% block body %}
+<div class="narrow" style="max-width:560px">
+  <h1>Forgot your password?</h1>
+  {% if demo %}<p class="lede">This is the public demo, so there are no passwords to reset.</p>
+  {% else %}<p class="lede">Please ask your Tieout contact for help. This site isn't sending email right now.</p>{% endif %}
+  <p><a class="btn" href="{{ url_for('login') }}">Back to sign in</a></p>
+</div>
+{% endblock %}

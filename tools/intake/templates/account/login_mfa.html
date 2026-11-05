@@ -1,0 +1,20 @@
+{% extends "site.html" %}
+{% block title %}Two-step sign-in · Tieout{% endblock %}
+{% block body %}
+<div class="narrow" style="max-width:560px">
+  <h1>Two-step sign-in</h1>
+  {% if error %}<div class="err" role="alert">{{ error }}</div>{% endif %}
+  <form method="post" class="panel">
+    {% if use_recovery %}
+    <label for="recovery" style="margin-top:0">Recovery code</label>
+    <input type="text" id="recovery" name="recovery" required autocomplete="off" autofocus>
+    {% else %}
+    <label for="code" style="margin-top:0">The 6-digit code from your authenticator app</label>
+    <input type="text" id="code" name="code" inputmode="numeric" pattern="[0-9 ]*" maxlength="7" required autocomplete="one-time-code" autofocus>
+    {% endif %}
+    <div style="margin-top:var(--s5)"><button type="submit" style="width:100%">Continue</button></div>
+  </form>
+  <p class="note" style="margin-top:var(--s4)">{% if use_recovery %}<a href="{{ url_for('login_mfa') }}">Use a code from your app</a>{% else %}<a href="{{ url_for('login_mfa', recovery=1) }}">Lost your phone? Use a recovery code</a>{% endif %}.
+    No codes left? Your Tieout contact can reset this after checking it's you.</p>
+</div>
+{% endblock %}

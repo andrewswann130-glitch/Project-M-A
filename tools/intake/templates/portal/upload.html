@@ -6,11 +6,14 @@
   paper page is fine. If you send the same file twice, we keep one copy.</p>
 
 {% if blocked %}
-<div class="card" style="border-left:4px solid var(--brass)"><b>Not quite yet.</b><p style="margin:6px 0 0">{{ blocked }}</p>
+<div class="card attn"><b>Not quite yet.</b><p style="margin:6px 0 0">{{ blocked }}</p>
   <p class="muted" style="margin:10px 0 0">Questions? <a href="mailto:{{ contact.email }}">{{ contact.email }}</a></p></div>
 {% else %}
 <form method="post" action="{{ url_for('portal_upload_post') }}" enctype="multipart/form-data" id="up">
-  {% if replace %}<input type="hidden" name="replace" value="{{ replace.id }}">{% endif %}
+  {% if replace %}<input type="hidden" name="replace" value="{{ replace.id }}">
+  <label for="replace_reason">Why are you replacing it? <span class="hint">(optional)</span></label>
+  <input type="text" id="replace_reason" name="replace_reason" maxlength="300" placeholder="For example: the first copy was missing a page">
+  <p class="muted" style="margin:var(--s1) 0 var(--s3)">We keep the earlier version in your file's history.</p>{% endif %}
   <label class="drop" id="drop" for="files">
     <b style="font-size:19px">Tap to choose files</b><br>
     <span class="muted">or drag them here from your computer</span>
@@ -31,6 +34,10 @@
     <input type="number" name="year" id="year" min="1990" max="{{ this_year }}" placeholder="e.g. {{ this_year - 1 }}">
   </noscript>
 
+  <div id="progress" hidden style="margin-top:var(--s4)"><label for="bar">Sending your files</label>
+    <progress id="bar" max="100" value="0" style="width:100%"></progress>
+    <p class="muted" id="progress-words" role="status" style="margin:var(--s1) 0 0"></p></div>
+  <p class="err" id="up-error" role="alert" hidden></p>
   <p style="margin-top:var(--s5);display:flex;gap:var(--s2);flex-wrap:wrap"><button id="go" disabled>Send</button>
     <a class="btn quiet" href="{{ url_for('portal_documents') }}">Cancel</a></p>
 </form>
@@ -73,7 +80,28 @@
   ['dragenter', 'dragover'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add('over'); }));
   ['dragleave', 'drop'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove('over'); }));
   drop.addEventListener('drop', ev => { input.files = ev.dataTransfer.files; build(); });
-  document.getElementById('up').addEventListener('submit', () => { go.disabled = true; go.textContent = 'Sending…'; });
+  const form = document.getElementById('up'), box = document.getElementById('progress'), bar = document.getElementById('bar'),
+        words = document.getElementById('progress-words'), err = document.getElementById('up-error');
+  form.addEventListener('submit', ev => {
+    ev.preventDefault();
+    const label = go.textContent;
+    go.disabled = true; go.textContent = 'Sending…'; box.hidden = false; err.hidden = true; bar.value = 0; words.textContent = '';
+    const fail = why => { box.hidden = true; err.textContent = why; err.hidden = false; go.disabled = false; go.textContent = label; err.focus && err.focus(); };
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', form.action);
+    xhr.setRequestHeader('X-Upload-Progress', '1');
+    xhr.setRequestHeader('X-CSRF-Token', '{{ csrf_token() }}');
+    xhr.upload.onprogress = e => { if (e.lengthComputable) { bar.value = Math.round(100 * e.loaded / e.total); words.textContent = bar.value + '% sent'; } };
+    xhr.upload.onload = () => { bar.removeAttribute('value'); words.textContent = 'Sent. We are reading the files now; please keep this page open.'; };
+    xhr.onload = () => {
+      let target = null;
+      try { target = JSON.parse(xhr.responseText).redirect; } catch (e) {}
+      if (xhr.status === 200 && target) { location.href = target; return; }
+      fail(xhr.status === 413 ? 'Those files are too big together. The limit is 60 MB at once, so try fewer at a time.' : 'That upload did not finish, so please try again. Your files are still chosen. If it keeps happening, email {{ contact.email }}.');
+    };
+    xhr.onerror = () => fail('The connection dropped, so the upload did not finish. Please check your internet and try again; your files are still chosen.');
+    xhr.send(new FormData(form));
+  });
 })();
 </script>
 {% endif %}

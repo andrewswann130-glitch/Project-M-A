@@ -10,6 +10,8 @@ and portal.py turns them into owner-safe dicts (separate serializers, by design)
 from __future__ import annotations
 
 import hashlib
+import json
+import re
 import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -19,12 +21,27 @@ CREATE TABLE IF NOT EXISTS users (
     id            INTEGER PRIMARY KEY,
     email         TEXT NOT NULL UNIQUE COLLATE NOCASE,
     name          TEXT NOT NULL,
-    role          TEXT NOT NULL CHECK (role IN ('staff', 'owner')),
+    role          TEXT NOT NULL CHECK (role IN ('staff', 'owner', 'pending')),  -- pending: registered, no access to anything yet
     client_id     INTEGER REFERENCES clients(id),      -- owners only: the one room they belong to
     password_hash TEXT NOT NULL,
     active        INTEGER NOT NULL DEFAULT 1,
     created_at    TEXT NOT NULL,
     last_login    TEXT,
+    email_verified_at   TEXT,
+    session_version     INTEGER NOT NULL DEFAULT 0,    -- part of the session; raising it ends every session at once
+    password_changed_at TEXT,
+    acknowledged_at     TEXT,                          -- when they accepted the registration acknowledgments
+    disabled_at         TEXT,
+    disabled_by         TEXT,
+    approved_at         TEXT,
+    approved_by         TEXT,
+    mfa_secret_sealed   TEXT,                          -- encrypted (notify.box); never a plain secret
+    mfa_pending_sealed  TEXT,                          -- during enrollment, before the first code proves it
+    mfa_enabled_at      TEXT,
+    mfa_last_step       INTEGER,                       -- the last code's time step: a code can't be replayed
+    notify_questions    INTEGER NOT NULL DEFAULT 1,
+    notify_reports      INTEGER NOT NULL DEFAULT 1,
+    notify_staff        INTEGER NOT NULL DEFAULT 1,
     CHECK ((role = 'owner') = (client_id IS NOT NULL))
 );
 
@@ -121,7 +138,19 @@ CREATE TABLE IF NOT EXISTS outbox (
     kind       TEXT NOT NULL,
     created_at TEXT NOT NULL,
     provider   TEXT NOT NULL,
-    sent_at    TEXT
+    sent_at    TEXT,                                   -- when the provider accepted it; not delivery
+    status     TEXT NOT NULL DEFAULT 'queued',         -- notify.py lists the states
+    attempts   INTEGER NOT NULL DEFAULT 0,
+    next_attempt_at   TEXT,
+    claimed_at        TEXT,
+    accepted_at       TEXT,
+    delivered_at      TEXT,
+    failed_at         TEXT,
+    last_error        TEXT,
+    provider_ref      TEXT,
+    dedupe_key        TEXT,                            -- the same event can't queue the same address twice
+    action_sealed     TEXT,                            -- an encrypted secure link, erased once accepted
+    action_expires_at TEXT
 );
 
 CREATE TABLE IF NOT EXISTS staff_seen (
@@ -131,6 +160,56 @@ CREATE TABLE IF NOT EXISTS staff_seen (
     PRIMARY KEY (user_id, client_id)
 );
 
+-- What an owner has typed into a template table (owner_templates.py) and not yet changed since.
+-- A draft, not a record: once sent it becomes a document (owner_files + documents) or add-backs
+-- (adjustments), and those are the authoritative copies.
+CREATE TABLE IF NOT EXISTS template_drafts (
+    client_id    INTEGER NOT NULL REFERENCES clients(id),
+    kind         TEXT NOT NULL,                        -- owner_templates key, e.g. customer_revenue
+    data         TEXT NOT NULL,                        -- JSON {section: [{column: text as typed}]}
+    updated_by   TEXT NOT NULL,
+    updated_at   TEXT NOT NULL,
+    sent_at      TEXT,
+    sent_file_id TEXT REFERENCES owner_files(id),      -- the document the last send made
+    PRIMARY KEY (client_id, kind)
+);
+
+-- Single-use tokens for verifying an email, resetting a password and changing an email. Only hashes are kept.
+CREATE TABLE IF NOT EXISTS account_tokens (
+    id          INTEGER PRIMARY KEY,
+    token_hash  TEXT NOT NULL UNIQUE,
+    purpose     TEXT NOT NULL CHECK (purpose IN ('verify_email', 'reset_password', 'change_email')),
+    user_id     INTEGER NOT NULL REFERENCES users(id),
+    new_email   TEXT,                                  -- change_email only
+    created_at  TEXT NOT NULL,
+    expires_at  TEXT NOT NULL,
+    consumed_at TEXT,
+    revoked_at  TEXT
+);
+
+CREATE TABLE IF NOT EXISTS recovery_codes (
+    id         INTEGER PRIMARY KEY,
+    user_id    INTEGER NOT NULL REFERENCES users(id),
+    code_hash  TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    used_at    TEXT
+);
+
+-- Throttling that survives a restart. Keys are hashed: no email or IP address is kept here.
+CREATE TABLE IF NOT EXISTS rate_events (
+    key TEXT NOT NULL,
+    at  REAL NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS message_reads (
+    user_id    INTEGER NOT NULL REFERENCES users(id),
+    request_id INTEGER NOT NULL REFERENCES requests(id),
+    read_at    TEXT NOT NULL,
+    PRIMARY KEY (user_id, request_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_rate_key ON rate_events(key, at);
+CREATE INDEX IF NOT EXISTS idx_tokens_user ON account_tokens(user_id, purpose);
 CREATE INDEX IF NOT EXISTS idx_files_client ON owner_files(client_id);
 CREATE INDEX IF NOT EXISTS idx_msgs_req ON messages(request_id);
 """
@@ -142,6 +221,11 @@ ADDED_COLUMNS = {
     "requests":  {"sent_at": "TEXT", "client_text": "TEXT", "sent_by": "TEXT"},
     # v5: what supports an add-back, why a person accepted it, and whether it repeats another record.
     "adjustments": {"evidence_doc_id": "INTEGER", "evidence_excerpt": "TEXT", "basis": "TEXT", "duplicate_of": "INTEGER"},
+    # v6: the mail queue (notify.py), and why a file was replaced and whether it could be read.
+    "outbox": {"status": "TEXT", "attempts": "INTEGER NOT NULL DEFAULT 0", "next_attempt_at": "TEXT", "claimed_at": "TEXT",
+               "accepted_at": "TEXT", "delivered_at": "TEXT", "failed_at": "TEXT", "last_error": "TEXT", "provider_ref": "TEXT",
+               "dedupe_key": "TEXT", "action_sealed": "TEXT", "action_expires_at": "TEXT"},
+    "owner_files": {"replace_reason": "TEXT", "processing_error": "TEXT"},
 }
 
 # Default checklist for a new room: (folder, label, owner-facing help)
@@ -172,6 +256,9 @@ QUESTIONNAIRE_FIELDS = [
     ("timeline", "When would you like to sell?", "For example: within a year, in two to three years, not sure yet."),
 ]
 
+USERS_TABLE = PORTAL_SCHEMA[PORTAL_SCHEMA.index("CREATE TABLE IF NOT EXISTS users ("):PORTAL_SCHEMA.index("CREATE TABLE IF NOT EXISTS invites")].strip()
+_INVITE_LINK = re.compile(r"\S*/invite/\S+")
+
 FILE_ACTIVE = "withdrawn_at IS NULL AND superseded_at IS NULL AND purged_at IS NULL"
 
 
@@ -179,7 +266,45 @@ def now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+def _rebuild_users(conn):
+    """v6: SQLite can't change a CHECK constraint, so an older users table is rebuilt once, keeping every row.
+    Everyone already here came through staff or an invitation, so their email counts as verified."""
+    row = conn.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='users'").fetchone()
+    if not row or "'pending'" in row[0]:
+        return
+    old = [r[1] for r in conn.execute("PRAGMA table_info(users)")]
+    conn.commit()
+    conn.execute("PRAGMA foreign_keys=OFF")
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        conn.execute(USERS_TABLE.replace("CREATE TABLE IF NOT EXISTS users (", "CREATE TABLE users_v6 ("))
+        cols = ", ".join(old)
+        conn.execute(f"INSERT INTO users_v6 ({cols}, email_verified_at) SELECT {cols}, created_at FROM users")
+        conn.execute("DROP TABLE users")
+        conn.execute("ALTER TABLE users_v6 RENAME TO users")
+        broken = conn.execute("PRAGMA foreign_key_check").fetchall()
+        if broken:
+            raise RuntimeError(f"users migration would break {len(broken)} references; nothing was changed")
+        conn.execute("COMMIT")
+    except Exception:
+        conn.execute("ROLLBACK")
+        raise
+    finally:
+        conn.execute("PRAGMA foreign_keys=ON")
+
+
+def _secure_outbox(conn):
+    """v6: older rows were never sent and must stay that way once a provider exists, and their bodies may hold a
+    raw invitation link. Scrubbing removes the link, without changing what the invitation itself can do."""
+    conn.execute("UPDATE outbox SET status='not_sent' WHERE status IS NULL")
+    for rid, body in conn.execute("SELECT id, body FROM outbox WHERE body LIKE '%/invite/%'").fetchall():
+        conn.execute("UPDATE outbox SET body=? WHERE id=?", (_INVITE_LINK.sub("[secure link, removed]", body), rid))
+    conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_outbox_dedupe ON outbox(dedupe_key) WHERE dedupe_key IS NOT NULL")
+
+
 def migrate(conn):
+    # The outbox and users may predate this version: add columns before anything indexes them.
+    _rebuild_users(conn)
     conn.executescript(PORTAL_SCHEMA)
     for table, cols in ADDED_COLUMNS.items():
         have = {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
@@ -189,6 +314,7 @@ def migrate(conn):
     for (cid,) in conn.execute("SELECT id FROM clients WHERE uid IS NULL").fetchall():
         conn.execute("UPDATE clients SET uid=? WHERE id=?", (uuid.uuid4().hex, cid))
     conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_clients_uid ON clients(uid)")
+    _secure_outbox(conn)
     conn.commit()
 
 
@@ -205,8 +331,9 @@ def user_by_email(conn, email: str) -> dict | None:
 
 
 def create_user(conn, email: str, name: str, role: str, password_hash: str, client_id: int | None = None) -> int:
-    cur = conn.execute("INSERT INTO users (email, name, role, client_id, password_hash, created_at) VALUES (?,?,?,?,?,?)",
-                       (email.strip().lower(), name.strip(), role, client_id, password_hash, now()))
+    # Made by staff or the demo seed, so the address counts as checked. Public registration: accounts.create_pending.
+    cur = conn.execute("INSERT INTO users (email, name, role, client_id, password_hash, created_at, email_verified_at) VALUES (?,?,?,?,?,?,?)",
+                       (email.strip().lower(), name.strip(), role, client_id, password_hash, now(), now()))
     conn.commit()
     return cur.lastrowid
 
@@ -257,20 +384,46 @@ def use_invite(conn, inv: dict, password_hash: str) -> int:
     """Mark the invite used and create the owner account, in one transaction. The invite's
     email must not already belong to an account: an invite can never take over a login."""
     with conn:
-        n = conn.execute("UPDATE invites SET used_at=? WHERE id=? AND used_at IS NULL", (now(), inv["id"])).rowcount
+        n = conn.execute("UPDATE invites SET used_at=? WHERE id=? AND used_at IS NULL AND revoked_at IS NULL AND expires_at>?",
+                         (now(), inv["id"], now())).rowcount
         if n != 1:
             raise ValueError("invite already used")
         if user_by_email(conn, inv["email"]):
             raise ValueError("an account with this email already exists")
-        cur = conn.execute("INSERT INTO users (email, name, role, client_id, password_hash, created_at) "
-                           "VALUES (?,?,?,?,?,?)", (inv["email"], inv["name"], "owner", inv["client_id"],
-                                                    password_hash, now()))
+        # The link reached this mailbox, which is what confirming an email proves.
+        cur = conn.execute("INSERT INTO users (email, name, role, client_id, password_hash, created_at, email_verified_at, password_changed_at) "
+                           "VALUES (?,?,?,?,?,?,?,?)", (inv["email"], inv["name"], "owner", inv["client_id"],
+                                                        password_hash, now(), now(), now()))
     return cur.lastrowid
+
+
+def all_accounts(conn) -> list[dict]:
+    """For staff screens. No password hashes, secrets or sealed values."""
+    return [dict(r) for r in conn.execute(
+        "SELECT u.id, u.email, u.name, u.role, u.client_id, u.active, u.created_at, u.last_login, u.email_verified_at, u.approved_at, u.approved_by, "
+        "u.disabled_at, u.disabled_by, u.mfa_enabled_at, c.name AS room_name, c.uid AS room_uid "
+        "FROM users u LEFT JOIN clients c ON c.id=u.client_id ORDER BY u.role='pending' DESC, u.created_at DESC")]
 
 
 def invites(conn, client_id: int) -> list[dict]:
     return [dict(r) for r in conn.execute("SELECT id, email, name, created_by, created_at, expires_at, used_at, revoked_at "
                                           "FROM invites WHERE client_id=? ORDER BY id DESC", (client_id,))]
+
+
+def mark_read(conn, user_id: int, request_id: int):
+    conn.execute("INSERT OR REPLACE INTO message_reads VALUES (?,?,?)", (user_id, request_id, now()))
+    conn.commit()
+
+
+def unread_requests(conn, user_id: int, client_id: int) -> set[int]:
+    """Questions with something from Tieout this person hasn't opened since it arrived."""
+    rows = conn.execute("""SELECT r.id FROM requests r
+        LEFT JOIN message_reads m ON m.request_id=r.id AND m.user_id=?
+        WHERE r.client_id=? AND r.sent_at IS NOT NULL AND (
+            m.read_at IS NULL OR m.read_at < r.sent_at
+            OR EXISTS (SELECT 1 FROM messages x WHERE x.request_id=r.id AND x.author_role='staff' AND x.visibility='client' AND x.created_at > m.read_at))""",
+                        (user_id, client_id))
+    return {r[0] for r in rows}
 
 
 # ---------------------------------------------------------------- checklist
@@ -381,6 +534,8 @@ def mark_purged(conn, fid: str, who: str):
     f = file(conn, fid)
     conn.execute("UPDATE owner_files SET purged_at=?, purged_by=?, stored_path=NULL, withdrawn_at=COALESCE(withdrawn_at, ?) "
                  "WHERE id=?", (now(), who, now(), fid))
+    # A file made from a template: "deleted for good" has to include the rows it was made from.
+    conn.execute("UPDATE template_drafts SET data='{}', sent_file_id=NULL, sent_at=NULL WHERE sent_file_id=?", (fid,))
     if f["document_id"]:
         conn.execute("UPDATE documents SET redacted_text='', withdrawn_at=COALESCE(withdrawn_at, ?) WHERE id=?",
                      (now(), f["document_id"]))
@@ -473,4 +628,37 @@ def seen_at(conn, user_id: int, client_id: int) -> str | None:
 def mark_seen(conn, user_id: int, client_id: int):
     conn.execute("INSERT INTO staff_seen VALUES (?,?,?) ON CONFLICT(user_id, client_id) DO UPDATE SET at=excluded.at",
                  (user_id, client_id, now()))
+    conn.commit()
+
+
+# ---------------------------------------------------------------- template drafts
+
+def template_draft(conn, client_id: int, kind: str) -> dict | None:
+    r = conn.execute("SELECT * FROM template_drafts WHERE client_id=? AND kind=?", (client_id, kind)).fetchone()
+    if not r:
+        return None
+    d = dict(r)
+    d["data"] = json.loads(d["data"])
+    return d
+
+
+def template_drafts(conn, client_id: int) -> dict[str, dict]:
+    out = {}
+    for r in conn.execute("SELECT * FROM template_drafts WHERE client_id=?", (client_id,)):
+        d = dict(r)
+        d["data"] = json.loads(d["data"])
+        out[d["kind"]] = d
+    return out
+
+
+def save_template_draft(conn, client_id: int, kind: str, data: dict, who: str):
+    conn.execute("""INSERT INTO template_drafts (client_id, kind, data, updated_by, updated_at) VALUES (?,?,?,?,?)
+                    ON CONFLICT (client_id, kind) DO UPDATE SET data=excluded.data, updated_by=excluded.updated_by,
+                    updated_at=excluded.updated_at""", (client_id, kind, json.dumps(data), who, now()))
+    conn.commit()
+
+
+def mark_template_sent(conn, client_id: int, kind: str, file_id: str | None):
+    conn.execute("UPDATE template_drafts SET sent_at=?, sent_file_id=COALESCE(?, sent_file_id) WHERE client_id=? AND kind=?",
+                 (now(), file_id, client_id, kind))
     conn.commit()

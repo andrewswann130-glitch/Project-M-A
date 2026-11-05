@@ -1,0 +1,24 @@
+{% extends "site.html" %}
+{% block title %}How we handle information · Tieout{% endblock %}
+{% block body %}
+<div class="narrow" style="max-width:680px">
+  <h1>How we handle information</h1>
+  <p class="lede">Plain facts about how this site works today. This isn't a contract; any agreement between you and Tieout is separate.</p>
+  <h2>What we keep</h2>
+  <ul><li>What you type into the readiness-check form, used only to reply to you.</li>
+    <li>Your account: name, email, a scrambled (hashed) form of your password, and when you signed in.</li>
+    <li>If you become a client: your files, your answers and messages, and a record of who opened or changed what.</li></ul>
+  <h2>Who can see it</h2>
+  <p>Your portal is open to you and the Tieout team, and nobody else's account can reach it. Registering gives no access to any workspace until a team member approves it. Nothing goes to a buyer or anyone else unless you approve it. There are no public sharing links.</p>
+  <h2>Where it's stored</h2>
+  <p>Your files and records are kept on the disk of the server that runs this site, in a folder the site doesn't serve directly; files can only be opened through a signed-in page. Identifiers such as Social Security and account numbers are hidden in the working copy we use, and your original is kept as you sent it. Connections use HTTPS. Tieout doesn't add its own file encryption on that disk, so don't treat this site as a place for anything beyond what we've asked for.</p>
+  <h2>Email</h2>
+  <p>Our emails say that something is waiting, and ask you to sign in. They don't include your figures, file names or messages. Email goes through a mail provider, which handles the address and the message.</p>
+  <h2>Automated help</h2>
+  <p>Files you send through the portal aren't sent to an AI service. If a team member adds a file directly and the site can't tell what kind of document it is, the working copy, with identifiers hidden, may be sent to an AI service (Anthropic) to suggest a type. A person accepts or rejects every add-back.</p>
+  <h2>How long we keep it</h2>
+  <p>We don't have a fixed schedule for deleting records yet. Withdrawing a file means we stop using it. To have an original permanently deleted, ask us: a team member can do that, and a record that it happened stays. Copies in backups last until those backups are removed.</p>
+  <h2>Questions</h2>
+  <p>{{ contact.name }}{% if contact.email %}: <a href="mailto:{{ contact.email }}">{{ contact.email }}</a>{% endif %}</p>
+</div>
+{% endblock %}

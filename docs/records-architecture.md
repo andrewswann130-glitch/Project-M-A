@@ -16,6 +16,12 @@ location for each type of record."
 | Team hours per business | `intake/intake.db` (table `time_entries`) | SQLite, gitignored | Time & economics page | CSV export → model Actuals tab |
 | Status of each diligence issue | `intake/intake.db` (table `issue_status`) | SQLite, gitignored | 5 Diligence issues | value, buyer summary, owner report |
 | Requests to the owner and their status | `intake/intake.db` (table `requests`) | SQLite, gitignored | 8 Requests to owner | email text, owner report |
+| Accounts, roles, approvals, session version, MFA state, notification choices | `intake/intake.db` (table `users`; secrets encrypted) | SQLite, gitignored | `accounts.py` | staff hub, onboarding |
+| Single-use account links and recovery codes | `intake/intake.db` (tables `account_tokens`, `recovery_codes`; hashes only) | SQLite, gitignored | `accounts.py` | none |
+| Every email and how far it got | `intake/intake.db` (table `outbox`; secure links encrypted, erased once accepted) | SQLite, gitignored | `notify.py` | staff hub, Client page |
+| Sign-in throttling | `intake/intake.db` (table `rate_events`; hashed keys, kept a day) | SQLite, gitignored | `auth.RateLimiter` | none |
+| Who has read which question | `intake/intake.db` (table `message_reads`) | SQLite, gitignored | owner portal | unread marks |
+| Onboarding progress | **not stored**: read from the records above each time | derived | `onboarding.py` | owner home, status page |
 | Fee, AI cost, hourly value used on the Time page | **read from** `finance/build_model.py` INPUTS | derived | `tools/intake/economics.py` | Time & economics |
 | Market & competitor evidence | `evidence/evidence.db` (table `evidence`) | SQLite | `tools/evidence_importer` only | `evidence/evidence.csv` |
 | Raw source snapshots | `evidence/sources/` | HTML/PDF/TXT as captured | importer | — |
@@ -30,6 +36,7 @@ location for each type of record."
 | Campaigns | TBD (Oct 20 milestone) | — | — | — |
 | Logins (staff and owners), one-time invitations | `intake/intake.db` (tables `users`, `invites`; passwords scrypt-hashed, invitation tokens stored only as SHA-256) | SQLite, gitignored | `flask create-staff`; invitations from the room's Client portal page | — |
 | Owner portal records: checklist, questions and threads, questionnaire, releases, outbox | `intake/intake.db` (tables `checklist_items`, `messages`, `questionnaire`, `releases`, `outbox`, `staff_seen`) | SQLite, gitignored | `tools/intake/portal.py` (owner side), `staff_portal.py` (staff side) | owner portal pages, built only from owner-safe serializers |
+| Owner template drafts (rows typed into a Templates-tab table, or read from its Excel version, not yet sent) | `intake/intake.db` (table `template_drafts`) | SQLite, gitignored | `tools/intake/portal.py` Templates tab (`owner_templates.py` defines the tables) | **a draft, not a record.** On Send, revenue by customer, payroll and debts/equipment become a CSV document (`owner_files` + `documents`, the authoritative copy); personal expenses become owner-proposed rows in `adjustments` and are cleared from the draft |
 | Original files owners upload through the portal | `DATA_DIR/uploads/<room uid>/` (bytes) + table `owner_files` (metadata, versions, withdraw/purge) | files on disk, **unencrypted for now**, never served statically | portal upload only | redacted copy in `documents` |
 | Inquiry follow-up: stage, responsible person, last contact, next action, what the prospect reported, closed reason, linked room | Same `inquiries` row (added columns), written by `tools/intake/prospects.py` | Postgres / SQLite, never committed | Staff inquiry queue (`/pipeline`) | Operating results. Onboarding milestones aren't stored here; they're read from the room's records |
 | Website inquiries (readiness-check requests; first step toward customers) | Hosted: Neon Postgres via `DATABASE_URL` (table `inquiries`). Local: `DATA_DIR/inquiries.db` | Postgres / SQLite, never committed | landing-page form only (`tools/intake/inquiries.py`) | `/admin/inquiries`, test and real shown apart |

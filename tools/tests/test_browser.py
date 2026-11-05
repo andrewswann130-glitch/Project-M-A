@@ -9,6 +9,8 @@ a broken setup must never look like a pass. On failure a screenshot and trace go
 """
 from __future__ import annotations
 
+import json
+import logging
 import os
 import re
 import sys
@@ -27,9 +29,12 @@ ARTIFACTS = REPO / "test-artifacts"
 REQUIRED = os.environ.get("TIEOUT_REQUIRE_BROWSER") == "1"
 CHANNEL = os.environ.get("TIEOUT_BROWSER_CHANNEL") or None
 WIDTHS = (1440, 1024, 768, 390)
+ACCOUNT_PW = "synthetic browser passphrase"
+SCREENS = ARTIFACTS / "client-flows" if os.environ.get("TIEOUT_KEEP_SCREENS") == "1" else None
 STAFF_PAGES = ("/overview", "", "/numbers", "/addbacks", "/issues", "/requests", "/time", "/activity", "/client",
                "/checklist", "/releases", "/about", "/summary", "/value")
-OWNER_PAGES = ("/portal", "/portal/documents", "/portal/upload", "/portal/questions", "/portal/about", "/portal/expenses", "/portal/reports")
+OWNER_PAGES = ("/portal", "/portal/documents", "/portal/upload", "/portal/questions", "/portal/about", "/portal/expenses", "/portal/reports",
+               "/portal/templates", "/portal/templates/customer_revenue", "/portal/templates/debt_equipment")
 
 # A control is unreachable when it sits past the right edge and no ancestor lets you scroll to it.
 UNREACHABLE = """() => {
@@ -88,35 +93,98 @@ def site():
     d = Path(tempfile.mkdtemp(prefix="intake_browser_"))
     cfg = config.Settings(secret_key="test-only", demo_mode=True, demo_allow_uploads=False, data_dir=d, port=0, admin_password=None,
                           database_url=None, secure_cookies=False)
+    log = _capture_server_log()
     server = make_server("127.0.0.1", 0, create_app(d / "intake.db", settings=cfg), threaded=True)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    yield {"base": f"http://127.0.0.1:{server.server_port}", "cfg": cfg}
+    yield {"base": f"http://127.0.0.1:{server.server_port}", "cfg": cfg, "log": log}
     server.shutdown()
+
+
+def _capture_server_log() -> list[str]:
+    lines: list[str] = []
+
+    class Keep(logging.Handler):
+        def emit(self, record):
+            lines.append(self.format(record))
+    logging.getLogger("werkzeug").addHandler(Keep())
+    logging.getLogger("werkzeug").setLevel(logging.INFO)
+    return lines
+
+
+@pytest.fixture(scope="module")
+def open_site():
+    """A local server that takes accounts: synthetic rooms, and email written to files instead of being sent."""
+    from werkzeug.serving import make_server
+    from intake import auth, config, portal_db, store
+    from intake.web import create_app
+    d = Path(tempfile.mkdtemp(prefix="intake_accounts_"))
+    cfg = config.Settings(secret_key="test-only", demo_mode=False, demo_allow_uploads=False, data_dir=d, port=0, admin_password=None,
+                          database_url=None, secure_cookies=False, accounts_enabled=True, mail_provider="capture", secrets_key="k" * 40)
+    app = create_app(d / "intake.db", settings=cfg)
+    conn = store.connect(d / "intake.db")
+    room = store.add_client(conn, "SYNTHETIC Browser Room", "setup")
+    portal_db.seed_checklist(conn, room, "setup")
+    portal_db.create_user(conn, "staff.b@example.test", "SYNTHETIC Staff", "staff", auth.hash_password(ACCOUNT_PW))
+    log = _capture_server_log()
+    server = make_server("127.0.0.1", 0, app, threaded=True)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield {"base": f"http://127.0.0.1:{server.server_port}", "cfg": cfg, "conn": conn, "d": d, "room": room, "log": log}
+    server.shutdown()
+    conn.close()
 
 
 @pytest.fixture
 def new_page(browser, request):
-    """Pages for this test, with a trace; kept only if the test fails."""
+    """Pages for this test, with a trace. On failure everything is kept, in its own timestamped folder, and each piece
+    is saved on its own: a screenshot that can't be taken must not cost us the trace, and nothing here hides the
+    test's original error. Timeouts are bounded, so a stall fails as a stall."""
     contexts = []
 
     def make(**kw):
         c = browser.new_context(**{"viewport": {"width": 1440, "height": 900}, **kw})
+        c.set_default_timeout(15_000)
+        c.set_default_navigation_timeout(30_000)
+        # No outside network in these checks: a slow font host can't stall a run, and pages must hold up on fallback fonts.
+        c.route(re.compile(r"^https://fonts\.(googleapis|gstatic)\.com/"), lambda r: r.abort())
         c.tracing.start(screenshots=True, snapshots=True)
+        c.diagnostics = {"console": [], "failed_requests": [], "slow_requests": []}
+        c.on("requestfinished", lambda r: c.diagnostics["slow_requests"].append((r.url, r.timing["responseEnd"]))
+             if r.timing.get("responseEnd", 0) > 3000 else None)
+        c.on("requestfailed", lambda r: None if "fonts." in r.url else c.diagnostics["failed_requests"].append((r.url, r.failure)))
         contexts.append(c)
         p = c.new_page()
         p.js_errors = []
         p.on("pageerror", lambda e: p.js_errors.append(str(e)[:200]))
+        p.on("console", lambda m: c.diagnostics["console"].append((m.type, m.text[:300])) if m.type in ("error", "warning") else None)
         return p
 
+    started = time.time()
     yield make
     failed = getattr(request.node, "call_failed", False)
+    folder = ARTIFACTS / f"{time.strftime('%Y%m%d-%H%M%S')}_{request.node.name}"
+    if failed:
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "failure.txt").write_text(f"test: {request.node.nodeid}\nseconds: {time.time() - started:.1f}\n\n"
+                                            f"{getattr(request.node, 'call_error', '')}\n", encoding="utf-8")
+        server_log = request.getfixturevalue("site").get("log") if "site" in request.fixturenames else None
+        if server_log is not None:
+            (folder / "server.log").write_text("\n".join(server_log[-300:]), encoding="utf-8")
     for n, c in enumerate(contexts):
         if failed:
-            ARTIFACTS.mkdir(exist_ok=True)
-            stem = ARTIFACTS / f"{request.node.name}_{n}"
-            for page in c.pages:
-                page.screenshot(path=str(stem) + ".png", full_page=True)
-            c.tracing.stop(path=str(stem) + ".zip")
+            for m, page in enumerate(c.pages):
+                try:
+                    (folder / f"context{n}_page{m}.url.txt").write_text(page.url, encoding="utf-8")
+                    page.screenshot(path=str(folder / f"context{n}_page{m}.png"), full_page=True, timeout=10_000)
+                except Exception as exc:  # noqa: BLE001
+                    (folder / f"context{n}_page{m}.screenshot-failed.txt").write_text(str(exc)[:1000], encoding="utf-8")
+            try:
+                (folder / f"context{n}_diagnostics.json").write_text(json.dumps(c.diagnostics, indent=1, default=str), encoding="utf-8")
+            except Exception:  # noqa: BLE001
+                pass
+            try:
+                c.tracing.stop(path=str(folder / f"context{n}_trace.zip"))
+            except Exception as exc:  # noqa: BLE001
+                (folder / f"context{n}_trace-failed.txt").write_text(str(exc)[:1000], encoding="utf-8")
         else:
             c.tracing.stop()
         c.close()
@@ -300,7 +368,7 @@ def test_owner_upload_refuses_bad_files_and_reports_duplicates(new_page, site, t
         p.goto(site["base"] + "/portal/upload")
         p.set_input_files("#files", str(path))
         p.click("#go")
-        p.wait_for_load_state()
+        p.wait_for_url("**/portal/documents")      # sends in the background, then moves on by itself
         seen.append(p.inner_text("main"))
     assert "isn't a type we can take" in seen[0]
     assert "isn't a type" not in seen[1] and good.name in seen[1]
@@ -384,6 +452,245 @@ def test_layouts_at_each_width(new_page, site):
                 if problems := _layout_problems(page):
                     bad[f"{w} {path.replace(room, 'ROOM')}"] = problems
     assert not bad, bad
+
+
+def test_templates_tables_stay_inside_the_page_at_768(new_page, site):
+    """The wide-table fix in portal.css (.sheet-wrap is position: relative): without it, hidden text in a table that
+    scrolls sideways widens the whole page. Failing on purpose was checked by removing that rule."""
+    owner = _owner(new_page, site, viewport={"width": 768, "height": 900})
+    for kind in ("customer_revenue", "payroll", "personal_expenses", "debt_equipment"):
+        assert owner.goto(f"{site['base']}/portal/templates/{kind}").status == 200, kind
+        assert owner.locator(".sheet-wrap").count() >= 1, kind
+        assert owner.evaluate(OVERFLOW) == 0, kind
+
+
+def test_the_portal_header_keeps_the_business_name_readable_on_a_phone(new_page, site):
+    """Adding Account and Help squeezed the name to one letter per line, with no overflow for the layout check to catch."""
+    owner = _owner(new_page, site, viewport={"width": 390, "height": 800})
+    owner.goto(site["base"] + "/portal")
+    assert owner.locator(".bar .biz").bounding_box()["width"] > 200
+    assert owner.evaluate(OVERFLOW) == 0
+
+
+def test_closed_account_pages_explain_themselves_on_the_demo(new_page, site):
+    p = new_page()
+    for w in WIDTHS:
+        p.set_viewport_size({"width": w, "height": 900})
+        for path in ("/register", "/forgot", "/verify/resend", "/help", "/privacy"):
+            p.goto(site["base"] + path)
+            assert not _layout_problems(p), (w, path, _layout_problems(p))
+    p.goto(site["base"] + "/register")
+    assert "public demo" in p.inner_text("main")
+    assert p.locator('input[type=password]').count() == 0
+    p.goto(site["base"] + "/login")
+    assert "new invitation" not in p.inner_text("main")   # an invitation can't recover an existing account
+
+
+def _mail_link(site, to, part):
+    """Read the link from the captured email, as the recipient would."""
+    import email
+    from email import policy
+    from intake import notify
+    notify.deliver_due(site["conn"], site["cfg"])
+    found = None
+    for f in sorted((site["d"] / "mail_capture").glob("*.eml"), key=lambda x: x.stat().st_mtime_ns):
+        m = email.message_from_bytes(f.read_bytes(), policy=policy.default)
+        hit = re.search(rf"https?://\S*?(/{part}/\S+)", m.get_body().get_content())
+        if m["To"] == to and hit:
+            found = hit.group(1)
+    assert found, f"no {part} email to {to}"
+    return found
+
+
+def _snap(page, name, width=None):
+    if SCREENS:
+        SCREENS.mkdir(parents=True, exist_ok=True)
+        page.screenshot(path=str(SCREENS / f"{name}{'_' + str(width) if width else ''}.png"), full_page=True)
+
+
+def _check_widths(page, url, name):
+    bad = {}
+    for w in WIDTHS:
+        page.set_viewport_size({"width": w, "height": 900})
+        page.goto(url)
+        if problems := _layout_problems(page):
+            bad[w] = problems
+        _snap(page, name, w if w in (1440, 390) else None)
+    page.set_viewport_size({"width": 1440, "height": 900})
+    assert not bad, (url, bad)
+
+
+def _sign_in(page, base, email, pw):
+    page.goto(base + "/login")
+    page.fill("#email", email)
+    page.fill("#password", pw)
+    page.click('form[action="/login"] button[type=submit]')
+    page.wait_for_load_state()
+
+
+def test_the_client_journey_in_a_real_browser(new_page, open_site, tmp_path):
+    from intake import portal_db, store
+    base, conn = open_site["base"], open_site["conn"]
+    email = "journey.browser@example.test"
+    p = new_page()
+
+    # Create account: errors are announced, answers are kept, and focus can reach everything.
+    p.goto(base + "/")
+    assert p.locator("a", has_text="Request a readiness check").first.is_visible()
+    p.locator("a", has_text="Create an account").first.click()
+    assert p.url.endswith("/register")
+    _check_widths(p, base + "/register", "1_create_account")
+    p.fill("#name", "SYNTHETIC Journey Owner")
+    p.fill("#email", email)
+    p.fill("#password", ACCOUNT_PW)
+    p.fill("#confirm", ACCOUNT_PW + " different")
+    p.check('input[name="ack_scope"]')
+    p.check('input[name="ack_privacy"]')
+    p.click('form button[type=submit]:has-text("Create account")')
+    assert "don't match" in p.locator('[role=alert]').inner_text()
+    assert p.input_value("#email") == email
+    p.fill("#password", ACCOUNT_PW)
+    p.fill("#confirm", ACCOUNT_PW)
+    p.check('input[name="ack_scope"]')
+    p.check('input[name="ack_privacy"]')
+    p.click('form button[type=submit]:has-text("Create account")')
+    p.wait_for_url("**/register/sent")
+    assert "If this email can be used" in p.inner_text("main")
+    _snap(p, "2_check_your_email")
+
+    # Sign in before confirming: only the status page, with a clear next step.
+    _sign_in(p, base, email, ACCOUNT_PW)
+    assert p.url.endswith("/account/status") and "confirm your email" in p.inner_text("main").lower()
+    _check_widths(p, base + "/account/status", "3_pending_unconfirmed")
+    assert p.goto(base + "/demo").status == 403
+    assert "Not available" in p.inner_text("main")
+
+    # Confirm.
+    p.goto(base + _mail_link(open_site, email, "verify"))
+    p.click('button:has-text("Confirm my email")')
+    p.wait_for_url("**/login")
+    assert "confirmed" in p.inner_text("main")
+    _sign_in(p, base, email, ACCOUNT_PW)
+    assert "looking at your request" in p.inner_text("main")
+    _check_widths(p, base + "/account/status", "4_pending_waiting_for_approval")
+    p.goto(base + "/portal")
+    assert p.url.endswith("/account/status")
+
+    # A used link says so usefully.
+    used = new_page()
+    used.goto(base + _mail_link(open_site, email, "verify"))
+    assert "already been used" in used.inner_text("main") and used.locator('a:has-text("sign in")').count()
+
+    # Staff approve from the hub.
+    staff = new_page()
+    _sign_in(staff, base, "staff.b@example.test", ACCOUNT_PW)
+    _check_widths(staff, base + "/ops", "5_staff_hub")
+    row = staff.locator("tr", has_text=email)
+    row.locator("select").select_option(store.client(conn, open_site["room"])["uid"])
+    row.locator('button:has-text("Approve")').click()
+    staff.wait_for_load_state()
+    assert "now has access" in staff.inner_text("main")
+    assert portal_db.user_by_email(conn, email)["client_id"] == open_site["room"]
+
+    # The owner's session was ended by the change of access. Signing in lands on onboarding.
+    _sign_in(p, base, email, ACCOUNT_PW)
+    assert p.url.endswith("/portal") and "Getting started" in p.inner_text("main")
+    _check_widths(p, base + "/portal", "6_owner_home_onboarding")
+
+    # Upload with progress: a refused file, then a good one; messages survive the script's redirect.
+    good, bad = tmp_path / "SYNTHETIC long profit and loss statement for fiscal year 2025 final copy.csv", tmp_path / "renamed.pdf"
+    good.write_text("Month,Revenue\nJan,100\n")
+    bad.write_bytes(b"MZ this is not a pdf")
+    p.goto(base + "/portal/upload")
+    assert "25 MB" in p.inner_text("main")
+    p.set_input_files("#files", str(bad))
+    p.locator("#go").click()
+    p.wait_for_url("**/portal/documents")
+    assert "renamed.pdf" in p.inner_text("main")
+    p.goto(base + "/portal/upload")
+    p.set_input_files("#files", str(good))
+    p.locator("#rows .item").first.wait_for()
+    p.locator("#go").click()
+    p.wait_for_url("**/portal/documents")
+    main = p.inner_text("main")
+    assert "Thank you" in main and "Uploaded and read" in main
+    _check_widths(p, base + "/portal/documents", "7_documents")
+
+    # Replace with a reason.
+    fid = portal_db.files(conn, open_site["room"])[0]["id"]
+    good2 = tmp_path / "second.csv"
+    good2.write_text("Month,Revenue\nJan,100\nFeb,200\n")
+    p.goto(f"{base}/portal/upload?replace={fid}")
+    p.fill("#replace_reason", "SYNTHETIC first copy was missing a month")
+    p.set_input_files("#files", str(good2))
+    p.locator("#go").click()
+    p.wait_for_url("**/portal/documents")
+    assert "missing a month" in p.inner_text("main") and "version 2" in p.inner_text("main")
+
+    # A released report arrives under Reports.
+    room_uid = store.client(conn, open_site["room"])["uid"]
+    staff.goto(f"{base}/demo/c/{room_uid}/releases")
+    staff.once("dialog", lambda d: d.accept())
+    with staff.expect_navigation():
+        staff.locator('form[action$="/releases"] button').first.click()
+    _check_widths(p, base + "/portal/reports", "8_reports")
+    assert portal_db.releases(conn, open_site["room"], active_only=True)
+    with p.expect_download() as dl:
+        p.locator("a.btn", has_text="Download").first.click()
+    assert dl.value.suggested_filename.endswith(".docx")
+
+    # Account settings and forgotten password: another browser's session ends, and the reset doesn't sign in.
+    _check_widths(p, base + "/account", "9_account_settings")
+    anon = new_page()
+    anon.goto(base + "/login")
+    anon.locator("a", has_text="Forgot your password?").click()
+    anon.fill("#email", email)
+    anon.click('button:has-text("Send link")')
+    assert "If that email has a Tieout account" in anon.inner_text("main")
+    anon.goto(base + _mail_link(open_site, email, "reset"))
+    _snap(anon, "10_reset_password")
+    anon.fill("#password", ACCOUNT_PW + " two")
+    anon.fill("#confirm", ACCOUNT_PW + " two")
+    anon.click('button:has-text("Change password")')
+    anon.wait_for_url("**/login")
+    assert "every device" in anon.inner_text("main")
+    p.goto(base + "/portal")
+    assert "/login" in p.url
+    _sign_in(p, base, email, ACCOUNT_PW + " two")
+    assert p.url.endswith("/portal")
+
+    # MFA setup screen shows a scannable code and works on a phone.
+    p.goto(base + "/account/mfa")
+    p.click('button:has-text("Set up an authenticator app")')
+    p.wait_for_url("**/account/mfa")
+    assert p.locator(".qr svg").count() == 1
+    _check_widths(p, base + "/account/mfa", "11_mfa_setup")
+
+    # Disable: the owner's next click lands on sign-in.
+    staff.goto(base + "/ops")
+    with staff.expect_navigation():
+        staff.locator("tr", has_text=email).locator('button:has-text("Disable")').click()
+    p.goto(base + "/portal")
+    assert "/login" in p.url
+
+
+def test_account_forms_work_from_the_keyboard_and_announce_errors(new_page, open_site):
+    p = new_page()
+    p.goto(open_site["base"] + "/register")
+    p.focus("#name")
+    seen = []
+    for _ in range(8):
+        p.keyboard.press("Tab")
+        seen.append(p.evaluate("document.activeElement.id || document.activeElement.name || document.activeElement.tagName"))
+        assert p.evaluate(FOCUS), seen[-1]
+    for field in ("email", "password", "confirm"):
+        assert field in seen
+    assert "website" not in seen                                   # the hidden field stays out of the tab order
+    p.goto(open_site["base"] + "/login")
+    p.fill("#email", "nobody@example.test")
+    p.fill("#password", "wrong wrong wrong wrong")
+    p.click('form[action="/login"] button[type=submit]')
+    assert "match" in p.locator('[role=alert]').inner_text()
 
 
 def test_keyboard_focus_is_visible(new_page, site):

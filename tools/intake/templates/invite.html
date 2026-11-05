@@ -7,6 +7,17 @@
     <h1>This link can't be used</h1>
     <p class="lede">{{ error }}</p>
     <p><a class="btn" href="{{ url_for('login') }}">Go to sign in</a></p>
+  {% elif mode == 'signin' %}
+    <h1>Sign in to accept</h1>
+    <p class="lede">You've been invited to the {{ room }} portal, and <b>{{ inv.email }}</b> already has a Tieout account. Sign in with
+      that account to accept. Your password won't change.</p>
+    <p><a class="btn" href="{{ url_for('login', next=url_for('accept_invite', token=token)) }}">Sign in</a></p>
+    <p class="note">Forgot your password? <a href="{{ url_for('forgot_password') }}">Reset it</a>, then come back to this link.</p>
+  {% elif mode == 'confirm' %}
+    <h1>Join {{ room }}?</h1>
+    <p class="lede">You're signed in as <b>{{ inv.email }}</b>. Accepting opens the {{ room }} portal to this account.</p>
+    <form method="post" class="panel"><input type="hidden" name="accept" value="1">
+      <button type="submit" style="width:100%">Accept and continue</button></form>
   {% else %}
     <h1>Welcome, {{ inv.name.split()[0] }}.</h1>
     <p class="lede">Choose a password for your {{ room }} portal. You'll sign in with
@@ -14,10 +25,10 @@
     {% if error %}<div class="err" role="alert">{{ error }}</div>{% endif %}
     <form method="post" class="panel">
       <label for="password" style="margin-top:0">Password</label>
-      <p class="note" id="pw-hint" style="margin:0 0 var(--s1)">At least 10 characters; a short sentence works well.</p>
-      <input type="password" id="password" name="password" autocomplete="new-password" required minlength="10" aria-describedby="pw-hint">
+      <p class="note" id="pw-hint" style="margin:0 0 var(--s1)">At least 15 characters; a short sentence works well.</p>
+      <input type="password" id="password" name="password" autocomplete="new-password" required minlength="15" maxlength="256" aria-describedby="pw-hint">
       <label for="confirm">Type it again</label>
-      <input type="password" id="confirm" name="confirm" autocomplete="new-password" required minlength="10">
+      <input type="password" id="confirm" name="confirm" autocomplete="new-password" required minlength="15" maxlength="256">
       <div style="margin-top:var(--s5)"><button type="submit" style="width:100%">Set password and continue</button></div>
     </form>
   {% endif %}

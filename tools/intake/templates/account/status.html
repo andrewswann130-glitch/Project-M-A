@@ -1,0 +1,15 @@
+{% extends "site.html" %}
+{% block title %}Your account · Tieout{% endblock %}
+{% block body %}
+<div class="narrow" style="max-width:560px">
+  <div class="kicker">Tieout client portal</div>
+  <h1>{% if not me_row.email_verified_at %}Please confirm your email{% else %}We're looking at your request{% endif %}</h1>
+  <p class="lede">{% if not me_row.email_verified_at %}We sent a link to <b>{{ me_row.email }}</b>.{% else %}A member of the Tieout team looks at each request, and will email you when your workspace is ready. Nothing is needed from you right now, and please don't send documents yet.{% endif %}</p>
+  {% for m in get_flashed_messages() %}<div class="notice" role="status"><span>{{ m }}</span></div>{% endfor %}
+  {% if not me_row.email_verified_at %}<form method="post" action="{{ url_for('account_resend') }}"><button class="secondary">Send the link again</button></form>{% endif %}
+  <section class="panel" style="margin-top:var(--s5)"><h2 style="margin-top:0">Getting started</h2>
+    <ol class="onboard">{% for s in steps %}<li class="{{ 'done' if s.done else ('now' if s.now else '') }}"><b>{{ s.label }}</b>{% if s.done %} <span class="sr-only">(done)</span>{% elif s.now %} <span class="sr-only">(current step)</span>{% endif %}<br><span class="note">{{ s.detail }}</span></li>{% endfor %}</ol>
+  </section>
+  <p class="note"><a href="{{ url_for('account') }}">Account settings</a> · <a href="{{ url_for('help_page') }}">Help</a></p>
+</div>
+{% endblock %}

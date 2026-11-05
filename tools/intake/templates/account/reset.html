@@ -1,0 +1,17 @@
+{% extends "site.html" %}
+{% block title %}Choose a new password · Tieout{% endblock %}
+{% block body %}
+<div class="narrow" style="max-width:560px">
+  <h1>Choose a new password</h1>
+  <p class="lede">You'll sign in with it afterward, and every device will be signed out.</p>
+  {% if error %}<div class="err" role="alert">{{ error }}</div>{% endif %}
+  <form method="post" class="panel">
+    <label for="password" style="margin-top:0">New password</label>
+    <p class="note" id="pw-hint" style="margin:0 0 var(--s1)">At least 15 characters; a short sentence works well.</p>
+    <input type="password" id="password" name="password" autocomplete="new-password" required minlength="15" maxlength="256" aria-describedby="pw-hint">
+    <label for="confirm">Type it again</label>
+    <input type="password" id="confirm" name="confirm" autocomplete="new-password" required minlength="15" maxlength="256">
+    <div style="margin-top:var(--s5)"><button type="submit" style="width:100%">Change password</button></div>
+  </form>
+</div>
+{% endblock %}

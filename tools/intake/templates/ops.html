@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Staff hub · Tieout{% endblock %}
+{% block body %}
+<div class="page-head"><h1>Staff hub</h1>
+  <div class="actions"><a class="btn secondary small" href="{{ url_for('pipeline') }}">Inquiries</a><a class="btn secondary small" href="{{ url_for('account') }}">My account</a></div></div>
+{% if demo %}<p class="notice" role="note"><span>This is the public demo: real inquiries are hidden and account actions are off.</span></p>{% endif %}
+{% if problems %}<section class="notice warn" role="note"><span><b>Not open for accounts or real records:</b>
+  <ul style="margin:var(--s1) 0 0;padding-left:18px">{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul></span></section>{% endif %}
+
+<section class="panel flush"><header><h2 style="margin:0">Accounts waiting ({{ pending|length }})</h2><span>Registering gives no access. Only your decision here does.</span></header>
+  <div class="table-scroll" tabindex="0" role="region" aria-label="Accounts waiting"><table class="schedule">
+    <thead><tr><th scope="col">Person</th><th scope="col">Email confirmed</th><th scope="col">Decision</th></tr></thead>
+    {% for a in pending %}<tr><td>{{ a.name }}<br><span class="muted">{{ a.email }}</span></td>
+      <td>{{ a.email_verified_at[:10] if a.email_verified_at else 'Not yet' }}</td>
+      <td>{% if a.email_verified_at %}<form method="post" action="{{ url_for('ops_approve', uid=a.id) }}" class="row">
+          <label class="sr-only" for="room-{{ a.id }}">Room for {{ a.name }}</label>
+          <select id="room-{{ a.id }}" name="room" required><option value="">Choose a room…</option>{% for c in rooms %}<option value="{{ c.uid }}">{{ c.name }}</option>{% endfor %}</select>
+          <button class="small">Approve and assign</button></form>{% else %}<span class="muted">Can't approve until the email is confirmed.</span>{% endif %}
+        <form method="post" action="{{ url_for('ops_disable', uid=a.id) }}" style="margin-top:var(--s1)"><button class="secondary small">Decline and disable</button></form></td></tr>
+    {% else %}<tr><td colspan="3" class="muted">Nobody is waiting.</td></tr>{% endfor %}
+  </table></div>
+</section>
+
+<div class="grid-2-1">
+  <div>
+    <section class="panel flush"><header><h2 style="margin:0">Documents to check ({{ documents|length }})</h2></header>
+      <table class="schedule"><thead><tr><th scope="col">Document</th><th scope="col">Room</th></tr></thead>
+        {% for d in documents[:15] %}<tr><td><a href="{{ url_for('client_admin', cid=d.room.id) }}">{{ d.label }}</a></td><td class="muted">{{ d.room.name }}</td></tr>
+        {% else %}<tr><td colspan="2" class="muted">Nothing waiting.</td></tr>{% endfor %}</table></section>
+    <section class="panel flush"><header><h2 style="margin:0">Answers to read ({{ unanswered|length }})</h2></header>
+      <table class="schedule"><thead><tr><th scope="col">Question</th><th scope="col">Room</th></tr></thead>
+        {% for r in unanswered[:15] %}<tr><td><a href="{{ url_for('requests', cid=r.room.id) }}#q{{ r.id }}">{{ (r.client_text or r.text or 'Question')[:90] }}</a></td><td class="muted">{{ r.room.name }}</td></tr>
+        {% else %}<tr><td colspan="2" class="muted">Nothing waiting.</td></tr>{% endfor %}</table></section>
+    <section class="panel flush"><header><h2 style="margin:0">Invitations outstanding ({{ invites|length }})</h2></header>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Invitations outstanding"><table class="schedule"><thead><tr><th scope="col">Person</th><th scope="col">Expires</th><th scope="col">Action</th></tr></thead>
+        {% for i in invites %}<tr><td>{{ i.name }}<br><span class="muted">{{ i.email }} · {{ i.room.name }}</span></td>
+          <td>{% if i.expired %}<span class="st warn">Expired {{ i.expires_at[:10] }}</span>{% else %}{{ i.expires_at[:10] }}{% endif %}</td>
+          <td class="row"><form method="post" action="{{ url_for('ops_invite_resend', iid=i.id) }}"><button class="secondary small">Send a new link</button></form>
+            <form method="post" action="{{ url_for('ops_invite_revoke', iid=i.id) }}"><button class="secondary small">Cancel</button></form></td></tr>
+        {% else %}<tr><td colspan="3" class="muted">None.</td></tr>{% endfor %}</table></div></section>
+    <section class="panel flush"><header><h2 style="margin:0">Accounts</h2></header>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Accounts"><table class="schedule"><thead><tr><th scope="col">Person</th><th scope="col">Access</th><th scope="col">Two-step</th><th scope="col">Actions</th></tr></thead>
+        {% for a in others %}<tr><td>{{ a.name }}<br><span class="muted">{{ a.email }}</span></td>
+          <td>{% if not a.active %}<span class="st warn">Disabled</span>{% elif a.role == 'staff' %}Staff{% elif a.room_name %}{{ a.room_name }}{% else %}None{% endif %}</td>
+          <td>{{ 'On' if a.mfa_enabled_at else 'Off' }}</td>
+          <td>{% if a.id != me_id %}
+            {% if a.active %}<form method="post" action="{{ url_for('ops_disable', uid=a.id) }}"><button class="secondary small">Disable</button></form>
+            <form method="post" action="{{ url_for('ops_send_reset', uid=a.id) }}"><button class="secondary small">Send password reset</button></form>
+            {% if a.mfa_enabled_at %}<form method="post" action="{{ url_for('ops_reset_mfa', uid=a.id) }}" class="row"><label class="sr-only" for="why-{{ a.id }}">How you confirmed it's {{ a.name }}</label><input type="text" id="why-{{ a.id }}" name="reason" placeholder="How you confirmed it's them" required><button class="secondary small">Reset two-step</button></form>{% endif %}
+            {% else %}<form method="post" action="{{ url_for('ops_enable', uid=a.id) }}"><button class="secondary small">Enable</button></form>{% endif %}
+          {% else %}<span class="muted">You</span>{% endif %}</td></tr>
+        {% endfor %}</table></div></section>
+  </div>
+  <div>
+    <section class="panel"><header><h2 style="margin:0">Blockers</h2></header>
+      {% for b in blockers %}<p style="margin:0 0 var(--s2)"><a href="{{ url_for('client_admin', cid=b.room.id) }}">{{ b.room.name }}</a><br><span class="muted">{{ b.text }}</span></p>{% else %}<p class="muted" style="margin:0">None found.</p>{% endfor %}</section>
+    <section class="panel"><header><h2 style="margin:0">Email that failed ({{ failed_mail|length }})</h2></header>
+      {% for m in failed_mail[:10] %}<div style="margin:0 0 var(--s2)"><b>{{ m.subject }}</b><br><span class="muted">{{ m.to_email }} · {{ m.last_error or 'No reason given' }}</span>
+        <form method="post" action="{{ url_for('ops_mail_retry', mid=m.id) }}"><button class="secondary small">Try again</button></form></div>{% else %}<p class="muted" style="margin:0">None.</p>{% endfor %}</section>
+    <section class="panel"><header><h2 style="margin:0">Inquiries to act on</h2></header>
+      {% if real_visible %}<p style="margin:0">{{ inquiries_due|length }} real{% else %}<p style="margin:0">Real inquiries hidden here{% endif %}; {{ tests_due|length }} test. <a href="{{ url_for('pipeline') }}">Open the queue</a></p></section>
+    <section class="panel"><header><h2 style="margin:0">Waiting on owners ({{ waiting|length }})</h2></header>
+      {% for r in waiting[:8] %}<p style="margin:0 0 var(--s1)"><a href="{{ url_for('requests', cid=r.room.id) }}#q{{ r.id }}">{{ r.room.name }}</a> <span class="muted">{{ r.days }} days</span></p>{% else %}<p class="muted" style="margin:0">None.</p>{% endfor %}</section>
+    <section class="panel"><header><h2 style="margin:0">Released lately</h2></header>
+      {% for r in releases %}<p style="margin:0 0 var(--s1)">{{ r.title }}<br><span class="muted">{{ r.room.name }} · {{ r.released_at[:10] }}</span></p>{% else %}<p class="muted" style="margin:0">None.</p>{% endfor %}</section>
+  </div>
+</div>
+{% endblock %}

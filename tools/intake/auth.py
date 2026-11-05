@@ -3,8 +3,9 @@
 Roles
   staff   the Tieout team: every room, every page.
   owner   one business owner: only the client portal (/portal) of their own room.
+  pending registered, with no room and no permissions: only their own account pages.
 
-Every view declares its audience with @access("public" | "staff" | "owner"). A request hook
+Every view declares its audience with @access("public" | "signed_in" | "staff" | "owner"). A request hook
 (enforce) checks the declaration before the view runs, and a view with NO declaration is refused
 (default deny), so a forgotten decorator fails closed. tools/tests/test_portal.py walks every
 registered route to prove it.
@@ -14,23 +15,47 @@ every POST, login rate limiting, and the room-ID converter that keeps numeric id
 """
 from __future__ import annotations
 
+import hashlib
 import hmac
 import re
 import secrets
+import threading
 import time
-from collections import defaultdict, deque
 from functools import wraps
+from urllib.parse import urlsplit
 
-from flask import abort, current_app, redirect, request, session, url_for
-from flask_login import AnonymousUserMixin, LoginManager, UserMixin, current_user
+from flask import abort, current_app, flash, redirect, request, session, url_for
+from flask_login import AnonymousUserMixin, LoginManager, UserMixin, current_user, logout_user
 from markupsafe import Markup
 from werkzeug.routing import BaseConverter, ValidationError
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from . import portal_db, store
 
-LEVELS = ("public", "staff", "owner", "staff_or_admin")
-MIN_PASSWORD = 10
+LEVELS = ("public", "signed_in", "staff", "owner", "staff_or_admin")
+MIN_PASSWORD = 15       # OWASP Authentication Cheat Sheet: at least 15 where MFA isn't required of everyone
+MAX_PASSWORD = 256
+FRESH_SECONDS = 15 * 60
+COMMON_PASSWORDS = {"password", "qwerty", "letmein", "welcome", "123456", "tieout", "admin", "changeme"}
+
+
+# ---------------------------------------------------------------- one shared database connection
+
+def one_request_at_a_time(wsgi_app):
+    """The app shares one SQLite connection, which can't serve two requests at once: a page and its stylesheet fetched
+    together on a threaded server were reproduced returning 500s. Production already runs one thread (render*.yaml).
+    This makes the same thing true on any server, including Flask's own, which is threaded by default."""
+    lock = threading.Lock()
+
+    def serve(environ, start_response):
+        with lock:
+            result = wsgi_app(environ, start_response)
+            try:
+                return [b"".join(result)]
+            finally:
+                if hasattr(result, "close"):
+                    result.close()
+    return serve
 
 
 # ---------------------------------------------------------------- the declaration
@@ -66,6 +91,15 @@ class User(UserMixin):
         self.name = row["name"]
         self.role = row["role"]
         self.client_id = row["client_id"]
+        self.session_version = row.get("session_version", 0)
+
+    def get_id(self):
+        # Carries the version: raising it in the database ends every session for this account at once.
+        return f"{self.id}:{self.session_version}"
+
+    @property
+    def is_pending(self):
+        return self.role == "pending"
 
     @property
     def is_staff(self):
@@ -82,18 +116,33 @@ class Anonymous(AnonymousUserMixin):
     client_id = None
     is_staff = False
     is_owner = False
+    is_pending = False
 
 
 def hash_password(pw: str) -> str:
     return generate_password_hash(pw, method="scrypt")
 
 
-def password_problem(pw: str, confirm: str | None = None) -> str | None:
-    if len(pw or "") < MIN_PASSWORD:
+def password_problem(pw: str, confirm: str | None = None, email: str | None = None, name: str | None = None) -> str | None:
+    """Length, not character rules (OWASP). Refuses the obvious and anything built on the person's own details."""
+    pw = pw or ""
+    if len(pw) < MIN_PASSWORD:
         return f"Use at least {MIN_PASSWORD} characters. A short sentence is easy to remember."
+    if len(pw) > MAX_PASSWORD:
+        return f"Use at most {MAX_PASSWORD} characters."
+    squeezed = re.sub(r"[^a-z0-9]", "", pw.lower())
+    if len(set(squeezed)) < 5 or any(squeezed.replace(c, "") == "" for c in COMMON_PASSWORDS):
+        return "That password is too easy to guess. Try a short sentence."
+    for own in (email, (email or "").split("@")[0], name):
+        if own and len(own) >= 4 and re.sub(r"[^a-z0-9]", "", own.lower()) == squeezed:
+            return "Your password can't just be your name or email."
     if confirm is not None and pw != confirm:
         return "The two passwords don't match."
     return None
+
+
+def check_password(row: dict, pw: str) -> bool:
+    return check_password_hash(row["password_hash"], pw or "")
 
 
 def verify(conn, email: str, pw: str) -> dict | None:
@@ -115,9 +164,56 @@ def init_login(app, conn) -> LoginManager:
 
     @lm.user_loader
     def load(uid):
-        row = portal_db.user_by_id(conn, int(uid)) if str(uid).isdigit() else None
-        return User(row) if row and row["active"] else None
+        # Checked on every request: a disabled account or a raised session version takes effect at once.
+        ident, _, version = str(uid).partition(":")
+        row = portal_db.user_by_id(conn, int(ident)) if ident.isdigit() else None
+        return User(row) if row and row["active"] and version == str(row["session_version"]) else None
     return lm
+
+
+# ---------------------------------------------------------------- session lifetime and fresh sign-in
+
+def stamp_session():
+    t = time.time()
+    session.update(auth_at=t, seen_at=t, fresh_at=t)
+
+
+def expire_sessions():
+    """before_request hook: too long idle, or too long since signing in, ends the session."""
+    if not current_user.is_authenticated:
+        return None
+    cfg = current_app.config["TIEOUT"]
+    t = time.time()
+    if t - session.get("seen_at", 0) > cfg.session_idle_minutes * 60 or t - session.get("auth_at", 0) > cfg.session_max_hours * 3600:
+        logout_user()
+        session.clear()
+        flash("You were signed out to keep your account safe. Please sign in again.")
+        return None if request.endpoint == "login" else redirect(url_for("login"))
+    if t - session.get("seen_at", 0) > 60:      # rewrite the cookie at most once a minute
+        session["seen_at"] = t
+    return None
+
+
+def fresh_required(fn):
+    """Sensitive changes need a recent password (and code, with MFA on), not just an open session."""
+    @wraps(fn)
+    def inner(*a, **kw):
+        if time.time() - session.get("fresh_at", 0) > FRESH_SECONDS:
+            if request.method == "GET":
+                target = request.full_path.rstrip("?")
+            else:     # a POST can't be replayed: go back to the page it came from, to try again
+                ref = urlsplit(request.referrer or "")
+                target = ref.path if ref.netloc == request.host and ref.path else url_for("account")
+                flash("Please confirm it's you, then try that again.")
+            return redirect(url_for("account_confirm", next=target))
+        return fn(*a, **kw)
+    inner._access = getattr(fn, "_access", None)
+    return inner
+
+
+def staff_must_have_mfa() -> bool:
+    from . import config
+    return config.must_be_strict(current_app.config["TIEOUT"])
 
 
 # ---------------------------------------------------------------- the gate (runs before every view)
@@ -131,16 +227,24 @@ def enforce(conn):
         abort(403)                        # default deny: no declaration, no access
     if level == "public":
         return None
-    if level == "staff_or_admin":     # the inquiry queue: staff, or the admin password checked by the view. Never an owner.
-        if current_user.is_authenticated and current_user.is_owner:
+    if level == "staff_or_admin":     # the inquiry queue: staff, or the admin password checked by the view. Never an owner or a pending account.
+        if current_user.is_authenticated and not current_user.is_staff:
             abort(403)
+        if current_user.is_staff and staff_must_have_mfa() and not current_user.row.get("mfa_enabled_at"):
+            return redirect(url_for("account_mfa"))
         return None
     if not current_user.is_authenticated:
         return redirect(url_for("login", next=request.full_path.rstrip("?") if request.method == "GET" else None))
+    if level == "signed_in":
+        return None
+    if current_user.is_staff and staff_must_have_mfa() and not current_user.row.get("mfa_enabled_at"):
+        return redirect(url_for("account_mfa"))   # on a server, staff do nothing else until two-step sign-in is on
     if level == "staff":
         if not current_user.is_staff:
             abort(403)
         return None
+    if current_user.is_pending:           # no room yet: their status page says where they stand
+        return redirect(url_for("account_status")) if request.method == "GET" else abort(403)
     # owner level: an owner, or staff using "View as client" (read-only, see portal_room())
     if current_user.is_owner:
         if not current_user.client_id or not store.client(conn, current_user.client_id):
@@ -202,34 +306,40 @@ def inject_csrf(response):
 # ---------------------------------------------------------------- login rate limiting
 
 class RateLimiter:
-    """Failed sign-ins per `window` seconds: 5 per email (one account can't be guessed at), 20 per
-    IP address (one machine can't spray many accounts, but one person's typos don't lock out a whole
-    office behind the same address). In memory, so it resets on restart and is per server process
-    (fine for one gunicorn worker; see build note)."""
+    """Attempts per window, kept in the database so a restart doesn't reset them. Keys are hashed, so no email or
+    address is stored here. Sign-in: 5 failures per email (one account can't be guessed at), 20 per IP address
+    (one machine can't spray many accounts, but one person's typos don't lock out a whole office)."""
 
-    LIMITS = {"email": 5, "ip": 20}
+    LIMITS = {"email": (5, 900), "ip": (20, 900), "mfa": (5, 900), "send": (3, 3600), "sendip": (20, 3600), "register": (20, 3600)}
 
-    def __init__(self, window=15 * 60):
-        self.window = window
-        self.fails: dict[str, deque] = defaultdict(deque)
+    def __init__(self, conn):
+        self.conn = conn
 
-    def _prune(self, key):
-        q, cut = self.fails[key], time.monotonic() - self.window
-        while q and q[0] < cut:
-            q.popleft()
-        return q
+    @staticmethod
+    def _key(k: str) -> str:
+        return hashlib.sha256(k.encode()).hexdigest()
+
+    def _limit(self, k: str) -> tuple[int, int]:
+        return self.LIMITS.get(k.split(":", 1)[0], (5, 900))
 
     def blocked(self, *keys) -> bool:
-        return any(len(self._prune(k)) >= self.LIMITS.get(k.split(":", 1)[0], 5) for k in keys if k)
-
-    def fail(self, *keys):
+        now = time.time()
         for k in keys:
             if k:
-                self._prune(k).append(time.monotonic())
+                n, window = self._limit(k)
+                if self.conn.execute("SELECT COUNT(*) FROM rate_events WHERE key=? AND at>?", (self._key(k), now - window)).fetchone()[0] >= n:
+                    return True
+        return False
+
+    def fail(self, *keys):
+        now = time.time()
+        self.conn.execute("DELETE FROM rate_events WHERE at<?", (now - 86400,))
+        self.conn.executemany("INSERT INTO rate_events VALUES (?,?)", [(self._key(k), now) for k in keys if k])
+        self.conn.commit()
 
     def clear(self, *keys):
-        for k in keys:
-            self.fails.pop(k, None)
+        self.conn.executemany("DELETE FROM rate_events WHERE key=?", [(self._key(k),) for k in keys if k])
+        self.conn.commit()
 
 
 # ---------------------------------------------------------------- unguessable room ids in URLs
@@ -260,6 +370,10 @@ def display_name() -> str | None:
 
 
 def client_ip() -> str:
-    # Render puts the visitor's address first in X-Forwarded-For.
-    fwd = request.headers.get("X-Forwarded-For", "")
-    return (fwd.split(",")[0].strip() if fwd else request.remote_addr) or "?"
+    """The address our own proxies saw. Anyone can put anything at the front of X-Forwarded-For, so only the
+    entries added by the TRUSTED_PROXY_HOPS proxies we run behind count. With 0 hops the header is ignored."""
+    hops = current_app.config["TIEOUT"].trusted_proxy_hops
+    parts = [p.strip() for p in request.headers.get("X-Forwarded-For", "").split(",") if p.strip()]
+    if hops > 0 and len(parts) >= hops:
+        return parts[-hops]
+    return request.remote_addr or "?"

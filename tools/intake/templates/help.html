@@ -1,0 +1,20 @@
+{% extends "site.html" %}
+{% block title %}Help · Tieout{% endblock %}
+{% block body %}
+<div class="narrow" style="max-width:680px">
+  <h1>Help</h1>
+  <h2 id="start">Getting started</h2>
+  <p>Creating an account doesn't start an engagement. Confirm your email with the link we send, then a member of the Tieout team sets up your private workspace. If Tieout sent you an invitation, use its link instead: that's all you need to get in.</p>
+  <h2 id="link">My link doesn't work</h2>
+  <p>Links work once, and they expire: 48 hours to confirm an email, 1 hour to reset a password, 7 days for an invitation. Request a new one: <a href="{{ url_for('resend_verification') }}">confirm your email again</a>, <a href="{{ url_for('forgot_password') }}">reset your password</a>, or ask your Tieout contact for a new invitation.</p>
+  <h2 id="password">I forgot my password</h2>
+  <p>Use <a href="{{ url_for('forgot_password') }}">Forgot your password?</a>. A new invitation won't help if you already have an account. Afterward, every device is signed out and you sign in with the new password.</p>
+  <h2 id="phone">I lost my phone</h2>
+  <p>Use one of the recovery codes you saved when you turned on two-step sign-in. If you have none left, contact us: after we've checked it's you, we can reset two-step sign-in.</p>
+  <h2 id="docs">Sending documents</h2>
+  <p>After your access is approved and a confidentiality agreement is recorded, you can send PDF, photos (JPG, PNG or HEIC), Excel, CSV or Word files, up to 25 MB each and 60 MB at once. “Uploaded” means we have your file. “Read” means the site has made its working copy. A person checks each one after that. If we need a new copy, the reason appears beside the document. Replacing a file keeps the earlier version in its history.</p>
+  <h2 id="contact">Contact</h2>
+  <p>{{ contact.name }}{% if contact.email %}: <a href="mailto:{{ contact.email }}">{{ contact.email }}</a>{% endif %}{% if contact.phone %} · {{ contact.phone }}{% endif %}</p>
+  <p class="note"><a href="{{ url_for('privacy') }}">How we handle information</a></p>
+</div>
+{% endblock %}

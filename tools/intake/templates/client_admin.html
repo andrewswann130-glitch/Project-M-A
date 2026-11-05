@@ -10,7 +10,7 @@
 {% block room %}
 {% if invite_link %}
 <div class="flash">{{ icon('info') }}<span><b>Invitation created.</b> This link is shown once (only a fingerprint of it is stored).
-  It's also in the outbox below. It works once and expires in 7 days:<br>
+  This server has no mail provider, so send it yourself. It isn't kept. It works once and expires in 7 days:<br>
   <code style="user-select:all;word-break:break-all">{{ invite_link }}</code></span></div>
 {% endif %}
 
@@ -66,7 +66,7 @@
       <div class="row"><input type="text" id="iname" name="name" placeholder="Full name" required style="flex:1;min-width:140px">
         <input type="text" name="email" aria-label="Owner's email" placeholder="Email" required style="flex:1;min-width:160px">
         <button>Create invitation</button></div>
-      <p class="caption">One-time link, valid 7 days. The owner chooses their own password. There is no public sign-up.</p>
+      <p class="caption">One-time link, valid 7 days. The owner chooses their own password. If they already registered, they sign in to accept, and their password stays.</p>
     </form>
     {% if invites %}<table style="margin-top:10px"><tr><th>Invited</th><th>Status</th><th></th></tr>
       {% for i in invites[:6] %}<tr><td>{{ i.name }}<br><span class="muted">{{ i.email }}</span></td>
@@ -75,7 +75,7 @@
     </table>{% endif %}
   </div>
   <div class="box flush">
-    <div class="panelhead"><span>Outbox</span><span class="muted">not sent: no email provider yet</span></div>
+    <div class="panelhead"><span>Email</span><span class="muted">each row says how far it got</span></div>
     <table><tr><th>To</th><th>Subject</th><th>When</th></tr>
       {% for m in outbox %}<tr><td class="muted">{{ m.to_email }}</td><td><details><summary style="color:var(--ink)">{{ m.subject }}</summary><pre class="email" style="margin-top:6px">{{ m.body }}</pre></details></td><td class="muted" style="white-space:nowrap">{{ m.created_at|ago }}</td></tr>
       {% else %}<tr><td colspan="3" class="muted">Empty.</td></tr>{% endfor %}

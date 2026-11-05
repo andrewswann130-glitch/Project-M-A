@@ -1,0 +1,46 @@
+# Render Blueprint for a STAGING deployment. NOT connected to anything. Same strict checks as real clients,
+# with its own disk, secrets and mail account, and SYNTHETIC rooms only. Use it to rehearse a release, the
+# launch checklist and a restore. Never put a real owner's records here. See docs/runbook-real-client.md.
+services:
+  - type: web
+    name: tieout-staging
+    runtime: python
+    plan: starter                    # disks need a paid plan; check Render's current pricing before creating this
+    branch: client-ready             # point at the branch being rehearsed
+    autoDeployTrigger: "off"
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn --chdir tools intake.wsgi:app --bind 0.0.0.0:$PORT --workers 1 --threads 1 --timeout 120
+    healthCheckPath: /healthz
+    disk:
+      name: tieout-staging-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: TIEOUT_DEPLOYMENT
+        value: staging
+      - key: DEMO_MODE
+        value: "false"
+      - key: DATA_DIR
+        value: /var/data/tieout
+      - key: SECURE_COOKIES
+        value: "true"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ACCOUNT_SECRETS_KEY
+        generateValue: true
+      - key: PUBLIC_BASE_URL
+        sync: false
+      - key: TRUSTED_PROXY_HOPS
+        value: "1"
+      - key: ACCOUNTS_ENABLED
+        value: "true"
+      - key: MAIL_PROVIDER
+        value: smtp
+      - key: SMTP_HOST
+        sync: false                  # a sandbox inbox service, so rehearsal mail can't reach a real person
+      - key: SMTP_USERNAME
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: MAIL_FROM
+        sync: false

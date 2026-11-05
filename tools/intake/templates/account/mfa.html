@@ -1,0 +1,25 @@
+{% extends "site.html" %}
+{% block title %}Two-step sign-in · Tieout{% endblock %}
+{% block body %}
+<div class="narrow" style="max-width:560px">
+  <h1>Two-step sign-in</h1>
+  {% for m in get_flashed_messages() %}<div class="notice" role="status"><span>{{ m }}</span></div>{% endfor %}
+  {% if staff_must_mfa and not u.mfa_enabled_at %}<div class="notice warn" role="note"><span>Staff accounts on this server need this before anything else opens.</span></div>{% endif %}
+  {% if u.mfa_enabled_at %}
+  <p class="lede">On, with {{ codes_left }} recovery code{{ '' if codes_left == 1 else 's' }} left.</p>
+  <form method="post" action="{{ url_for('account_mfa_codes') }}" class="panel"><p style="margin-top:0">New recovery codes replace the old ones, which stop working.</p><button class="secondary">Make new recovery codes</button></form>
+  {% if not staff_must_mfa %}<form method="post" action="{{ url_for('account_mfa_remove') }}" class="panel"><p style="margin-top:0">Turning this off makes your account easier to break into.</p><button class="secondary">Turn off two-step sign-in</button></form>{% endif %}
+  {% elif uri %}
+  <p class="lede">Scan this with an authenticator app, such as the one on your phone, then type the code it shows.</p>
+  <section class="panel"><div class="qr">{{ qr }}</div>
+    <p class="note">Can't scan? Enter this key by hand: <code style="overflow-wrap:anywhere;user-select:all">{{ secret }}</code></p>
+    <form method="post" action="{{ url_for('account_mfa_confirm') }}">
+      <label for="code">6-digit code</label><input type="text" id="code" name="code" inputmode="numeric" maxlength="7" required autocomplete="one-time-code" autofocus>
+      <div style="margin-top:var(--s4)"><button>Turn on</button></div></form></section>
+  {% else %}
+  <p class="lede">Each time you sign in, you'll also type a code from an app on your phone. That protects your records even if your password leaks.</p>
+  <form method="post" action="{{ url_for('account_mfa_start') }}"><button>Set up an authenticator app</button></form>
+  {% endif %}
+  <p class="note" style="margin-top:var(--s4)"><a href="{{ url_for('account') }}">Back to account settings</a></p>
+</div>
+{% endblock %}

@@ -1,0 +1,201 @@
+{% extends "portal/base.html" %}
+{% block title %}{{ t.title }}{% endblock %}
+{#- One template as a plain table. Inputs are named section.row.column (portal.form_rows). Without
+    JavaScript it still works: three blank rows, Save and Send. With it: add/remove rows, running
+    totals, and autosave with honest states. -#}
+{% macro row(s, i, r) -%}
+<tr>
+  <th scope="row" class="num">{{ i + 1 if i is number else '' }}</th>
+  {%- for c in s.cols %}{% set name = s.key ~ '.' ~ i ~ '.' ~ c.key %}{% set err = bad.get((s.key, i, c.key)) %}{% set v = r.get(c.key, '') %}
+  <td data-label="{{ c.label }}" class="{{ 'r' if c.type in ('money', 'number') }}{{ ' bad' if err }}">
+    {%- if c.type == 'choice' %}
+    <select name="{{ name }}" aria-label="{{ c.label }}, row {{ i + 1 if i is number else '' }}"{% if err %} aria-invalid="true"{% endif %}>
+      <option value=""></option>
+      {%- for o in c.choices %}<option{{ ' selected' if v|lower == o|lower }}>{{ o }}</option>{% endfor %}
+      {%- if v and v|lower not in c.choices|map('lower')|list %}<option selected>{{ v }}</option>{% endif %}
+    </select>
+    {%- else %}
+    <input type="text" name="{{ name }}" value="{{ show(c, v) }}" maxlength="200" data-type="{{ c.type }}"
+      aria-label="{{ c.label }}, row {{ i + 1 if i is number else '' }}"
+      {%- if c.type in ('money', 'number') %} inputmode="decimal"{% elif c.type == 'year' %} inputmode="numeric"{% endif %}
+      {%- if c.type == 'month' %} placeholder="MM/YYYY"{% endif %}{% if err %} aria-invalid="true"{% endif %}>
+    {%- endif %}
+    {%- if err %}<span class="cell-err">{{ err[0]|upper ~ err[1:] }}</span>{% endif %}
+  </td>
+  {%- endfor %}
+  <td><button type="button" class="small quiet rm" data-remove aria-label="Remove this row">×</button></td>
+</tr>
+{%- endmacro %}
+{% block body %}
+<p class="muted" style="margin:0 0 var(--s1)"><a href="{{ url_for('portal_templates') }}">Templates</a></p>
+<h1>{{ t.title }}</h1>
+<p class="lead">{{ t.why }}</p>
+
+{% if blocked %}
+<div class="card attn"><b>Not quite yet.</b><p style="margin:6px 0 0">{{ blocked }}</p>
+  <p class="muted" style="margin:10px 0 0">You can still <a href="{{ url_for('portal_template_xlsx', kind=t.key) }}">download the blank
+    Excel template</a> and fill it in on your own computer in the meantime.</p></div>
+{% else %}
+
+{% if problems %}
+<div class="card attn errors" role="alert">
+  <h3>Please fix {{ problems|length }} thing{{ 's' if problems|length != 1 }} before sending</h3>
+  <ul>{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul>
+  <p class="muted" style="margin:var(--s2) 0 0">Nothing was sent. Your rows are saved.</p>
+</div>
+{% endif %}
+
+<p class="muted">{% if t.doc_type %}When you send it, it's added to your documents
+  {%- if sent_on %}. Last sent {{ sent_on }}{% if sent_file %} (<a href="{{ url_for('portal_file', fid=sent_file.id) }}">download what you sent</a>){% endif %}{% endif %}.
+  {% else %}When you send it, each row is added to your <a href="{{ url_for('portal_addbacks') }}">Personal expenses</a> list for us to review.{% endif %}
+  Columns marked <span class="req">*</span> need to be filled in on every row you use.</p>
+
+<form method="post" action="{{ url_for('portal_template_post', kind=t.key) }}" id="sheet" novalidate>
+  {% for s in t.sections %}
+  {% if t.sections|length > 1 %}<h2>{{ s.title }}</h2>{% endif %}
+  {% set rows = data[s.key] %}
+  <div class="card sheet-wrap">
+    <table class="sheet" data-section="{{ s.key }}" data-next="{{ [rows|length, 3]|max }}">
+      <caption class="sr-only">{{ s.title }}</caption>
+      <thead><tr><th scope="col" class="num"><span class="sr-only">Row</span></th>
+        {%- for c in s.cols %}<th scope="col" class="{{ 'r' if c.type in ('money', 'number') }}">{{ c.label }}{% if c.required %} <span class="req">*</span>{% endif %}
+          {%- if c.hint %}<span class="th-hint">{{ c.hint }}</span>{% endif %}</th>{% endfor %}
+        <th scope="col"><span class="sr-only">Remove</span></th></tr></thead>
+      <tbody>
+        <tr class="example"><th scope="row" class="num">e.g.</th>{% for c in s.cols %}<td data-label="{{ c.label }}" class="{{ 'r' if c.type in ('money', 'number') }}">{{ c.example }}</td>{% endfor %}<td></td></tr>
+        {%- for r in rows %}{{ row(s, loop.index0, r) }}{% endfor %}
+        {%- if not rows %}{% for i in range(3) %}{{ row(s, i, {}) }}{% endfor %}{% endif %}
+      </tbody>
+      {%- if s.totals %}
+      <tfoot><tr><th scope="row" class="num">Total</th>
+        {%- for c in s.cols %}<td class="r"{% if c.key in s.totals %} data-total="{{ c.key }}" data-label="Total, {{ c.label|lower }}"{% endif %}>
+          {%- if c.key in s.totals %}${{ '{:,.0f}'.format(totals[s.key][c.key]) }}{% endif %}</td>{% endfor %}<td></td></tr></tfoot>
+      {%- endif %}
+    </table>
+    <template data-row="{{ s.key }}">{{ row(s, '__i__', {}) }}</template>
+    <p class="sheet-add"><button type="button" class="small quiet" data-add="{{ s.key }}">+ {{ s.add_label }}</button></p>
+  </div>
+  {% endfor %}
+  <div class="sheet-actions">
+    <button name="action" value="send">Send to Tieout</button>
+    <button name="action" value="save" class="quiet">Save and finish later</button>
+    <span class="saved" id="saved" role="status" aria-live="polite">{% if saved_on %}Saved {{ saved_on }}{% endif %}</span>
+  </div>
+</form>
+
+<h2>Prefer Excel?</h2>
+<div class="card">
+  <p>Download the same template as an Excel file and fill it in on your own time. When you upload it here, we put your rows
+    in the table above so you can check them before anything is sent.</p>
+  <p><a class="btn quiet" href="{{ url_for('portal_template_xlsx', kind=t.key) }}">Download the blank Excel template</a></p>
+  <form method="post" action="{{ url_for('portal_template_import', kind=t.key) }}" enctype="multipart/form-data">
+    <label for="xl">Upload your filled-in Excel file</label>
+    <p class="hint">This replaces whatever is in the table now.</p>
+    <input type="file" id="xl" name="file" accept=".xlsx" required>
+    <p style="margin:var(--s3) 0 0"><button class="quiet">Upload your filled-in Excel file</button></p>
+  </form>
+</div>
+{% endif %}
+
+{% if not blocked %}
+<script>
+(() => {
+  const form = document.getElementById('sheet');
+  const status = document.getElementById('saved');
+  const autosave = {{ 'false' if viewing_as else 'true' }};
+  let timer = null, dirty = false, sending = false;
+
+  const amount = s => {
+    let t = (s || '').toLowerCase().replace(/[$,\s]|usd/g, '');
+    const neg = /^\(.*\)$/.test(t) || t.startsWith('-');
+    t = t.replace(/[()-]/g, '');
+    let mult = 1;
+    if (t.endsWith('k')) { mult = 1e3; t = t.slice(0, -1); } else if (t.endsWith('m')) { mult = 1e6; t = t.slice(0, -1); }
+    if (!/^\d*\.?\d+$/.test(t)) return 0;
+    return (neg ? -1 : 1) * parseFloat(t) * mult;
+  };
+
+  function refresh(table) {
+    table.querySelectorAll('tbody tr:not(.example)').forEach((tr, n) => {
+      tr.querySelector('.num').textContent = n + 1;
+      tr.querySelectorAll('input, select').forEach(el => {
+        el.setAttribute('aria-label', el.getAttribute('aria-label').replace(/, row.*$/, ', row ' + (n + 1)));
+      });
+    });
+    table.querySelectorAll('[data-total]').forEach(td => {
+      let sum = 0;
+      table.querySelectorAll('tbody input[name$=".' + td.dataset.total + '"]').forEach(i => { sum += amount(i.value); });
+      td.textContent = (sum < 0 ? '-$' : '$') + Math.round(Math.abs(sum)).toLocaleString('en-US');
+    });
+  }
+
+  function changed() {
+    dirty = true;
+    if (!autosave) return;
+    status.className = 'saved';
+    status.textContent = 'Not saved yet…';
+    clearTimeout(timer);
+    timer = setTimeout(save, 1200);
+  }
+
+  async function save() {
+    const body = new FormData(form);
+    body.set('action', 'autosave');
+    status.textContent = 'Saving…';
+    try {
+      // getAttribute, not form.action: the buttons are named "action", and form.action would return them.
+      const r = await fetch(form.getAttribute('action'), {method: 'POST', body, credentials: 'same-origin'});
+      if (!r.ok) throw new Error(r.status);
+      dirty = false;
+      status.className = 'saved ok';
+      status.textContent = 'Saved just now';
+    } catch (e) {
+      status.className = 'saved bad';
+      status.textContent = "Not saved. Check your internet connection, then press “Save and finish later”.";
+    }
+  }
+
+  form.addEventListener('input', e => { refresh(e.target.closest('table')); changed(); });
+  form.addEventListener('change', changed);
+  form.addEventListener('submit', () => { sending = true; clearTimeout(timer); });
+  // Enter moves down a row instead of sending the form.
+  form.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return;
+    e.preventDefault();
+    const td = e.target.closest('td'), tr = td.parentElement, col = [...tr.children].indexOf(td);
+    const below = tr.nextElementSibling && tr.nextElementSibling.children[col];
+    const next = below && below.querySelector('input, select');
+    if (next) next.focus();
+  });
+  form.addEventListener('click', e => {
+    const add = e.target.closest('[data-add]');
+    const rm = e.target.closest('[data-remove]');
+    if (add) {
+      const table = form.querySelector('table[data-section="' + add.dataset.add + '"]');
+      const tpl = form.querySelector('template[data-row="' + add.dataset.add + '"]');
+      const i = Number(table.dataset.next);
+      table.dataset.next = i + 1;
+      table.tBodies[0].insertAdjacentHTML('beforeend', tpl.innerHTML.replaceAll('__i__', i));
+      refresh(table);
+      table.tBodies[0].lastElementChild.querySelector('input, select').focus();
+    } else if (rm) {
+      const tr = rm.closest('tr'), table = tr.closest('table');
+      const others = table.querySelectorAll('tbody tr:not(.example)').length > 1;
+      if (others) {
+        const next = tr.nextElementSibling || tr.previousElementSibling;
+        tr.remove();
+        const focus = next && next.querySelector('[data-remove]');
+        if (focus) focus.focus();
+      } else {
+        tr.querySelectorAll('input').forEach(i => { i.value = ''; });
+        tr.querySelectorAll('select').forEach(s => { s.value = ''; });
+      }
+      refresh(table);
+      changed();
+    }
+  });
+  window.addEventListener('beforeunload', e => { if (dirty && !sending) { e.preventDefault(); e.returnValue = ''; } });
+})();
+</script>
+{% endif %}
+{% endblock %}

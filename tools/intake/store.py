@@ -27,7 +27,8 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
-SCHEMA_VERSION = 5   # v2 (Sept 29): adjustments + profiles. v3: engagements, time_entries, issue_status, requests.
+SCHEMA_VERSION = 6   # v6 (Nov 4): accounts (pending role, tokens, MFA, recovery codes), mail queue, durable throttling.
+                     # v2 (Sept 29): adjustments + profiles. v3: engagements, time_entries, issue_status, requests.
                      # v4 (Oct 1): client portal (portal_db.py), room uids, withdrawn documents
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -171,11 +172,21 @@ def now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+class NewerDatabase(RuntimeError):
+    """This database was upgraded by newer code. Older code can't use it safely (it wouldn't enforce MFA, for one)."""
+
+
 def connect(path: str | Path | None = None) -> sqlite3.Connection:
     path = Path(path or os.environ.get("INTAKE_DB") or DEFAULT_DB)
     path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(path, check_same_thread=False)
     conn.row_factory = sqlite3.Row
+    has_meta = conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='meta'").fetchone()
+    version = conn.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone() if has_meta else None
+    if version and int(version[0]) > SCHEMA_VERSION:
+        conn.close()
+        raise NewerDatabase(f"{path} is at schema version {version[0]}, and this code understands up to {SCHEMA_VERSION}. "
+                            "To go back, restore the backup taken before the upgrade (docs/runbook-real-client.md).")
     # This repo lives in OneDrive; see docs/technical-notes.md "SQLite in OneDrive".
     conn.execute("PRAGMA journal_mode=TRUNCATE")
     conn.execute("PRAGMA foreign_keys=ON")

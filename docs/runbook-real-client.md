@@ -11,7 +11,7 @@ public demo is unchanged. Passing tests does not make this production-ready: see
 | `DEMO_MODE` | `true` | `false` |
 | Data | `/tmp/tieout`, rebuilt from `practice/` at every start | `/var/data/tieout` on a persistent disk |
 | Records | SYNTHETIC only | Real owners |
-| Deploys | Automatically after CI passes | By hand, after a backup |
+| Deploys | On every push to `main`; seen not waiting for CI, so check the service setting | By hand, after a backup |
 | Secrets, inquiries | Its own | Its own; never shared |
 
 **Why SQLite stays:** the app shares one SQLite connection, and one small team uses it. One instance, one worker
@@ -22,26 +22,74 @@ and it can't run several instances.
 On Render, or with `TIEOUT_DEPLOYMENT=real-client`, a non-demo server won't start unless all of these hold
 (`config.deployment_problems`):
 - `SECRET_KEY` is set and at least 32 characters
+- `ACCOUNT_SECRETS_KEY` is set, at least 32 characters, and differs from `SECRET_KEY`
+- `PUBLIC_BASE_URL` is this site's https address
+- `TRUSTED_PROXY_HOPS` is at least 1
+- `ADMIN_PASSWORD` is **unset** (inquiries are read through named staff accounts with MFA)
+- `MAIL_PROVIDER` isn't `capture`
 - `DATA_DIR` is absolute, writable and not temporary (`/tmp`, `/var/tmp`, `/dev/shm`, the system temp folder)
 - `SECURE_COOKIES` is on
-- `ADMIN_PASSWORD` is set
 - `DEMO_ALLOW_UPLOADS` is off
 
-It can't detect that a secret was reused from the demo, or that a disk is actually attached at `DATA_DIR`. Check
-both by hand below.
+It can't detect that a secret was reused from the demo. Check that by hand below.
+
+## Opening for accounts and real records
+A server that has started is still closed: no registration, invitations to real rooms, or real uploads. `/ops` lists what's
+missing (`config.opening_problems`). Turning off `DEMO_MODE` opens nothing, and a Neon `DATABASE_URL` proves nothing: it holds
+inquiries only. To open, all of these must hold:
+- `ACCOUNTS_ENABLED=true`
+- `MAIL_PROVIDER=smtp`, with `SMTP_HOST`, `MAIL_FROM` and a working `SMTP_SECURITY` (`starttls` or `ssl`)
+- `TIEOUT_CONTACT_EMAIL` is a confirmed, monitored address (clients are told to use it)
+- the storage marker exists: `python -m intake.backup init-storage --data-dir /var/data/tieout --deployment real-client`, run once
+  after `df -h` shows the disk. If the disk later fails to attach, the marker is gone and everything closes again.
+- real-client only: a restore proved in the last 90 days: `python -m intake.backup prove-restore --data-dir /var/data/tieout`
+
+Staging (`render-staging.yaml`) follows the same rules, holds SYNTHETIC rooms only, and never takes real uploads.
+
+## Email
+Requests only add to the `outbox` table; a thread started in `wsgi.py` delivers. Any SMTP provider works. `flask send-mail` delivers
+once by hand. Failed messages appear on `/ops`, with **Try again** for plain notices. A message that carried a secure link can't be
+resent, because the link wasn't kept: issue a new invitation or reset.
+
+"Accepted" means the provider took it, not that it arrived. To record what a provider reports:
+`flask --app intake.wsgi mail-event <id> delivered` (or `failed`). Plain SMTP reports nothing, so most rows stay "accepted".
+
+Keep `ACCOUNT_SECRETS_KEY` with the backups, separately from them. It encrypts authenticator secrets and queued links. If it's lost,
+everyone with two-step sign-in must be reset, and queued secure links fail visibly.
+
+## Proxies
+`TRUSTED_PROXY_HOPS` says how many proxies add to `X-Forwarded-For`. The app takes the entry that many from the right, because the
+left end can be anything a visitor typed. Before opening, confirm the value on the real host: sign in with a wrong password, and
+check that the address on the "login failed" row of the activity log is your own. If it's a proxy's, adjust the number.
+
+## Two-step sign-in and lost phones
+On a server, staff can do nothing until two-step sign-in is on. Owners choose. Someone who lost their phone uses a recovery code. With none left:
+1. Another staff member confirms it's them by a channel already on record, then uses **Reset two-step** on `/ops`, giving the reason.
+2. If no other staff member can, someone with shell access runs `flask --app intake.wsgi reset-mfa <email> --reason "how you confirmed it"`.
+Both are logged and end every session. There's no other way around it.
 
 ## First setup
 1. Create a Render Blueprint from `render-real-client.yaml`. **Your decision: plan and disk cost.**
-2. Enter a new `ADMIN_PASSWORD`. If using Neon for inquiries, create a separate database for `DATABASE_URL`.
+2. Enter `PUBLIC_BASE_URL` and the mail settings. Leave `ADMIN_PASSWORD` unset. If using Neon for inquiries, create a separate database for `DATABASE_URL`.
 3. In the Render shell, confirm the disk is mounted: `df -h /var/data`
-4. Create each staff account (there is no public sign-up, and the password prompt stays out of logs):
+4. Create each staff account (registration never makes staff, and the password prompt stays out of logs):
    `cd tools && python -m flask --app intake.wsgi create-staff`
 5. Sign in. Confirm no demo room or demo login exists, and the demo banner is absent.
 6. Take a backup, restore it elsewhere, and verify it (below) before any real record arrives.
 
 ## Database migrations
-Migrations run on start, in `store.connect` and `portal_db.migrate`: new tables and added columns only. They never
-drop or rewrite data. Take a backup before every deploy.
+Migrations run on start, in `store.connect` and `portal_db.migrate`. Take a backup before every deploy.
+
+Schema v6 (accounts) adds tables and columns, and it also **rebuilds `users`** once, because SQLite can't change a CHECK constraint.
+Every row is kept in a single transaction, and a failure leaves the old table in place. Existing accounts count as email-verified.
+Sessions from before v6 end, so everyone signs in again. Old outbox rows are marked `not_sent` and have any raw invitation link removed.
+
+## Rolling back
+**Never run older code on an upgraded database.** Code before v6 doesn't enforce two-step sign-in, so a password alone would get past
+it, and it would write unencrypted links to the outbox. This was tested on a disposable copy. The current code refuses a database newer than itself; older code can't.
+
+To go back: stop the service, restore the pre-upgrade backup into a **new** folder, point `DATA_DIR` at that folder, and deploy the older commit.
+Anything recorded since that backup isn't in it, so note what happened since first. A restored server needs the same `ACCOUNT_SECRETS_KEY` for two-step sign-in to keep working.
 
 ## Deploying
 1. `python -m intake.backup create --data-dir /var/data/tieout --out /var/data/backups`
