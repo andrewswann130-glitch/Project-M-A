@@ -777,8 +777,11 @@ def test_32_exhibit_a_index_export_error_page_and_icon():
           "Exhibit A" in html and "QB export FINAL v2.xlsx" in html and "(12,650)" in html
           and "1,157,750" in html and "Does not agree to the return" in html)
     _, web_local, _ = _site(demo=False)
-    check("32b. with no practice room (a fresh local install) the landing page still loads, without the exhibit",
-          web_local.get("/").status_code == 200 and "Exhibit A" not in web_local.get("/").get_data(as_text=True))
+    local_page = web_local.get("/")
+    local_html = local_page.get_data(as_text=True)
+    check("32b. with no runtime practice room, the landing page uses the isolated SYNTHETIC example",
+          local_page.status_code == 200 and "Exhibit A" in local_html and "SYNTHETIC" in local_html
+          and "QB export FINAL v2.xlsx" in local_html and "(12,650)" in local_html)
     conn = store.connect(d / "intake.db")
     cid = next(c["id"] for c in store.clients(conn) if c["name"] == "SYNTHETIC Hollins Creek Lawn")
     conn.close()
