@@ -115,8 +115,18 @@ def to_docx(a: dict, client: dict, prepared_by: str, sample: bool = False) -> by
             bullet(f"FY{row['year']}: financial statements received; tax return outstanding.")
         if row["bank"]:
             b = row["bank"]
-            bullet(f"FY{row['year']}: {len(b['months'])} months of bank deposits "
-                   + ("consistent with" if b["ok"] else "inconsistent with") + f" reported revenue ({b['pct']:+.0%}).")
+            if b["pct"] is None:
+                bullet(f"FY{row['year']}: {len(b['months'])} months of bank deposits total {_m(b['deposits'])} "
+                       "against zero reported revenue. "
+                       + ("The amounts agree. " if b["ok"] else "The amounts differ. ")
+                       + "A percentage comparison is not available.")
+            else:
+                bullet(f"FY{row['year']}: {len(b['months'])} months of bank deposits "
+                       + ("consistent with" if b["ok"] else "inconsistent with") + f" reported revenue ({b['pct']:+.0%}).")
+        if row.get("bank_excluded"):
+            bullet(f"FY{row['year']}: multi-month bank totals were excluded from the monthly comparison. "
+                   "Separate monthly statements are needed: "
+                   + "; ".join(item["doc"]["original_name"] for item in row["bank_excluded"]) + ".")
 
     if a["sde"]:
         head("Adjusted earnings (SDE)")

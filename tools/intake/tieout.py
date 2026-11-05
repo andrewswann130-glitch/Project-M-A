@@ -74,23 +74,33 @@ def build(docs: list[dict]) -> dict:
         # Bank deposits for the months of this year we have statements for
         months = chosen["months"] if chosen else 12
         deposits = {}
+        excluded = []
         for d in docs:
             if d["doc_type"] == "bank_statement":
-                for mo in d["months"]:
-                    if mo.startswith(f"{y}-") and int(mo[5:]) <= months and figs[d["id"]].get("deposits"):
-                        deposits[mo] = figs[d["id"]]["deposits"]
+                covered = [mo for mo in d["months"] if mo.startswith(f"{y}-") and int(mo[5:]) <= months]
+                figure = figs[d["id"]].get("deposits")
+                if not covered or figure is None:
+                    continue
+                if len(d["months"]) > 1:
+                    # The extracted figure is one statement total, not a value for each
+                    # covered month. Do not repeat it or invent a monthly allocation.
+                    excluded.append({"doc": d, "figure": figure, "months": d["months"],
+                                     "reason": "One deposit total covers multiple months; separate monthly statements are needed for comparison."})
+                    continue
+                deposits[covered[0]] = figure
         bank = None
         base = chosen["revenue"] if chosen and chosen["revenue"] else revenue
         if deposits and base:
             expected = base.value / months * len(deposits)
             got = sum(f.value for f in deposits.values())
-            pct = (got - expected) / expected
+            pct = (got - expected) / expected if expected != 0 else None
             bank = {"months": sorted(deposits), "deposits": got, "expected": expected, "pct": pct,
-                    "ok": abs(pct) <= BANK_OK_PCT, "sources": [deposits[m] for m in sorted(deposits)]}
+                    "ok": abs(pct) <= BANK_OK_PCT if pct is not None else got == 0,
+                    "sources": [deposits[m] for m in sorted(deposits)]}
 
         row = {"year": y, "status": status, "tax": tax, "tax_doc": taxes[0] if taxes else None,
                "versions": versions, "chosen": chosen, "revenue": revenue, "full_year": full_year,
-               "bank": bank}
+               "bank": bank, "bank_excluded": excluded}
         out["years"].append(row)
         out["by_year"][y] = row
     return out
