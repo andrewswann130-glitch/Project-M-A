@@ -1,28 +1,58 @@
 # Client-readiness handoff
 
-**Status: not client-ready.** The public demo runs in the cloud. No real email has been sent, and no staging or real-client server
-exists. Real accounts and real uploads stay closed until the launch checklist at the end has been done on a real environment.
+**Status: not cleared for real clients.** The public demo runs in the cloud. Real SMTP delivery and a staging or real-client
+deployment have not been verified by this review. Real accounts and real uploads stay closed until the launch checklist
+at the end has been demonstrated in the intended environment.
 
-## Current state (2026-11-05)
+## Current review and cloud setup (verified 2026-11-05)
+
+This review starts from merged main `a8255f0`; its [GitHub Actions run](https://github.com/andrewswann130-glitch/Project-M-A/actions/runs/42082000955)
+succeeded. The bank-comparison, spreadsheet-example and public-example isolation changes being prepared in the current
+review are **not claimed as merged or deployed**. Their branch needs its own validation and human release approval.
+This document update does not verify a new live commit or provision any launch infrastructure.
+
+- The Copilot cloud agent produced the report-only [audit PR #7](https://github.com/andrewswann130-glitch/Project-M-A/pull/7),
+  with [successful Actions](https://github.com/andrewswann130-glitch/Project-M-A/actions/runs/42091477023). The report awaits human review;
+  it does not authorize a marketplace or public exposure of private rooms. The agent-run success is distinct from PR #7
+  application CI, which was awaiting workflow approval (`action_required`) at the setup check; it is not a passing test claim.
+- [Native cloud automation `0a0885cc-577d-4f36-aaad-6fe04c5e1ad2`](https://github.com/andrewswann130-glitch/Project-M-A/agents/automations/0a0885cc-577d-4f36-aaad-6fe04c5e1ad2),
+  version 2, is configured daily at 10:00 UTC (02:00 Pacific Standard Time), review-only, with at most one new issue per run.
+  Manual run `bbb3f247-5fee-411f-ba48-95f65bc6a5d9` completed and created [issue #8](https://github.com/andrewswann130-glitch/Project-M-A/issues/8);
+  [its Actions](https://github.com/andrewswann130-glitch/Project-M-A/actions/runs/42094022152) succeeded. The first manual attempt
+  `d3ad1f1e-390e-451d-b06a-ccd9ef27fb42` stopped because Issues were disabled; Issues were restored before the successful retry.
+- The native limits are AI credits: 30 per run, 30 daily, 180 weekly and 600 monthly; extra usage is off.
+  The run limit is a hard stop. Period caps block new starts, but an in-flight run can exceed a period cap within its 30-credit run allowance.
+- The overlapping Codex desktop heartbeat was retired. Independent automatic AI code review and Claude/Codex partner agents remain unverified.
+  GitHub Actions tests and Render hosting are separate from the now-demonstrated Copilot cloud review.
+
+See [AGENT_WORKFLOW.md](AGENT_WORKFLOW.md) for the observed native configuration and its limits. A repository prompt edit
+does not itself update the saved native automation, and a manual success does not prove future scheduled runs succeeded.
+Real SMTP delivery, staging/real-client storage, protected off-site backups, restore proof, agreements and launch approval remain open.
+
+## Earlier release observations (recorded 2026-11-05)
+
+The rows below preserve the earlier release handoff. Service settings, URLs and live commits are observations from that check,
+not fresh verification by this review. Inspect actual service IDs and dependencies before changing or removing a deployment.
 
 | Where | State |
 |---|---|
-| GitHub `main` | Everything below is merged. Direct push `2d14735`, then PR #4 (`83ec53a`), then PR #2 (`05ccec2`) |
+| GitHub `main` at the earlier release | Client-readiness work merged: direct push `2d14735`, then PR #4 (`83ec53a`), then PR #2 (`05ccec2`). The current review base is noted above |
 | Tested in the cloud | GitHub Actions run 24 at `0f09548`, Linux, Python 3.13, required browser checks: 328 passed, 0 failed, 4 skipped |
-| Live demo | https://tieout-app.onrender.com, service `tieout-app`, free plan, at `05ccec2` per `/healthz`. Public pages checked at 390, 768, 1024, 1440. Sign-in flows were not exercised on the live site |
-| Old demo address | https://tieout-iuz6.onrender.com, service renamed `tieout-site`, still running. Retire it once nobody uses the old link |
-| Third service | `tieout` (https://tieout-j02q.onrender.com): latest deploy failed because its `DATABASE_URL` is invalid. It looks like an old duplicate; a person decides whether to delete it |
+| Live demo at that check | https://tieout-app.onrender.com, service `tieout-app`, free plan, at `05ccec2` per `/healthz`. Public pages checked at 390, 768, 1024, 1440. Sign-in flows were not exercised on the live site |
+| Old demo at that check | https://tieout-iuz6.onrender.com, service renamed `tieout-site`, was still running. Verify its actual ID, dependencies and any unique data before deciding to retire it |
+| Third service at that check | `tieout` (https://tieout-j02q.onrender.com) had failed with an invalid `DATABASE_URL`. Its current status is not established here; do not infer URLs or ownership from display names |
 | Runtime data | Demo data: temporary and rebuilt at each start, by design. Inquiries: Neon Postgres, through `DATABASE_URL` on `tieout-app`. A marked test inquiry was accepted; reading it back from Neon needs the admin password, so a person must confirm it |
-| Persistent disk, off-site backups, mail provider | **None exist.** They need spending and provider decisions |
-| AI coding agents in the cloud | **None verified.** GitHub shows no Copilot cloud access on this account. GitHub Actions and Render run tests and hosting, not an AI agent |
+| Persistent disk, off-site backups, mail provider | None were verified at that release, and this review has not provisioned them. They remain launch requirements needing spending/provider decisions |
+| AI coding agents in the cloud | None were verified at that earlier check. Superseded by the observed Copilot task and native automation above; independent automatic code review remains unverified |
 
 **How this release happened, plainly:** `2d14735` went to `main` and to the live demo before GitHub's tests ran on it, and those tests then failed
 on phone layouts on Linux (run 19). No backup was taken first; the demo rebuilds its data at each start and the inquiry code didn't change.
 The layout problems were fixed through PR #4 before anything else merged.
 
-**Render's deploy gate can't be relied on.** `tieout-site` is set to "After CI Checks Pass", but Render's history shows Auto-Deploy on `3ba61a2`
+**Recorded deployment-gate failure; do not assume it is corrected.** At the earlier check, `tieout-site` was set to "After CI Checks Pass", but Render's history showed Auto-Deploy on `3ba61a2`
 and `8573116`, whose GitHub runs failed, and on `2d14735` while its run was still going. A Blueprint-triggered deploy also ran for `2d14735`. Why isn't
-established. `tieout-app` is set to "On Commit" and isn't Blueprint-managed, so `render.yaml` doesn't configure it. `main` has no branch protection.
+established. At that check, `tieout-app` was set to "On Commit" and wasn't Blueprint-managed, so `render.yaml` did not configure it, and `main` had no branch protection.
+Current dashboard settings and enforcement require observation before release; checked-in YAML or this document cannot establish them.
 
 **Phone failures on Linux, cause established:** a button that wouldn't wrap on Templates pages, and a long file name in the owner's activity table on `/portal`.
 Linux's fallback font is wider, so the laptop didn't show either until the test forced a wide font. Earlier failures below stay as recorded.
@@ -60,7 +90,8 @@ Setup and procedures: [runbook-real-client.md](runbook-real-client.md). Where ea
 ### Implemented but not verified
 - **A real SMTP provider.** The adapter was tested against a stand-in for Python's mail library, never a real server.
 - **A real authenticator app** scanning the QR code. Only generated codes were used.
-- **GitHub's Linux CI** on this branch, including the three new dependencies. Nothing has been pushed.
+- **The current review branch's own Linux/browser CI.** The merged application has successful cloud checks as noted above;
+  those results do not validate newly prepared review changes.
 - **`TRUSTED_PROXY_HOPS=1` on Render.** Render's actual `X-Forwarded-For` behaviour hasn't been checked; the runbook says how.
 - **Screen readers.** Labels, alerts and keyboard focus are tested; no screen reader has been used.
 - **The deployed mail worker, storage marker and staging Blueprint** on a real server.
@@ -69,12 +100,12 @@ Setup and procedures: [runbook-real-client.md](runbook-real-client.md). Where ea
 - **Delivered status** can only be recorded by hand (`flask mail-event`), because plain SMTP reports nothing back. No provider webhook is built.
 - **Password checks** use a short built-in list, not a breached-password service.
 - **Privacy and retention wording** is accurate to the code, but nobody has approved it, and there is no retention schedule to describe.
-- **Older items, unchanged:** Excel via Documents counts a template's example row; template drafts aren't redacted; year rollover loses a column; marker spoofing and small status and autosave races in Templates. The demo still shows a duplicate add-back overlap. `$3,500` appears on the signed-in pages `templates/time.html` and `templates/about.html`. The team section still lacks Luke's approved name, role and any bios.
+- **Older items recorded in the merged base:** Excel via Documents counts a template's example row; template drafts aren't redacted; year rollover loses a column; marker spoofing and small status and autosave races in Templates. The current review prepares example-row ingestion, stale-year workbook rejection, format recognition and client autosave/status fixes; do not treat them as deployed or open duplicate tasks. Existing saved-draft year rollover remains unresolved and needs explicit year/retention handling; rejecting old workbooks does not migrate stored drafts. [Issue #8](https://github.com/andrewswann130-glitch/Project-M-A/issues/8) tracks the draft data-handling boundary. The demo's duplicate add-back overlap, signed-in `$3,500` wording, and missing approved Luke/team details still need deliberate follow-up; this review does not change pricing or invent biographies.
 
 ### Blocked by external configuration or decisions
 See "External setup required".
 
-## Test results
+## Historical laptop test results
 
 All at `825c46a`. Tree clean except the untracked `BUS3221_Oct6_Build_Note_Swann.docx` (not ours) and this document. Python 3.14.7. Web fonts blocked in browser checks.
 

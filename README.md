@@ -1,16 +1,19 @@
 # Tieout
 
 **Sell-ready packages for small businesses.** An owner sends us their messy records; we turn them
-into a package a buyer and a lender will believe: earnings recast, **every number tied to the tax
-returns and the bank deposits**, a list of what a buyer will find, a write-up of how the business
-runs, and a buyer-ready teaser. Flat fee. We don't find buyers, take success fees, or negotiate.
+into a package for buyer and lender questions: an earnings recast, comparisons with tax returns
+and bank deposits, visible differences and missing records, a business description, and a blind
+buyer summary. The existing offer is a quoted engagement fee plus the model-derived 2% when a
+business sells through a licensed partner; see `docs/pricing.md`. We do not provide assurance,
+legal, tax, or investment advice.
 
 BUS 3221 (Managing AI, Prof. Schatten, Fall 2026) company project. Private repository.
 
 > **Only synthetic data is committed. Never commit real owner documents.**
 > Practice companies live in `practice/` and have `SYNTHETIC` in every folder and file name.
-> Real owner uploads go into `intake/intake.db`, which is gitignored, along with every `*.db`
-> file and `.env`. If you're not sure whether something is real, don't commit it. Ask first.
+> Redacted document records go into the gitignored intake database. Portal uploads also keep
+> protected originals under `DATA_DIR/uploads/`; see `docs/records-architecture.md`. Never commit
+> those files, databases, or `.env`. If you're not sure whether something is real, don't commit it. Ask first.
 
 ## Start here
 
@@ -56,10 +59,12 @@ Always use `.venv\Scripts\python.exe`, never `python3`. More detail in `docs/tec
 copy .env.example .env
 ```
 
-Then edit `.env`. Everything in it is optional:
+Then edit `.env` for the environment you intend to run. Real-client operation has required
+settings and launch checks in `docs/runbook-real-client.md`:
 
 - `ANTHROPIC_API_KEY`: lets intake ask Claude about files the rules can't sort (Claude only ever
-  sees redacted text), and powers the evidence importer's `--extractor llm`.
+  sees redacted text), and powers the evidence importer's `--extractor llm`. Do not enable a
+  model provider for real records without the agreed data-handling authorization.
 - `SECRET_KEY`: signs the site's session cookie. Without it a random one is made at each start.
 - `ADMIN_PASSWORD`, `DATABASE_URL`, `DEMO_MODE`: only matter for the hosted site (below).
   All settings are described in `tools/intake/config.py`.
@@ -82,8 +87,11 @@ $env:PYTHONPATH="tools"
 
 ## The hosted site (public demo)
 
-Deployed on Render's free plan from `render.yaml`. Every push to `main` runs the tests in GitHub
-Actions (`.github/workflows/python-package.yml`) and Render deploys only if they pass.
+The public demo is hosted on Render. `render.yaml` describes a demo configuration; its presence
+does not prove a service is managed by that file. Every push to `main` runs GitHub Actions
+(`.github/workflows/python-package.yml`). Render has been observed deploying before CI finished;
+a green deployment badge does not establish passing tests. Merge and deployment require human
+approval. See `docs/client-ready-handoff.md` for verification and remaining launch gates.
 
 - `/` landing page with the readiness-check request form
 - `/demo` data room in **demo mode**: the SYNTHETIC Hollins Creek room only, rebuilt at every
@@ -172,28 +180,27 @@ Inputs and Actuals tabs is a formula. The second recomputes the model in Python 
 
 Neither database is committed. Both create their own tables the first time they're opened:
 
-- `intake/intake.db`: owner documents (redacted text only; originals are never stored), the access
-  log, add-backs. Created when you first run the site.
+- `intake/intake.db`: redacted documents, accounts, access log, add-backs, and portal records.
+  Portal originals are separately retained in protected `DATA_DIR/uploads/` files; they are not
+  encrypted by the application. Staff direct-import processing retains redacted text. See
+  `docs/records-architecture.md` and the real-client runbook before handling actual seller data.
 - `evidence/evidence.db`: market evidence with provenance. Created by `tools/evidence_importer`
   (`$env:PYTHONPATH="tools"; .venv\Scripts\python.exe -m evidence_importer --help`).
   `evidence/evidence.csv` is the committed, readable export.
 
 ## Contributors / code ownership
 
-| Who | Owns |
-|---|---|
-| Andrew Swann | Recast engine and tie-outs |
-| Teammate 2 | Held-out company generator and scoring harness |
-| Teammate 3 | Document intake, redaction, and the teaser generator |
-
-Everyone writes code and commits under their own name (syllabus requirement).
+Use Git history and pull requests to identify Andrew's, Luke's, and other contributors' actual
+work; planned roles are not evidence of authorship. Preserve each person's changes and attribution.
+Everyone writes code and commits under their own name (syllabus requirement). Disclose AI
+assistance; it does not establish an individual student contribution.
 
 ## Key dates
 
 - **Sept 29:** money model and keep-going decision (done)
 - **Oct 1:** first working version of the AI clean-up, run on the practice business (built Sept 29 in `tools/intake`)
 - **Oct 15:** tested version with 3 outside users
-- **Nov 5:** public launch
+- **Nov 5:** planned course launch milestone; real-client readiness still requires the runbook gates
 - **Dec 3:** everything due
 
 ## Missing from this repo
