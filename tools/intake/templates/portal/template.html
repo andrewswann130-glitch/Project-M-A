@@ -32,7 +32,7 @@
 <p class="lead">{{ t.why }}</p>
 
 {% if blocked %}
-<div class="card" style="border-left:4px solid var(--brass)"><b>Not quite yet.</b><p style="margin:6px 0 0">{{ blocked }}</p>
+<div class="card attn"><b>Not quite yet.</b><p style="margin:6px 0 0">{{ blocked }}</p>
   <p class="muted" style="margin:10px 0 0">You can still <a href="{{ url_for('portal_template_xlsx', kind=t.key) }}">download the blank
     Excel template</a> and fill it in on your own computer in the meantime.</p></div>
 {% else %}

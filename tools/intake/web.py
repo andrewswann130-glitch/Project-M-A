@@ -893,7 +893,7 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
                'font-weight="700" fill="#fff">T</text>'
                '<rect x="8" y="58" width="48" height="3" fill="#a8822f"/></svg>')
 
-    assets.register(app)        # the five allow-listed CSS/JS files (assets.py); nothing else on disk is served
+    assets.register(app)        # the allow-listed CSS, JS and image files (assets.py); nothing else on disk is served
 
     @app.get("/favicon.svg")
     @access("public")
