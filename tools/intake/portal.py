@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 from flask import Response, abort, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user
 
-from . import config, auth, notify, owner_templates, pipeline, portal_db, store, uploads
+from . import auth, config, notify, onboarding, owner_templates, pipeline, portal_db, store, uploads
 from .auth import access
 
 FOLDER_NAMES = {"2.1": "Financial statements", "2.2": "Tax returns", "2.3": "Bank statements", "2.4": "Customers",
@@ -46,7 +46,9 @@ def _date(ts: str | None) -> str:
 
 def owner_file(f: dict) -> dict:
     return {"id": f["id"], "name": f["original_name"], "year": f["year"], "uploaded": _date(f["uploaded_at"]),
-            "version": f["version"], "size_kb": round(f["bytes"] / 1024)}
+            "version": f["version"], "size_kb": round(f["bytes"] / 1024), "replace_reason": f.get("replace_reason"),
+            "processing": "We couldn't read this file automatically, so a person will look at it." if f.get("processing_error")
+            else "Uploaded and read. A person at Tieout checks it next."}
 
 
 def owner_items(conn, cid: int) -> list[dict]:
@@ -130,6 +132,7 @@ def register(app, conn, cfg):
 
     def ctx(active: str, **extra):
         c = room()
+        extra.setdefault("unread", portal_db.unread_requests(conn, current_user.id, c["id"]) if current_user.is_owner else set())
         extra.setdefault("questions_waiting", sum(r["status"] in ("sent", "open") for r in portal_db.sent_requests(conn, c["id"])))
         return dict(room={"name": c["name"], "synthetic": bool(c["is_synthetic"])}, active=active,
                     viewing_as=current_user.is_staff, contact=contact(), demo_mode=cfg.demo_mode,
@@ -148,16 +151,24 @@ def register(app, conn, cfg):
         return ("Before you upload anything, we sign a confidentiality agreement (an NDA) with you. "
                 "Once it's signed and we've recorded it, this page will accept your files.")
 
-    def save_upload(c, name, data, mime, item, year, replace, action="owner upload") -> str:
+    def save_upload(c, name, data, mime, item, year, replace, action="owner upload", reason=None) -> str:
         """Keep the original, make the redacted copy, file it under its checklist item. Returns the file id."""
         import uuid as _uuid
         path = uploads.store_bytes(cfg.data_dir, c["uid"], _uuid.uuid4().hex, data)
-        doc_id = pipeline.process(conn, c["id"], name, data, who(), use_ai=False)
+        doc_id, unread = None, None
+        try:
+            doc_id = pipeline.process(conn, c["id"], name, data, who(), use_ai=False)
+        except Exception as exc:  # noqa: BLE001  the original is safe; a file we can't read must not lose the upload
+            conn.rollback()
+            unread = type(exc).__name__
+        if doc_id and not conn.execute("SELECT redacted_text FROM documents WHERE id=?", (doc_id,)).fetchone()[0]:
+            unread = "no readable text"        # kept, and a person looks: a photo of a page, for example
         fid = portal_db.add_file(conn, client_id=c["id"], item_id=item, year=year, original_name=name,
                                  stored_path=path, sha256=uploads.sha256(data), bytes=len(data), mime=mime, document_id=doc_id,
                                  uploaded_by=who(), version=(replace["version"] + 1) if replace else 1,
                                  replaces_id=replace["id"] if replace else None)
         conn.execute("UPDATE documents SET owner_file_id=? WHERE id=?", (fid, doc_id))
+        conn.execute("UPDATE owner_files SET processing_error=?, replace_reason=? WHERE id=?", (unread, reason, fid))
         conn.commit()
         if replace:
             portal_db.supersede(conn, replace["id"])
@@ -176,7 +187,11 @@ def register(app, conn, cfg):
         nxt = [i for i in items if i["status"] in ("needs_replacement", "requested")]
         nxt.sort(key=lambda i: i["status"] != "needs_replacement")
         qs = owner_questions(conn, c["id"])
+        # View as client shows what the room's owner sees, so it reads the owner's state, never the staff member's.
+        holder = portal_db.user_by_id(conn, current_user.id) if current_user.is_owner else next(iter(portal_db.owners(conn, c["id"])), {})
+        onboard = onboarding.steps(conn, {"email_verified_at": holder.get("email_verified_at") or holder.get("created_at") or c["created_at"], "client_id": c["id"]})
         return render_template("portal/home.html", **ctx("home", items=items, progress=owner_progress(items),
+                               onboard=onboard, stage=onboarding.stage(conn, c["id"]), agreement_needed=not c["is_synthetic"] and not store.engagement(conn, c["id"]).get("nda_signed_on"),
                                next_items=nxt[:4], n_next=len(nxt), questions_waiting=sum(q["waiting"] for q in qs),
                                reports=owner_releases(conn, c["id"]), activity=owner_activity(conn, c["id"])))
 
@@ -255,15 +270,18 @@ def register(app, conn, cfg):
                 item = replace["item_id"]
             year = request.form.get(f"year_{n}", type=int) or request.form.get("year", type=int)
             year = year if year and 1990 <= year <= 2100 else None
-            save_upload(c, name, data, mime, item, year, replace)
+            save_upload(c, name, data, mime, item, year, replace, reason=(request.form.get("replace_reason") or "").strip()[:300] or None if replace else None)
             replace = None                  # only the first file replaces
             ok.append(name)
         if ok:
             notify.new_upload(conn, c, who(), ok)
-            flash(f"Thank you. We received {len(ok)} file{'s' if len(ok) != 1 else ''}: " + ", ".join(ok) + ".")
+            flash(f"Thank you. We received {len(ok)} file{'s' if len(ok) != 1 else ''}: " + ", ".join(ok) + ". A person at Tieout checks each one next.")
         for p in problems:
             flash(p)
-        return redirect(url_for("portal_documents"))
+        target = url_for("portal_documents")
+        if request.headers.get("X-Upload-Progress"):      # the page's script follows this itself, so the messages above aren't used up
+            return jsonify({"redirect": target})
+        return redirect(target)
 
     def _my_file(fid):
         c = room()
@@ -319,6 +337,8 @@ def register(app, conn, cfg):
         q = next((q for q in owner_questions(conn, c["id"]) if q["id"] == rid), None)
         if not q:
             abort(404)
+        if current_user.is_owner:                   # a staff member viewing as the client must not change anything
+            portal_db.mark_read(conn, current_user.id, rid)
         return render_template("portal/question.html", **ctx("questions", q=q, accept=uploads.ACCEPT_ATTR))
 
     @app.post("/portal/questions/<int:rid>")
@@ -355,6 +375,7 @@ def register(app, conn, cfg):
         conn.execute("UPDATE requests SET status='received', who=?, at=? WHERE id=?", (who(), portal_db.now(), rid))
         conn.commit()
         store.log(conn, who(), "owner answer", c["id"], detail=f"question {rid}")
+        notify.new_answer(conn, c)
         flash("Thank you. Your answer was sent to Tieout.")
         return redirect(url_for("portal_question", rid=rid))
 

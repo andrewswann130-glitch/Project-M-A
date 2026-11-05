@@ -5,6 +5,9 @@
 {% set first = me.split(' (')[0].split()[0] if me and not viewing_as else '' %}
 <p class="muted" style="margin:0 0 var(--s1)">{{ 'Hello, ' ~ first ~ '.' if first else 'Owner home' }}</p>
 <h1>{% if questions_waiting or next_items %}What we need from you next{% else %}You're all caught up{% endif %}</h1>
+<p class="stage"><span class="muted">Where things stand:</span> <b>{{ stage }}</b></p>
+{% if agreement_needed %}<div class="card attn"><p class="next-step">Your next step</p><h3>Confidentiality agreement</h3>
+  <p class="muted" style="margin:0">Tieout will send you the agreement to sign. It's recorded here once signed, and uploads open then. Nothing is signed on this site.</p></div>{% endif %}
 <p class="lead">{% if questions_waiting or next_items %}Start at the top. Send what you have; it doesn't need to be perfect.
   {% else %}Nothing is waiting on you right now. We'll ask here if we need anything else.{% endif %}</p>
 
@@ -39,6 +42,10 @@
   <p style="margin:0">{{ progress.done }} of {{ progress.total }} documents received{% if progress.sent %}; {{ progress.sent }} sent and being checked{% endif %}{% if n_next %}; {{ n_next }} still to send{% endif %}.
     <a href="{{ url_for('portal_documents') }}">See all documents</a></p>
 </div>
+
+{% if onboard %}<h2>Getting started</h2>
+<div class="card"><ol class="onboard">{% for s in onboard %}<li class="{{ 'done' if s.done else ('now' if s.now else '') }}"><b>{% if s.href and not s.done %}<a href="{{ url_for(s.href) }}">{{ s.label }}</a>{% else %}{{ s.label }}{% endif %}</b>{% if s.done %} <span class="sr-only">(done)</span>{% elif s.now %} <span class="sr-only">(current step)</span>{% endif %}<br><span class="muted">{{ s.detail }}</span></li>{% endfor %}</ol></div>
+{% endif %}
 
 <h2>How this works</h2>
 <div class="card">

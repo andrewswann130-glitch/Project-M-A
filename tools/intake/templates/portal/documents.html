@@ -6,6 +6,7 @@
     <p class="lead" style="margin:0">{{ progress.done }} of {{ progress.total }} received. Send what you have; it doesn't need to be perfect.</p></div>
   <a class="btn" href="{{ url_for('portal_upload') }}">Send documents</a>
 </div>
+<p class="muted" style="margin:var(--s3) 0 0">PDF, photos (JPG, PNG or HEIC), Excel, CSV or Word, up to 25 MB each. <a href="{{ url_for('portal_upload') }}">Send documents</a> shows progress and tells you if a file can't be taken.</p>
 <details class="card" style="margin-top:var(--s5)">
   <summary style="cursor:pointer;font-weight:600">What the statuses mean</summary>
   <dl class="legend">
@@ -29,7 +30,7 @@
         <a href="{{ url_for('portal_template', kind=i.template) }}">Fill in our simple table instead</a>.</p>{% endif %}</div>
     {% if i.status != 'accepted' %}<a class="btn small {{ 'quiet' if i.status in ('received', 'uploaded') }}" href="{{ url_for('portal_upload', item=i.id) }}">{{ 'Send a new copy' if i.status == 'needs_replacement' else ('Send more' if i.files else 'Send this') }}</a>{% else %}<span></span>{% endif %}
     {% if i.files %}<ul class="files">
-      {% for f in i.files %}<li><span class="nm">{{ f.name }}{% if f.year %} · {{ f.year }}{% endif %}{% if f.version > 1 %} · version {{ f.version }}{% endif %}<br><span class="muted">Sent {{ f.uploaded }}</span></span>
+      {% for f in i.files %}<li><span class="nm">{{ f.name }}{% if f.year %} · {{ f.year }}{% endif %}{% if f.version > 1 %} · version {{ f.version }}{% endif %}<br><span class="muted file-state">{{ f.processing }}</span>{% if f.replace_reason %}<br><span class="muted">Why it was replaced: {{ f.replace_reason }}</span>{% endif %}<br><span class="muted">Sent {{ f.uploaded }}</span></span>
         <a class="btn small quiet" href="{{ url_for('portal_file', fid=f.id) }}">Download</a>
         <a class="btn small quiet" href="{{ url_for('portal_upload', replace=f.id) }}">Replace</a>
         {% if f.version > 1 %}<a href="{{ url_for('portal_file_history', fid=f.id) }}">Earlier versions</a>{% endif %}
@@ -44,7 +45,7 @@
 {% if loose %}
 <h2>Other files you sent</h2>
 <div class="card"><ul class="files" style="grid-column:auto">
-  {% for f in loose %}<li><span class="nm">{{ f.name }}<br><span class="muted">Sent {{ f.uploaded }}</span></span>
+  {% for f in loose %}<li><span class="nm">{{ f.name }}{% if f.version > 1 %} · version {{ f.version }}{% endif %}<br><span class="muted file-state">{{ f.processing }}</span>{% if f.replace_reason %}<br><span class="muted">Why it was replaced: {{ f.replace_reason }}</span>{% endif %}<br><span class="muted">Sent {{ f.uploaded }}</span></span>
     <a class="btn small quiet" href="{{ url_for('portal_file', fid=f.id) }}">Download</a>
     <form method="post" action="{{ url_for('portal_withdraw', fid=f.id) }}" onsubmit="return confirm('Withdraw this file? We will stop using it.')"><button class="small quiet">Withdraw</button></form></li>{% endfor %}
 </ul></div>
