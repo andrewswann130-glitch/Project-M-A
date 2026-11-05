@@ -58,7 +58,7 @@ No marketplace-specific service or package was identified in the inspected sourc
 Tests were **not run**, as requested for this source-inspection capability test; no dependencies were installed. Existing test source provides relevant coverage, but its results were not verified in this task:
 
 - `tools/tests/test_sample_report.py:27-61` checks synthetic labels and derived sample content; `tools/tests/test_sample_report.py:64-81` checks isolation from room data.
-- `tools/tests/test_intake.py:444-468` checks buyer-summary name screening and content exclusions; `:471-502` checks staff summary export.
+- `tools/tests/test_intake.py:444-468` checks buyer-summary name screening and content exclusions; `tools/tests/test_intake.py:471-502` checks staff summary export.
 - `tools/tests/test_portal.py:264-285` checks explicit owner release/unrelease and room isolation.
 - `tools/tests/test_portal.py:695-741` exercises derived customer concentration and summary generation.
 
