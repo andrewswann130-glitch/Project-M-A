@@ -86,3 +86,11 @@ def test_landing_links_to_the_sample_and_keeps_its_primary_action():
     page = web.get("/").get_data(as_text=True)
     assert page.count('href="/sample-report"') >= 2 and "Request a readiness check" in page and "sign-in required" in page
     assert re.findall(r'class="btn"[^>]*>Request a readiness check', page)
+
+
+def test_the_team_section_states_only_confirmed_facts():
+    _, web, _ = _site(demo=True)
+    text = re.sub(r"<[^>]+>", " ", web.get("/").get_data(as_text=True))
+    assert "Andrew Swann" in text and "Washington and Lee" in text
+    assert not re.search(r"(?i)teammate \d|lorem|placeholder|years of experience|certified", text)
+    assert "will read it and reply by email" in text
