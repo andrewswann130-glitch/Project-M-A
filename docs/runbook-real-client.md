@@ -11,7 +11,7 @@ public demo is unchanged. Passing tests does not make this production-ready: see
 | `DEMO_MODE` | `true` | `false` |
 | Data | `/tmp/tieout`, rebuilt from `practice/` at every start | `/var/data/tieout` on a persistent disk |
 | Records | SYNTHETIC only | Real owners |
-| Deploys | Automatically after CI passes | By hand, after a backup |
+| Deploys | On every push to `main`; seen not waiting for CI, so check the service setting | By hand, after a backup |
 | Secrets, inquiries | Its own | Its own; never shared |
 
 **Why SQLite stays:** the app shares one SQLite connection, and one small team uses it. One instance, one worker

@@ -144,3 +144,6 @@ table.sheet td.bad input, table.sheet td.bad select { border-color: var(--bad); 
   .sheet-actions button { width: 100%; }
 }
 @media print { .bar form, .bar a.btn, nav.tabs, .viewas { display: none !important; } }
+
+/* A long file name in a table wraps instead of widening the page on a phone. */
+.portal table.rows td { overflow-wrap: anywhere; }
