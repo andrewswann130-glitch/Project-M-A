@@ -24,12 +24,16 @@ def _good(tmp_path) -> config.Settings:
                            admin_password="SYNTHETIC-not-a-real-password", database_url=None, secure_cookies=True)
 
 
-def _check(cfg):
+def _check(cfg, monkeypatch):
+    # tmp_path is deliberately disposable, but may live under /tmp on Linux.
+    # Freeze the reserved roots for positive/settings-only cases. The storage
+    # rejection tests below call the real policy without this patch.
+    monkeypatch.setattr(config, "TEMP_ROOTS", ("/definitely-temporary",))
     return config.deployment_problems(cfg, temp_roots=("/definitely-temporary",))
 
 
-def test_a_complete_real_client_configuration_passes(tmp_path):
-    assert _check(_good(tmp_path)) == []
+def test_a_complete_real_client_configuration_passes(tmp_path, monkeypatch):
+    assert _check(_good(tmp_path), monkeypatch) == []
 
 
 @pytest.mark.parametrize("change, word", [
@@ -39,8 +43,8 @@ def test_a_complete_real_client_configuration_passes(tmp_path):
     ({"admin_password": None}, "ADMIN_PASSWORD"),
     ({"demo_allow_uploads": True}, "DEMO_ALLOW_UPLOADS"),
 ])
-def test_missing_critical_settings_are_named(tmp_path, change, word):
-    problems = _check(dataclasses.replace(_good(tmp_path), **change))
+def test_missing_critical_settings_are_named(tmp_path, monkeypatch, change, word):
+    problems = _check(dataclasses.replace(_good(tmp_path), **change), monkeypatch)
     assert problems and word in " ".join(problems)
 
 
@@ -48,6 +52,13 @@ def test_missing_critical_settings_are_named(tmp_path, change, word):
 def test_temporary_or_relative_storage_is_refused(tmp_path, path):
     problems = config.deployment_problems(dataclasses.replace(_good(tmp_path), data_dir=Path(path)), temp_roots=("/definitely-temporary",))
     assert any("DATA_DIR" in p for p in problems), problems
+
+
+def test_current_system_temporary_storage_is_refused(tmp_path):
+    # Exercise the default production policy too, including Windows' temp root.
+    data_dir = Path(tempfile.gettempdir()) / tmp_path.name
+    problems = config.deployment_problems(dataclasses.replace(_good(tmp_path), data_dir=data_dir))
+    assert any("DATA_DIR is temporary" in p for p in problems), problems
 
 
 def _wsgi(env: dict) -> subprocess.CompletedProcess:
