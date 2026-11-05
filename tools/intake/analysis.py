@@ -17,6 +17,7 @@ def run(conn, client_id: int, as_of: date) -> dict:
     tie = tieout.build(docs)
     adjust.sync(conn, client_id, tie, docs)
     adjustments = store.adjustments(conn, client_id)
+    overlaps = adjust.annotate(adjustments, docs, store.overlap_resolutions(conn, client_id))
     sde = adjust.sde_by_year(tie, adjustments)
     found = issues_mod.build(docs, tie, items, adjustments, as_of, store.issue_statuses(conn, client_id))
     counting = issues_mod.live(found)          # resolved issues no longer move the price
@@ -43,6 +44,7 @@ def run(conn, client_id: int, as_of: date) -> dict:
 
     out = dict(
         docs=all_docs, live=docs, items=items, warnings=warnings, tie=tie, adjustments=adjustments,
+        overlaps=overlaps["all"], unresolved_overlaps=overlaps["unresolved"], held=adjust.held(adjustments),
         sde=sde, latest=latest, issues=found, profile=profile, value=value, value_all=value_all, value_fixed=value_fixed, trend=trend, growth=growth,
         tied_years=tied_years, customers=customers(cust_docs[-1]) if cust_docs else {},
         payroll=payroll(pay_docs[-1]) if pay_docs else {}, state=state(docs), as_of=as_of,
@@ -70,11 +72,11 @@ def readiness(a: dict) -> dict:
     both = [r for r in a["tie"]["years"] if r["tax"] and r["versions"] and r["full_year"]]
     nums = (sum(r["status"] == "ties" for r in both) / len(both)) if both else 0
     adj = a["adjustments"]
-    adds = (sum(x["status"] != "proposed" for x in adj) / len(adj)) if adj else 1
+    adds = (sum(x["status"] == "rejected" or x["counts"] for x in adj) / len(adj)) if adj else 1
     serious = [i for i in a["issues"] if i.severity in ("high", "medium") and i.kind != "missing"]
     iss = (sum(i.status in ("resolved", "accepted") for i in serious) / len(serious)) if serious else 1
     parts = [("Documents received", 40, docs), ("Financials agree to returns", 20, nums),
-             ("Add-backs reviewed", 20, adds), ("Issues addressed", 20, iss)]
+             ("Add-backs decided", 20, adds), ("Issues addressed", 20, iss)]
     score = round(sum(w * v for _, w, v in parts))
     label = "Market ready" if score >= 85 else "Near ready" if score >= 65 else "In preparation"
     return {"score": score, "label": label, "parts": [(n, w, round(w * v)) for n, w, v in parts]}

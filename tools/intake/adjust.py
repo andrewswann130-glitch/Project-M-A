@@ -74,6 +74,137 @@ def sync(conn, client_id: int, tie: dict, docs: list[dict]) -> int:
     return sum(store.add_adjustment(conn, client_id, kind="auto", **c) for c in candidates(tie, docs))
 
 
+# ---- what supports an add-back, and which ones may be the same expense ----
+
+MENTION = "Per owner notes"       # a sentence in the owner's notes: it points at a cost, it doesn't prove one
+_STOP = {"the", "a", "an", "on", "in", "of", "to", "for", "and", "or", "my", "our", "per", "owner", "owners", "note", "notes", "company", "business",
+         "went", "paid", "charged", "by", "from", "with", "at", "was", "were", "is", "are", "also", "that", "this", "it", "card", "expense",
+         "expenses", "cost", "costs", "personal"}
+_SAME = {"vacation": "trip", "travel": "trip", "truck": "vehicle", "pickup": "vehicle", "car": "vehicle", "auto": "vehicle", "cell": "phone"}
+
+
+def _words(label: str) -> set[str]:
+    out = set()
+    for w in re.findall(r"[a-z]+", label.lower()):
+        w = re.sub(r"(?<=[a-z]{3})s$", "", w) if w not in _SAME else w
+        if w not in _STOP and len(w) > 2:
+            out.add(_SAME.get(w, w))
+    return out
+
+
+def _quoted(source: str | None) -> str | None:
+    m = re.search(r'"(.+)"', source or "", re.S)
+    return m.group(1) if m else None
+
+
+def evidence(a: dict, docs: list[dict]) -> dict | None:
+    """The live document in this room behind an add-back, or None. Typed words never count."""
+    by_id = {d["id"]: d for d in docs}
+    if a.get("evidence_doc_id"):
+        d = by_id.get(a["evidence_doc_id"])
+        return {"doc_id": d["id"], "name": d["original_name"], "excerpt": a.get("evidence_excerpt")} if d else None
+    if a["kind"] == "auto" and not a["label"].startswith(MENTION):       # read from a line of the document itself
+        for d in docs:
+            if (a["source"] or "").startswith(d["original_name"] + ":"):
+                return {"doc_id": d["id"], "name": d["original_name"], "excerpt": _quoted(a["source"])}
+    return None
+
+
+def _basis(a: dict, ev: dict | None) -> str | None:
+    if (a.get("basis") or "").strip():
+        return a["basis"].strip()
+    return a["reason"] if ev and a["kind"] == "auto" and not a.get("evidence_doc_id") else None
+
+
+def _overlap_why(a: dict, b: dict) -> tuple[str, list[str]] | None:
+    """Why two records in one year might be one expense. Equal dollars alone are never a reason."""
+    xa, xb = (a["evidence"] or {}).get("excerpt"), (b["evidence"] or {}).get("excerpt")
+    if xa and xa == xb:
+        return "exact", [f"Both rest on the same text in {a['evidence']['name']}: “{xa}”."]
+    shared = _words(a["label"]) & _words(b["label"])
+    same_amount = a["amount"] is not None and a["amount"] == b["amount"]
+    no_amount = a["amount"] is None or b["amount"] is None
+    same_doc = a["evidence"] and b["evidence"] and a["evidence"]["doc_id"] == b["evidence"]["doc_id"]
+    why = []
+    if shared and (len(shared) >= 2 or same_amount or no_amount):
+        why.append("The descriptions both mention " + ", ".join(sorted(shared)) + ".")
+        if same_amount:
+            why.append(f"The amounts match (${a['amount']:,.0f}).")
+        elif no_amount:
+            why.append("One has no amount yet, so the two can't be told apart by dollars.")
+    elif same_amount and same_doc:
+        why.append(f"The amounts match (${a['amount']:,.0f}) and both cite {a['evidence']['name']}.")
+    return ("possible", why) if why else None
+
+
+def annotate(adjustments: list[dict], docs: list[dict], resolutions: list[dict]) -> dict:
+    """Adds to each record: evidence, problems, counts. Returns the overlaps. One place decides what counts,
+    and SDE, value, reports and the buyer summary all read it."""
+    for a in adjustments:
+        a["evidence"] = evidence(a, docs)
+        a["basis_text"] = _basis(a, a["evidence"])
+        a["problems"], a["overlap_held"] = [], False
+    by_pair = {(r["low_id"], r["high_id"]): r for r in resolutions}
+    live = sorted(adjustments, key=lambda x: x["id"])
+    overlaps = []
+    for i, a in enumerate(live):
+        for b in live[i + 1:]:
+            if a["year"] != b["year"]:
+                continue
+            res = by_pair.get((a["id"], b["id"]))
+            found = _overlap_why(a, b)
+            if res or (found and "rejected" not in (a["status"], b["status"])):
+                level, why = found or ("possible", [])
+                overlaps.append({"a": a, "b": b, "level": level, "why": why, "resolution": res})
+    for o in overlaps:
+        if o["resolution"]:
+            continue
+        a, b = o["a"], o["b"]               # a is the older record
+        b["overlap_held"] = True
+        if b["status"] == "accepted" and a["status"] == "accepted":
+            b["problems"].append(f"Overlaps “{a['label']}”, which also counts. Resolve the overlap.")
+    for a in adjustments:
+        if a["status"] != "accepted":
+            a["counts"] = False
+            continue
+        if a["amount"] is None:
+            a["problems"].append("No amount.")
+        if not a["evidence"]:
+            a["problems"].append("No supporting document in this room.")
+        if not a["basis_text"]:
+            a["problems"].append("No stated basis.")
+        a["counts"] = not a["problems"] and not a.get("duplicate_of")
+    return {"all": overlaps, "unresolved": [o for o in overlaps if not o["resolution"]]}
+
+
+def held(adjustments: list[dict]) -> list[dict]:
+    """Accepted records that fail today's checks: kept as they are, flagged, and left out of earnings."""
+    return [a for a in adjustments if a["status"] == "accepted" and not a["counts"]]
+
+
+def acceptance_problems(conn, row: dict, amount, evidence_doc_id, excerpt, basis) -> list[str]:
+    docs = store.documents(conn, row["client_id"])
+    all_rows = store.adjustments(conn, row["client_id"])
+    mine = next(x for x in all_rows if x["id"] == row["id"])
+    problems = []
+    if evidence_doc_id is not None and evidence_doc_id not in {d["id"] for d in docs}:
+        problems.append("That document isn't in this room.")
+    mine.update(amount=amount, evidence_doc_id=evidence_doc_id or mine.get("evidence_doc_id"),
+                evidence_excerpt=excerpt or mine.get("evidence_excerpt"), basis=basis or mine.get("basis"), status="proposed")
+    overlaps = annotate(all_rows, docs, store.overlap_resolutions(conn, row["client_id"]))
+    if amount is None:
+        problems.append("Type an amount before accepting it. We don't count add-backs without a number.")
+    if not mine["evidence"]:
+        problems.append("Choose the document that supports it. A typed note isn't support.")
+    if not mine["basis_text"]:
+        problems.append("Write the basis: why this is a personal or one-time cost.")
+    for o in overlaps["unresolved"]:
+        other = o["b"] if o["a"]["id"] == mine["id"] else o["a"] if o["b"]["id"] == mine["id"] else None
+        if other and other["status"] == "accepted":
+            problems.append(f"Possible overlap with “{other['label']}”, which already counts. Resolve the overlap first.")
+    return problems
+
+
 def sde_by_year(tie: dict, adjustments: list[dict]) -> dict[int, dict]:
     out = {}
     for row in tie["years"]:
@@ -83,8 +214,8 @@ def sde_by_year(tie: dict, adjustments: list[dict]) -> dict[int, dict]:
         y = row["year"]
         net = chosen["figs"]["net_income"]
         mine = [a for a in adjustments if a["year"] == y]
-        accepted = sum(a["amount"] or 0 for a in mine if a["status"] == "accepted")
-        pending = sum(a["amount"] or 0 for a in mine if a["status"] == "proposed")
+        accepted = sum(a["amount"] or 0 for a in mine if a["counts"])
+        pending = sum(a["amount"] or 0 for a in mine if a["status"] == "proposed" and not a["overlap_held"])
         out[y] = {"year": y, "net_income": net, "accepted": accepted, "pending": pending,
                   "sde": net.value + accepted, "sde_if_all": net.value + accepted + pending,
                   "n_pending": sum(a["status"] == "proposed" for a in mine),

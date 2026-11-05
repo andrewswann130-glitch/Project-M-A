@@ -140,6 +140,8 @@ ADDED_COLUMNS = {
     "clients":   {"uid": "TEXT"},
     "documents": {"withdrawn_at": "TEXT", "owner_file_id": "TEXT"},
     "requests":  {"sent_at": "TEXT", "client_text": "TEXT", "sent_by": "TEXT"},
+    # v5: what supports an add-back, why a person accepted it, and whether it repeats another record.
+    "adjustments": {"evidence_doc_id": "INTEGER", "evidence_excerpt": "TEXT", "basis": "TEXT", "duplicate_of": "INTEGER"},
 }
 
 # Default checklist for a new room: (folder, label, owner-facing help)

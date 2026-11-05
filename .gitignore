@@ -18,6 +18,7 @@ env/
 .ipynb_checkpoints/
 instance/
 *.log
+test-artifacts/
 
 # ---- Databases: rebuilt locally, never committed ----
 # tools/evidence_importer/store.py and tools/intake/store.py create their schemas on first run.

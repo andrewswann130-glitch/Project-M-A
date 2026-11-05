@@ -1,0 +1,176 @@
+"""Real-client deployment safeguards, and a backup-and-restore round trip on SYNTHETIC data."""
+from __future__ import annotations
+
+import dataclasses
+import io
+import os
+import shutil
+import sqlite3
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(REPO / "tools"), str(REPO / "tools" / "tests")]
+
+from intake import backup, config, portal_db, store  # noqa: E402
+
+
+def _good(tmp_path) -> config.Settings:
+    return config.Settings(secret_key="x" * 40, demo_mode=False, demo_allow_uploads=False, data_dir=tmp_path, port=0,
+                           admin_password="SYNTHETIC-not-a-real-password", database_url=None, secure_cookies=True)
+
+
+def _check(cfg):
+    return config.deployment_problems(cfg, temp_roots=("/definitely-temporary",))
+
+
+def test_a_complete_real_client_configuration_passes(tmp_path):
+    assert _check(_good(tmp_path)) == []
+
+
+@pytest.mark.parametrize("change, word", [
+    ({"secret_key": b"random-at-start"}, "SECRET_KEY"),
+    ({"secret_key": "short"}, "SECRET_KEY"),
+    ({"secure_cookies": False}, "SECURE_COOKIES"),
+    ({"admin_password": None}, "ADMIN_PASSWORD"),
+    ({"demo_allow_uploads": True}, "DEMO_ALLOW_UPLOADS"),
+])
+def test_missing_critical_settings_are_named(tmp_path, change, word):
+    problems = _check(dataclasses.replace(_good(tmp_path), **change))
+    assert problems and word in " ".join(problems)
+
+
+@pytest.mark.parametrize("path", ["/tmp/tieout", "/var/tmp/x", "/dev/shm/x", "/definitely-temporary/x", "relative/dir"])
+def test_temporary_or_relative_storage_is_refused(tmp_path, path):
+    problems = config.deployment_problems(dataclasses.replace(_good(tmp_path), data_dir=Path(path)), temp_roots=("/definitely-temporary",))
+    assert any("DATA_DIR" in p for p in problems), problems
+
+
+def _wsgi(env: dict) -> subprocess.CompletedProcess:
+    clean = {k: v for k, v in os.environ.items() if k not in ("DEMO_MODE", "SECRET_KEY", "FLASK_SECRET_KEY", "DATA_DIR", "ADMIN_PASSWORD",
+                                                              "SECURE_COOKIES", "RENDER", "TIEOUT_DEPLOYMENT", "DATABASE_URL")}
+    return subprocess.run([sys.executable, "-c", "import intake.wsgi; print('STARTED')"], cwd=REPO / "tools", capture_output=True, text=True,
+                          env={**clean, **env}, timeout=120)
+
+
+def test_a_declared_real_client_server_will_not_start_when_misconfigured():
+    d = tempfile.mkdtemp(prefix="tieout_wsgi_")
+    r = _wsgi({"TIEOUT_DEPLOYMENT": "real-client", "DATA_DIR": d})
+    assert r.returncode != 0 and "STARTED" not in r.stdout
+    assert "SECRET_KEY" in r.stderr and "ADMIN_PASSWORD" in r.stderr
+    r = _wsgi({"RENDER": "true", "DATA_DIR": "/tmp/tieout"})
+    assert r.returncode != 0 and "DATA_DIR" in r.stderr
+
+
+def test_the_public_demo_and_local_use_still_start():
+    d = tempfile.mkdtemp(prefix="tieout_wsgi_")
+    assert "STARTED" in _wsgi({"DEMO_MODE": "true", "RENDER": "true", "DATA_DIR": d, "SECRET_KEY": "x" * 40}).stdout
+    assert "STARTED" in _wsgi({"DATA_DIR": d, "DEMO_MODE": "false"}).stdout
+
+
+def _deployment(data_dir: Path):
+    """A non-demo deployment on throwaway files, used through its real routes."""
+    from intake import auth
+    from intake.web import create_app
+    cfg = config.Settings(secret_key="test-only", demo_mode=False, demo_allow_uploads=False, data_dir=data_dir, port=0,
+                          admin_password=None, database_url=None, secure_cookies=False)
+    app = create_app(data_dir / "intake.db", settings=cfg)
+    app.config["CSRF_ENABLED"] = False
+    return app, auth
+
+
+def _login(app, email, pw):
+    from test_portal import _client
+    return _client(app, email, pw)
+
+
+def test_backup_and_restore_round_trip(tmp_path):
+    live = tmp_path / "live"
+    live.mkdir()
+    app, auth = _deployment(live)
+    conn = store.connect(live / "intake.db")
+    pw = "SYNTHETIC-restore-test-pw"
+    a = store.add_client(conn, "SYNTHETIC Restore Room", "tester")
+    b = store.add_client(conn, "SYNTHETIC Other Room", "tester")
+    conn.execute("INSERT OR REPLACE INTO engagements (client_id, nda_signed_on, nda_signer) VALUES (?,?,?)", (a, "2026-01-01", "SYNTHETIC"))
+    conn.commit()
+    portal_db.create_user(conn, "owner-a@example.com", "SYNTHETIC Owner A", "owner", auth.hash_password(pw), client_id=a)
+    portal_db.create_user(conn, "owner-b@example.com", "SYNTHETIC Owner B", "owner", auth.hash_password(pw), client_id=b)
+    portal_db.create_user(conn, "staff@example.com", "SYNTHETIC Staff", "staff", auth.hash_password(pw))
+    owner_a = _login(app, "owner-a@example.com", pw)
+    staff = _login(app, "staff@example.com", pw)
+    body = b"SYNTHETIC,restore,check\n1,2,3\n"
+    r = owner_a.post("/portal/upload", data={"files": (io.BytesIO(body), "SYNTHETIC restore.csv")}, content_type="multipart/form-data", follow_redirects=True)
+    assert "SYNTHETIC restore.csv" in r.get_data(as_text=True)
+    fid = portal_db.files(conn, a)[0]["id"]
+    uid = store.client(conn, a)["uid"]
+    assert staff.post(f"/demo/c/{uid}/releases", data={"kind": "sell_ready_report"}, follow_redirects=True).status_code == 200
+    released = portal_db.releases(conn, a, active_only=True)
+    assert released and released[0]["stored_path"]
+    conn.close()
+
+    archive = backup.create(live, tmp_path / "backups")
+    if os.name == "posix":
+        assert oct(archive.stat().st_mode)[-3:] == "600"
+
+    existing = tmp_path / "occupied"
+    existing.mkdir()
+    (existing / "intake.db").write_bytes(b"DO NOT OVERWRITE")
+    with pytest.raises(backup.BackupError):
+        backup.restore(archive, existing)
+    assert (existing / "intake.db").read_bytes() == b"DO NOT OVERWRITE"
+    with pytest.raises(backup.BackupError):
+        backup.restore(archive, live)
+
+    target = tmp_path / "restored"
+    result = backup.restore(archive, target)
+    assert result["ok"] and result["files_verified"] == 1 and result["counts"]["clients"] == 2 and result["counts"]["releases"] == 1
+    assert all(str(target) in x[0] for x in sqlite3.connect(target / "intake.db").execute("SELECT stored_path FROM owner_files"))
+
+    # Take the original away: the restored copy must stand alone.
+    shutil.rmtree(live / "uploads")
+    app2, _ = _deployment(target)
+    owner_a2, owner_b2, staff2 = _login(app2, "owner-a@example.com", pw), _login(app2, "owner-b@example.com", pw), _login(app2, "staff@example.com", pw)
+    assert owner_a2.get(f"/portal/files/{fid}").data == body, "document access"
+    assert owner_b2.get(f"/portal/files/{fid}").status_code in (403, 404), "room boundary"
+    assert staff2.get(f"/demo/c/{uid}/files/{fid}").data == body
+    assert owner_b2.get(f"/demo/c/{uid}/overview").status_code in (302, 403, 404), "permissions"
+    reports = owner_a2.get("/portal/reports").get_data(as_text=True)
+    assert "Sell-Ready Report" in reports, "release state"
+    assert "Sell-Ready Report" not in owner_b2.get("/portal/reports").get_data(as_text=True)
+    assert owner_a2.get(f"/portal/reports/{released[0]['id']}").data[:2] == b"PK"
+
+
+def test_a_damaged_archive_is_refused(tmp_path):
+    import tarfile
+    live = tmp_path / "live"
+    live.mkdir()
+    conn = store.connect(live / "intake.db")
+    conn.close()
+    archive = backup.create(live, tmp_path / "b")
+    bad = tmp_path / "bad.tar.gz"
+    with tarfile.open(archive) as src, tarfile.open(bad, "w:gz") as dst:
+        for m in src.getmembers():
+            f = src.extractfile(m) if m.isfile() else None
+            if m.name.endswith("intake.db"):
+                data = f.read()[:-10] + b"0000000000"
+                m.size = len(data)
+                dst.addfile(m, io.BytesIO(data))
+            else:
+                dst.addfile(m, f)
+    with pytest.raises(backup.BackupError):
+        backup.restore(bad, tmp_path / "t")
+    assert not (tmp_path / "t").exists() or not any((tmp_path / "t").iterdir())
+
+
+def test_the_real_client_blueprint_is_separate_from_the_demo():
+    demo_yaml = (REPO / "render.yaml").read_text(encoding="utf-8")
+    real = (REPO / "render-real-client.yaml").read_text(encoding="utf-8")
+    assert 'value: "true"                # synthetic rooms only' in demo_yaml and "/tmp/tieout" in demo_yaml
+    assert 'key: DEMO_MODE\n        value: "false"' in real and "mountPath: /var/data" in real
+    assert "/tmp" not in real and "--workers 1" in real and 'key: TIEOUT_DEPLOYMENT\n        value: real-client' in real
+    assert "name: tieout\n" not in real, "must not share the demo service's name"

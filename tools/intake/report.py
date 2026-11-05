@@ -15,6 +15,16 @@ NO_ASSURANCE = (
     "data for similar businesses. It is not an appraisal, and it is not legal, tax or investment advice. The asking "
     "price should be set with a licensed business broker, and tax or legal questions should go to your CPA or attorney.")
 
+# The public sample states the same limits without the words the public site avoids.
+SAMPLE_NO_ASSURANCE = (
+    "Important: this is a sample built on a fictitious company. Tieout organizes and compares the records an owner "
+    "provides. Tieout is not a CPA firm and gives no assurance on financial statements. The value range is an estimate "
+    "based on published sale data for similar businesses. It is not an appraisal, and it is not legal, tax or investment "
+    "advice. An asking price should be set with a licensed business broker, and tax or legal questions should go to a CPA "
+    "or attorney."
+)
+SAMPLE_MARK = "SYNTHETIC SAMPLE: fictitious company, not a real report or customer"
+
 STATUS_WORDS = {"open": "Open", "fixing": "In progress", "resolved": "Resolved", "accepted": "Accepted as-is"}
 
 
@@ -22,7 +32,7 @@ def _m(v):
     return "-" if v is None else f"${v:,.0f}"
 
 
-def to_docx(a: dict, client: dict, prepared_by: str) -> bytes:
+def to_docx(a: dict, client: dict, prepared_by: str, sample: bool = False) -> bytes:
     import docx
     from docx.enum.text import WD_ALIGN_PARAGRAPH
     from docx.oxml.ns import qn
@@ -31,6 +41,10 @@ def to_docx(a: dict, client: dict, prepared_by: str) -> bytes:
     d = docx.Document()
     for s in d.sections:
         s.left_margin = s.right_margin = s.top_margin = s.bottom_margin = Inches(1)
+        if sample:                     # headers and footers repeat, so every printed page carries the label
+            for part in (s.header, s.footer):
+                run = part.paragraphs[0].add_run(SAMPLE_MARK)
+                run.bold, run.font.size = True, Pt(9)
     st = d.styles["Normal"]
     st.font.name, st.font.size = "Times New Roman", Pt(11)
     st.element.rPr.rFonts.set(qn("w:eastAsia"), "Times New Roman")
@@ -111,11 +125,14 @@ def to_docx(a: dict, client: dict, prepared_by: str) -> bytes:
         rows = []
         for y, s in sorted(a["sde"].items()):
             rows.append([y, _m(s["net_income"].value), _m(s["accepted"]), _m(s["sde"]),
-                         f"{s['n_pending']} pending" if s["n_pending"] else "Reviewed"])
+                         f"{s['n_pending']} pending" if s["n_pending"] else "Decided"])
         table(["Year", "Net income", "Add-backs", "SDE", "Status"], rows, (0.7, 1.3, 1.2, 1.3, 1.5), right=(1, 2, 3))
-        acc = [x for x in a["adjustments"] if x["status"] == "accepted"]
+        acc = [x for x in a["adjustments"] if x["counts"]]
         if acc:
             para("Accepted add-backs: " + "; ".join(f"{x['year']} {x['label']} {_m(x['amount'])}" for x in acc) + ".", 9)
+        left_out = [x for x in a["adjustments"] if x["status"] == "proposed" or (x["status"] == "accepted" and not x["counts"])]
+        if left_out:
+            para(f"Not counted above: {len(left_out)} item(s) still undecided, unsupported or awaiting an overlap decision.", 9)
 
     head("Diligence findings and recommended actions")
     for i in a["issues"]:
@@ -143,9 +160,9 @@ def to_docx(a: dict, client: dict, prepared_by: str) -> bytes:
 
     p = d.add_paragraph()
     p.paragraph_format.space_before = Pt(16)
-    r = p.add_run(NO_ASSURANCE)
+    r = p.add_run(SAMPLE_NO_ASSURANCE if sample else NO_ASSURANCE)
     r.italic, r.font.size = True, Pt(9)
-    para(f"Prepared by {prepared_by}, Tieout.", 9, italic=True)
+    para(f"Prepared by {prepared_by}." if sample else f"Prepared by {prepared_by}, Tieout.", 9, italic=True)
 
     buf = io.BytesIO()
     d.save(buf)

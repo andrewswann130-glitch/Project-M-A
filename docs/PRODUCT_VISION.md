@@ -86,12 +86,24 @@ and production deployment. The first recurring cloud review only creates
 evidence-backed issues; automatic issue-to-implementation routing comes later,
 after demonstrated reliability and a configured usage allowance.
 
+## Existing components to preserve
+Current code includes supporting-evidence and overlap checks in
+`tools/intake/adjust.py`, the isolated public synthetic report in
+`tools/intake/sample.py`, and a staff inquiry queue/onboarding handoff in
+`tools/intake/prospects.py`. CI installs the browser and requires it for the
+suite. A separate real-client configuration and backup/restore tooling are
+prepared; `docs/runbook-real-client.md` explicitly says they are not deployed.
+Verify their actual test results and behavior before claiming completion or
+opening duplicate implementation tasks.
+
 ## Known documentation conflicts
 The historical README introduction describes a flat-fee-only offer, whereas
-the current model and landing page include a sale percentage. The records
-architecture also has conflicting statements about originals and synthetic
-public artifacts. Record and resolve these deliberately; do not silently change
-fees, delete original documents, or remove the public SYNTHETIC exhibit.
+the current model and landing page include a sale percentage. Current retention
+rules explain owner-original storage, but historical README wording still says
+originals are never stored. The synthetic-artifact rule still needs alignment
+with the deliberately labeled public exhibit. Resolve stale wording
+deliberately; do not silently change fees, delete originals, or remove the
+public SYNTHETIC exhibit.
 
 ## Repository sources (retrieved 2026-11-04)
 | source_file | retrieved_at | verbatim excerpt | use |
@@ -100,5 +112,10 @@ fees, delete original documents, or remove the public SYNTHETIC exhibit.
 | `tools/intake/web.py` | 2026-11-04 | `@app.route("/invite/<token>", methods=["GET", "POST"])` | invitation flow exists |
 | `tools/intake/notify.py` | 2026-11-04 | `Nothing is actually emailed yet` | email remains incomplete |
 | `render.yaml` | 2026-11-04 | `value: /tmp/tieout` | configured demo storage is temporary |
+| `tools/intake/adjust.py` | 2026-11-04 | `Typed words never count.` | supporting-evidence checks exist in code |
+| `tools/intake/sample.py` | 2026-11-04 | `It never reads the application's database` | public sample is isolated |
+| `tools/intake/prospects.py` | 2026-11-04 | `Onboarding progress is never stored here` | milestones are derived |
+| `.github/workflows/python-package.yml` | 2026-11-04 | `TIEOUT_REQUIRE_BROWSER: "1"` | CI requires browser verification |
+| `docs/runbook-real-client.md` | 2026-11-04 | `Status: prepared, not deployed.` | real-client launch remains unverified |
 
 These are implementation observations, not customer or market evidence.

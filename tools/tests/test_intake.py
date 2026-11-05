@@ -491,7 +491,12 @@ def test_18_flask_site_tabs_and_addback_decisions():
     check("18c. accepting an add-back with no amount is refused",
           "Type an amount before accepting" in r.get_data(as_text=True))
     r = web.post(f"{R}/addbacks/{unpriced[0]}", data={"status": "accepted", "amount": "6,400"}, follow_redirects=True)
-    check("18d. with an amount it's accepted", "$6,400" in r.get_data(as_text=True))
+    check("18d. an amount alone isn't enough: it also needs a document and a basis",
+          "Choose the document that supports it" in r.get_data(as_text=True))
+    doc = re.search(r'<option value="(\d+)"', r.get_data(as_text=True)).group(1)
+    r = web.post(f"{R}/addbacks/{unpriced[0]}", data={"status": "accepted", "amount": "6,400", "evidence_doc_id": doc,
+                                                      "basis": "SYNTHETIC: statement shows it."}, follow_redirects=True)
+    check("18d2. with an amount, a document and a basis it's accepted", "$6,400" in r.get_data(as_text=True))
     r = web.get(R + "/summary.docx")
     check("18e. buyer summary downloads as a Word file and the export is logged",
           r.status_code == 200 and r.data[:2] == b"PK" and "Exported buyer summary" in web.get(R + "/activity").get_data(as_text=True))

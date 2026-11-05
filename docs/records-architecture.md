@@ -8,7 +8,8 @@ location for each type of record."
 |---|---|---|---|---|
 | Owner-uploaded documents (redacted text, type, period) | `intake/intake.db` (hosted demo: rebuilt from `practice/` at each start, synthetic only) (tables `clients`, `documents`, `access_log`) | SQLite, **gitignored** | `tools/intake` only (both front ends: Flask `tools/intake/web.py`, Streamlit `app/intake.py`) | intake website checklist |
 | Owner-stated business facts (industry, founded, reason for sale) | `intake/intake.db` (table `profiles`) | SQLite, gitignored | About tab | buyer summary, value |
-| Add-backs and who accepted/rejected them | `intake/intake.db` (table `adjustments`) | SQLite, gitignored | Add-backs tab | SDE, value, buyer summary |
+| Add-backs and who accepted/rejected them, with their supporting document, stated basis and `duplicate_of` | `intake/intake.db` (table `adjustments`) | SQLite, gitignored | Add-backs tab | `adjust.annotate()` decides what counts; SDE, value, owner report and buyer summary all read that one flag |
+| Decisions that two add-backs are one expense or two | `intake/intake.db` (table `adjustment_resolutions`; reversed decisions are kept) | SQLite, gitignored | Add-backs tab | possible-overlap list, what counts toward SDE |
 | Revenue, SDE, tie-outs, issues, value range | **not stored**: recalculated from `documents` + `adjustments` each time | derived | `tools/intake/analysis.py` | every tab |
 | Sale-multiple benchmarks (BizBuySell, IBBA) | `tools/intake/valuation.py` `BENCHMARKS` for now. **TODO:** import into `evidence` | Python constants with URL + quote | humans | Value tab |
 | NDA / engagement letter dates and agreed fee | `intake/intake.db` (table `engagements`) | SQLite, gitignored | 1 Business overview | upload gate, economics |
@@ -30,6 +31,7 @@ location for each type of record."
 | Logins (staff and owners), one-time invitations | `intake/intake.db` (tables `users`, `invites`; passwords scrypt-hashed, invitation tokens stored only as SHA-256) | SQLite, gitignored | `flask create-staff`; invitations from the room's Client portal page | — |
 | Owner portal records: checklist, questions and threads, questionnaire, releases, outbox | `intake/intake.db` (tables `checklist_items`, `messages`, `questionnaire`, `releases`, `outbox`, `staff_seen`) | SQLite, gitignored | `tools/intake/portal.py` (owner side), `staff_portal.py` (staff side) | owner portal pages, built only from owner-safe serializers |
 | Original files owners upload through the portal | `DATA_DIR/uploads/<room uid>/` (bytes) + table `owner_files` (metadata, versions, withdraw/purge) | files on disk, **unencrypted for now**, never served statically | portal upload only | redacted copy in `documents` |
+| Inquiry follow-up: stage, responsible person, last contact, next action, what the prospect reported, closed reason, linked room | Same `inquiries` row (added columns), written by `tools/intake/prospects.py` | Postgres / SQLite, never committed | Staff inquiry queue (`/pipeline`) | Operating results. Onboarding milestones aren't stored here; they're read from the room's records |
 | Website inquiries (readiness-check requests; first step toward customers) | Hosted: Neon Postgres via `DATABASE_URL` (table `inquiries`). Local: `DATA_DIR/inquiries.db` | Postgres / SQLite, never committed | landing-page form only (`tools/intake/inquiries.py`) | `/admin/inquiries`, test and real shown apart |
 | Customers & orders | TBD (Oct 29 milestone) | — | — | — |
 | Costs & subscriptions | `finance/costs.csv` | CSV, append-only | whoever buys it | dashboard |
@@ -49,9 +51,12 @@ location for each type of record."
    comes out of the store via an export, not out of your memory.
 4. **Append, don't overwrite.** Evidence rows are immutable once written. Corrections add a new row
    with `supersedes` pointing at the old one, so the history of what we believed stays visible.
-5. **Owner documents.** Originals are never saved. Only redacted text is stored or sent to a model
-   (SSNs, EINs, card, routing and account numbers are replaced first). Every upload, view and
-   relabel is written to `access_log` with the person's name. `intake/` must never be committed.
+5. **Owner documents.** Files staff add directly in the data room keep only their redacted text. Files
+   owners upload through the portal keep the original too, on the server, unencrypted and behind sign-in,
+   until staff purge them (table above; `docs/runbook-real-client.md` has what's stored and for how long).
+   Only redacted text is analyzed or sent to a model (SSNs, EINs, card, routing and account numbers are
+   replaced first). Every upload, view and relabel is written to `access_log` with the person's name.
+   `intake/` must never be committed.
 6. **Access.** The git repo is the team's; API keys live in each member's local `.env` and are never
    committed. Before launch we add customer-data handling rules here (Oct 29 launch-readiness).
 

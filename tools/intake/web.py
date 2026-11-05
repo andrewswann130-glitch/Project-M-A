@@ -26,7 +26,7 @@ from pathlib import Path
 from flask_login import current_user, login_user, logout_user
 
 from . import (ai_assist, analysis, assets, auth, briefing, config, demo, economics, exhibit, inquiries, notify, pipeline,
-               portal, portal_db, report, requests_owner, scorecard, staff_portal, store, tieout)
+               portal, portal_db, prospects, report, requests_owner, sample, scorecard, staff_portal, store, tieout)
 from .auth import access
 from .classify import DOC_TYPES
 from .valuation import INDUSTRY_CHOICES, TIEOUT_FEE
@@ -375,6 +375,16 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
             add("info", f"{len(unsent)} request{'s' if len(unsent) != 1 else ''} not yet sent to the owner",
                 "Drafted from missing documents, flagged files and open issues.",
                 url_for("requests", cid=cid), "Open requests")
+        if a["unresolved_overlaps"]:
+            n = len(a["unresolved_overlaps"])
+            add("bad", f"{n} possible add-back overlap{'s' if n != 1 else ''} to resolve",
+                "Two records may be one expense. Both can't count until someone decides.",
+                url_for("addbacks", cid=cid) + "#overlaps", "Resolve overlaps")
+        if a["held"]:
+            n = len(a["held"])
+            add("bad", f"{n} accepted add-back{'s' if n != 1 else ''} left out of earnings",
+                "Accepted earlier, but missing a supporting document, a basis or an overlap decision.",
+                url_for("addbacks", cid=cid), "Check add-backs")
         if a["pending"]:
             add("info", f"{a['pending']} add-back{'s' if a['pending'] != 1 else ''} waiting for a decision",
                 "Accept or reject each one before SDE is final.", url_for("addbacks", cid=cid), "Decide add-backs")
@@ -557,12 +567,38 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
             abort(400)
         raw = request.form.get("amount", "").replace(",", "").replace("$", "").strip()
         amount = float(raw) if re.fullmatch(r"-?\d+(?:\.\d+)?", raw) else None
-        row = next((x for x in store.adjustments(conn, cid) if x["id"] == aid), None) or abort(404)
-        if status == "accepted" and amount is None and row["amount"] is None:
-            flash("Type an amount before accepting it. We don't count add-backs without a number.")
-            return redirect(url_for("addbacks", cid=cid))
-        store.decide_adjustment(conn, aid, status, who(), amount, request.form.get("note") or None)
+        next((x for x in store.adjustments(conn, cid) if x["id"] == aid), None) or abort(404)
+        raw_doc = (request.form.get("evidence_doc_id") or "").strip()
+        try:
+            store.decide_adjustment(conn, aid, status, who(), amount, request.form.get("note") or None,
+                                    evidence_doc_id=int(raw_doc) if raw_doc.isdigit() else None,
+                                    evidence_excerpt=(request.form.get("evidence_excerpt") or "").strip()[:500] or None,
+                                    basis=(request.form.get("basis") or "").strip()[:500] or None)
+        except store.AdjustmentBlocked as exc:
+            flash("Not accepted. " + " ".join(exc.problems))
         return redirect(url_for("addbacks", cid=cid) + f"#a{aid}")
+
+    @app.post("/demo/c/<room:cid>/addbacks/overlaps")
+    @access("staff")
+    def resolve_overlap(cid):
+        load(cid)
+        f = request.form
+        choice = f.get("resolution") or ""
+        kept = int(choice[5:]) if re.fullmatch(r"keep:\d+", choice) else None
+        try:
+            store.resolve_overlap(conn, cid, f.get("a", type=int) or 0, f.get("b", type=int) or 0,
+                                  "duplicate" if kept else choice, kept, f.get("note"), who())
+        except store.AdjustmentBlocked as exc:
+            flash(" ".join(exc.problems))
+        return redirect(url_for("addbacks", cid=cid) + "#overlaps")
+
+    @app.post("/demo/c/<room:cid>/addbacks/overlaps/<int:rid>/reverse")
+    @access("staff")
+    def reverse_overlap(cid, rid):
+        load(cid)
+        if not store.reverse_overlap(conn, cid, rid, who()):
+            abort(404)
+        return redirect(url_for("addbacks", cid=cid) + "#overlaps")
 
     @app.post("/demo/c/<room:cid>/addbacks/new")
     @access("staff")
@@ -575,9 +611,13 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
         if not (f.get("label") and re.fullmatch(r"\d+(?:\.\d+)?", raw) and re.fullmatch(r"20\d{2}", f.get("year", ""))):
             flash("Add-backs need a year, a description and an amount.")
             return redirect(url_for("addbacks", cid=cid))
-        store.add_adjustment(conn, cid, int(f["year"]), f["label"].strip(), float(raw),
-                             f.get("reason") or "Added by hand.", f"Typed in by {who()}: {f.get('evidence') or 'no document yet'}",
-                             "manual", who())
+        raw_doc = (f.get("evidence_doc_id") or "").strip()
+        docs = {d["id"] for d in store.documents(conn, cid)}
+        added = store.add_adjustment(conn, cid, int(f["year"]), f["label"].strip(), float(raw),
+                                     f.get("reason") or "Added by hand.", f"Typed in by {who()}: {f.get('evidence') or 'no document yet'}",
+                                     "manual", who(), evidence_doc_id=int(raw_doc) if raw_doc.isdigit() and int(raw_doc) in docs else None)
+        if not added:
+            flash("That description is already listed for that year.")
         return redirect(url_for("addbacks", cid=cid))
 
     # ---------- Issues / Value ----------
@@ -816,6 +856,26 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
     def landing():
         return render_landing({}, None)
 
+    # The public sample report. No parameters: it can only ever be the synthetic practice company (sample.py).
+    def sample_or_404():
+        try:
+            return sample.get()
+        except Exception:
+            app.logger.exception("Sample report could not be built")
+            abort(404)
+
+    @app.get("/sample-report")
+    @access("public")
+    def sample_report():
+        return render_template("sample_report.html", s=sample_or_404())
+
+    @app.get("/sample-report.docx")
+    @access("public")
+    def sample_report_docx():
+        return Response(sample_or_404()["docx"],
+                        mimetype="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                        headers={"Content-Disposition": 'attachment; filename="SYNTHETIC_Sample_Sell_Ready_Report.docx"'})
+
     @app.post("/request")
     @access("public")
     def request_check():
@@ -855,6 +915,9 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
         auth = request.authorization
         return bool(cfg.admin_password and auth and auth.password is not None
                     and hmac.compare_digest(auth.password.encode(), cfg.admin_password.encode()))
+
+    prospects.register(app, conn, cfg, leads, admin_ok)
+    app.leads = leads
 
     @app.get("/admin/inquiries")
     @access("public")

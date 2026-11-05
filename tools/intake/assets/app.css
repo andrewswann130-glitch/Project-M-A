@@ -312,10 +312,22 @@ pre.email { white-space: pre-wrap; margin: 0; padding: var(--s3); background: va
 .paper th { border-bottom: 1px solid #111; } .paper table { border-bottom: 1px solid #111; }
 .paper .small { font-size: 12.5px; color: #444; }
 
+.f-head { font: 600 16px var(--serif); margin: var(--s5) 0 var(--s1); }
+.draft textarea { font-size: 13.5px; }
+
 /* ---------------------------------------------------------------- add-backs (4) */
 .addback-source { min-width: 250px; max-width: 320px; }
 .decide { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1); margin: 0; }
 .decide input { width: 88px; min-height: 30px; padding: 3px 8px; }
+.decide select, .decide input.wide { flex: 1 1 100%; width: 100%; min-height: 30px; padding: 3px 8px; font-size: 13px; }
+.overlap { padding: var(--s3) var(--s4); border-top: 1px solid var(--border-2); }
+.overlap-why { margin: 0 0 var(--s2); font-size: 13.5px; }
+.compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); margin-bottom: var(--s3); }
+.compare-rec { border: 1px solid var(--border-2); padding: var(--s2) var(--s3); font-size: 13.5px; overflow-wrap: anywhere; }
+.compare-rec .what { font-weight: 600; }
+.compare-rec .evidence { margin-top: var(--s1); }
+.decide-wide input[type=text] { width: 100%; margin-bottom: var(--s2); }
+.overlap-done > summary { padding: var(--s3) var(--s4); border-top: 1px solid var(--border-2); font-weight: 600; font-size: 13.5px; }
 
 /* ---------------------------------------------------------------- request threads (8 Requests)
    Internal notes vs messages the owner sees must be impossible to confuse: colour, edge and label. */
@@ -364,6 +376,7 @@ pre.email { white-space: pre-wrap; margin: 0; padding: var(--s3); background: va
   dl.kv, .issue dl { grid-template-columns: minmax(0, 1fr); }
   .panel > header, .panelhead { flex-wrap: wrap; }
   .register { min-width: 0; }
+  .compare { grid-template-columns: minmax(0, 1fr); }
   .attention li { grid-template-columns: 8px minmax(0, 1fr); }
   .attention .act { grid-column: 2; min-height: var(--touch-h); }
   .btn.small, button.small, .seg button { min-height: 40px; }

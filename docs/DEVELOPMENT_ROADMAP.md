@@ -33,23 +33,37 @@ external account configuration. Checking these boxes requires observed state,
 not merely committing documentation. Keep usage bounded to the authorized plan
 and configured allowance; no extra paid usage by default.
 
-## Next: client-readiness foundation
+## Preserve and verify the foundation already in code
+Do not reimplement these components or create duplicate issues without a
+verified defect. Their existence in code is not a claim of passed tests or
+production deployment:
+- Browser dependencies and required browser checks in
+  `.github/workflows/python-package.yml` and `requirements-test.txt`.
+- Supporting-evidence and overlap controls in `tools/intake/adjust.py` and
+  `tools/tests/test_addbacks.py`.
+- An isolated public synthetic sample in `tools/intake/sample.py`.
+- A factual team section in the existing landing template.
+- Separate real-client configuration, startup safeguards and backup/restore
+  tooling: `render-real-client.yaml`, `tools/intake/backup.py`,
+  `tools/tests/test_deployment.py`, and `docs/runbook-real-client.md`.
+- Staff inquiry follow-up, canonical onboarding handoff, draft responses and
+  operating counts in `tools/intake/prospects.py` and related tests/guides.
+
+Check the latest CI and synthetic behavior before marking any of this
+verified. Do not provision infrastructure or onboard real records.
+
+## Next: remaining client-readiness work
 Create scoped issues with acceptance criteria and dependencies for:
-- Required browser tests in CI with self-contained synthetic fixtures; report
-  missing browser support instead of silently claiming verification.
-- Durable isolated real-client deployment design and synthetic backup/restore
-  drill. No production provisioning or real-record onboarding yet.
 - Real transactional email, durable queue, bounded retry, truthful send state,
   safe action tokens, and synthetic test transport.
 - Complete account lifecycle: pending registration/verification where approved,
   recovery, settings, MFA, session revocation, invite/account reconciliation,
   staff approval and owner isolation. Explicit security scope approval required.
-- Duplicate/unsupported adjustment safeguards and consistent derived SDE.
-  Explicit calculation/migration scope approval required.
 - Guided onboarding, understandable document versions/replacements, clear
-  questions and next actions, and explicit owner-safe report delivery.
-- A public clearly SYNTHETIC sample report derived from the existing pipeline,
-  confirmed team information, and truthful client-help/data-handling content.
+  questions and next actions, and explicit owner-safe report delivery. Extend
+  the existing flows only where a verified gap remains.
+- Truthful client-help/data-handling content and completion of external launch
+  decisions in the existing real-client runbook.
 - Resolve stale README pricing and records-architecture retention/example
   conflicts without changing approved prices or destroying records.
 

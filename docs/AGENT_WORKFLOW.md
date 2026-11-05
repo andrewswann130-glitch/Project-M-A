@@ -40,7 +40,7 @@ and demo company must not become public listings by accident.
 
 ## Tests and review
 Existing `.github/workflows/python-package.yml` provides blocking lint and
-pytest on PRs targeting main. Verify actual check results, skipped tests, and
+pytest with required browser checks on PRs targeting main. Verify actual check results, skipped tests, and
 the exact PR head. Copilot-authored pushes may require a human to approve
 workflow execution; do not disable that protection merely to get a green check.
 

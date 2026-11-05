@@ -1,7 +1,7 @@
 {% extends "site.html" %}
 {#- Every figure on this page comes from the model (pct) or from the practice room's analysis (ex):
     nothing is typed in. No testimonials, logos, counts or results.
-    Numbered like a report: 1 what we do, 2 Exhibit A, 3 deliverables, 4 process, 5 pricing, 6 inquiry. -#}
+    Numbered like a report: 1 what we do, 2 Exhibit A, 3 deliverables, 4 process, 5 pricing, 6 team, 7 inquiry. -#}
 {% block body %}
 {% set bad = (ex.rows|selectattr('cls', 'equalto', 'bad')|first) if ex else None %}
 {% set good = (ex.rows|selectattr('year', 'equalto', bad.year)|selectattr('cls', 'equalto', 'ok')|first) if bad else None %}
@@ -79,6 +79,7 @@
           {% for b in ex.bank %}<p>FY{{ b.year }} bank deposits, {{ b.months }} months on file: ${{ '{:,.0f}'.format(b.deposits) }},
             {{ '{:+.1%}'.format(b.pct) }} against reported revenue for the same months, {{ 'within' if b.ok else 'outside' }} our ±15% range.</p>{% endfor %}
           <p>In the demo data room each figure links to the document it was read from (section 3, Financial tie-out).</p>
+          <p><a href="{{ url_for('sample_report') }}">See the full sample report for this company</a>, with add-backs, issues and next actions. No sign-in needed.</p>
         </div>
       </div>
       {% if bad %}
@@ -111,6 +112,7 @@
       <li><span class="no">3.5</span><h3>Blind buyer summary</h3><p>A short summary a broker can send to buyers, with names removed. Nothing goes out
         until you approve it.</p></li>
     </ol>
+    <p class="after-list"><a href="{{ url_for('sample_report') }}">See what this looks like in a sample report</a> built on a made-up company.</p>
   </div>
 </section>
 
@@ -153,9 +155,25 @@
   </div>
 </section>
 
+<section class="sec tint" id="team" aria-labelledby="team-h">
+  <div class="wrap">
+    {{ label(6, 'Who does the work') }}
+    <div class="pricing">
+      <h2 id="team-h" class="statement">A small student team, and a person on every decision.</h2>
+      <div class="team-text">
+        <p>Tieout is a student company in BUS 3221 at Washington and Lee University. <strong>Andrew Swann</strong> builds the
+          tie-outs and earnings recast, working with the course team.</p>
+        <p>A member of the team reads each request and writes back by email. Once work starts, the same team uploads, checks and
+          asks about your records in your private portal, and a person accepts or rejects every add-back.</p>
+        <p class="note">We are not CPAs, attorneys or business brokers. Your CPA, attorney and broker stay your advisers.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
 <section class="sec ink" id="request" aria-labelledby="req-h">
   <div class="wrap">
-    {{ label(6, 'Get in touch') }}
+    {{ label(7, 'Get in touch') }}
     <div class="request">
       <div>
         <h2 id="req-h" class="statement">Request a readiness check</h2>

@@ -131,6 +131,21 @@ table.fees .price { font: 400 56px/1 var(--serif); font-variant-numeric: lining-
 .sec.ink .request > div:first-child .note { color: var(--on-ink-2); }
 .sec.ink .panel { color: var(--text); }
 
+/* sample report and team */
+.sample-hero { padding-bottom: var(--s7); }
+.site .sample-hero h1 { max-width: 16em; }
+.after-list { margin: var(--s4) 0 0; font-size: 16px; }
+table.ledger.on-tint { background: var(--surface); }
+.two-lists { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s6); margin-top: var(--s6); }
+.plain { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--ink); font-size: 15px; }
+.plain li { padding: var(--s2) 0; border-bottom: 1px solid var(--border-2); overflow-wrap: anywhere; }
+.plain .evidence { margin-top: var(--s1); }
+.estimates { margin: var(--s6) 0 var(--s5); font-size: 15px; }
+.estimates > div { padding: var(--s2) 0; border-top: 1px solid var(--border); }
+.estimates dt { font-weight: 600; }
+.estimates dd { margin: 0; color: var(--text-2); }
+.team-text { max-width: 40em; }
+
 /* ---------------------------------------------------------------- forms and panels */
 .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--s5); }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--s4); }
@@ -181,6 +196,7 @@ table.fees .price { font: 400 56px/1 var(--serif); font-variant-numeric: lining-
   .hero-grid { margin-bottom: var(--s6); }
   .sec { padding: 56px 0; }
   .checks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .two-lists { grid-template-columns: minmax(0, 1fr); gap: var(--s5); }
   .finding-notes { grid-template-columns: minmax(0, 1fr); }
   .finding-notes > div { border-left: 0; border-top: 1px solid var(--border); padding-left: var(--s5); padding-right: var(--s5); }
   .finding-notes > div:first-child { border-top: 0; }
