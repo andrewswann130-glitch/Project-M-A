@@ -70,9 +70,9 @@ Both are logged and end every session. There's no other way around it.
 
 ## First setup
 1. Create a Render Blueprint from `render-real-client.yaml`. **Your decision: plan and disk cost.**
-2. Enter a new `ADMIN_PASSWORD`. If using Neon for inquiries, create a separate database for `DATABASE_URL`.
+2. Enter `PUBLIC_BASE_URL` and the mail settings. Leave `ADMIN_PASSWORD` unset. If using Neon for inquiries, create a separate database for `DATABASE_URL`.
 3. In the Render shell, confirm the disk is mounted: `df -h /var/data`
-4. Create each staff account (there is no public sign-up, and the password prompt stays out of logs):
+4. Create each staff account (registration never makes staff, and the password prompt stays out of logs):
    `cd tools && python -m flask --app intake.wsgi create-staff`
 5. Sign in. Confirm no demo room or demo login exists, and the demo banner is absent.
 6. Take a backup, restore it elsewhere, and verify it (below) before any real record arrives.

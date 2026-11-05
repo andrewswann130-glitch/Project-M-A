@@ -282,11 +282,14 @@ def test_the_worker_thread_delivers_on_its_own_connection(world, tmp_path):
     """The path a server uses: queued by a request, sent by the worker, no help from the test. Capture writes a file."""
     conn, cfg = world
     rid = notify.send(conn, "x", "worker@example.test", "SYNTHETIC worker check", "Body")[0]
-    assert notify.start_worker(tmp_path / "intake.db", cfg, every=0.05) is not None
+    worker = notify.start_worker(tmp_path / "intake.db", cfg, every=0.05)
+    assert worker is not None
     for _ in range(100):
         if _row(conn, rid)["status"] == "accepted":
             break
         time.sleep(0.05)
+    worker.stop.set()
+    worker.join(5)
     assert _row(conn, rid)["status"] == "accepted"
     captured = list((tmp_path / "mail_capture").glob("*.eml"))
     assert len(captured) == 1 and b"SYNTHETIC worker check" in captured[0].read_bytes()

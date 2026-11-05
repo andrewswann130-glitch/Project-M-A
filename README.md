@@ -97,7 +97,7 @@ Setup details and decisions: `docs/build-notes/2026-09-30-deploy.md`.
 
 ## Sign-in, roles and the client portal
 
-The data room needs a sign-in. There is no public sign-up.
+The data room needs a sign-in. The demo takes no registrations; on a real server they open only under `docs/runbook-real-client.md`, and a registration has no access until staff approve it.
 
 - **Staff** (the Tieout team) see every room. Create a staff account from PowerShell:
 

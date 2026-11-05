@@ -483,7 +483,7 @@ def test_closed_account_pages_explain_themselves_on_the_demo(new_page, site):
     assert "public demo" in p.inner_text("main")
     assert p.locator('input[type=password]').count() == 0
     p.goto(site["base"] + "/login")
-    assert "new invitation" in p.inner_text("main")       # the demo sends no mail, so the reset route isn't offered here
+    assert "new invitation" not in p.inner_text("main")   # an invitation can't recover an existing account
 
 
 def _mail_link(site, to, part):

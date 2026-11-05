@@ -26,7 +26,6 @@ import smtplib
 import sqlite3
 import ssl
 import threading
-import time
 import uuid
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
@@ -284,17 +283,21 @@ def start_worker(db_path, cfg, every: int = 20) -> threading.Thread | None:
     if not transport(cfg).delivers:
         return None
 
+    stop = threading.Event()
+
     def loop():
         conn = sqlite3.connect(db_path, timeout=30)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA journal_mode=TRUNCATE")     # the same mode as the site's connection (store.connect)
-        while True:
+        while not stop.is_set():
             try:
                 deliver_due(conn, cfg)
             except sqlite3.Error:
                 conn.rollback()
-            time.sleep(every)
+            stop.wait(every)
+        conn.close()
     t = threading.Thread(target=loop, name="tieout-mail", daemon=True)
+    t.stop = stop
     t.start()
     return t
 
