@@ -394,6 +394,8 @@ def mark_purged(conn, fid: str, who: str):
     f = file(conn, fid)
     conn.execute("UPDATE owner_files SET purged_at=?, purged_by=?, stored_path=NULL, withdrawn_at=COALESCE(withdrawn_at, ?) "
                  "WHERE id=?", (now(), who, now(), fid))
+    # A file made from a template: "deleted for good" has to include the rows it was made from.
+    conn.execute("UPDATE template_drafts SET data='{}', sent_file_id=NULL, sent_at=NULL WHERE sent_file_id=?", (fid,))
     if f["document_id"]:
         conn.execute("UPDATE documents SET redacted_text='', withdrawn_at=COALESCE(withdrawn_at, ?) WHERE id=?",
                      (now(), f["document_id"]))

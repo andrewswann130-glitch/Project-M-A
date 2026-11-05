@@ -90,7 +90,7 @@ def build(a: dict, client: dict, show_issues: bool = True, show_price: bool = Fa
 
     customers_txt = []
     named = cust.get("named", []) if cust else []
-    if named:
+    if named and named[0]["pct"] is not None:      # None: a customer list with no amounts in it
         customers_txt.append(f"Largest customer: {named[0]['pct']:.0f}% of revenue.")
         top3 = sum(n["pct"] or 0 for n in named[:3])
         customers_txt.append(f"Top three customers: {top3:.0f}% of revenue.")

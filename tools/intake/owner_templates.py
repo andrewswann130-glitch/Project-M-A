@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import csv
 import io
+import math
 import re
 from dataclasses import dataclass, field
 from datetime import date, datetime
@@ -178,14 +179,19 @@ def parse_money(s: str) -> float:
         v = float(t) * mult
     except ValueError:
         raise Bad("type a dollar amount, like 84,000") from None
+    if not math.isfinite(v):           # float() also reads "nan" and "inf"
+        raise Bad("type a dollar amount, like 84,000")
     return -v if neg else v
 
 
 def parse_number(s: str) -> float:
     try:
-        return float(s.strip().replace(",", ""))
+        v = float(s.strip().replace(",", ""))
     except ValueError:
         raise Bad("type a number, like 2,000") from None
+    if not math.isfinite(v):
+        raise Bad("type a number, like 2,000")
+    return v
 
 
 def parse_year(s: str) -> int:

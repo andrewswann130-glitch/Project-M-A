@@ -647,6 +647,92 @@ def test_17_problems_are_shown_and_nothing_is_sent():
     check("17e. staff viewing as the client can see a template but not save or send it", seen == 200 and blocked == 403)
 
 
+def test_19_template_rows_reach_the_analysis_and_the_buyer_summary():
+    # Found in review, Nov 4: the customer template read every amount as $0, which hid the concentration
+    # issue and crashed the buyer summary; the payroll template wasn't read at all.
+    from datetime import date
+    from intake import analysis, owner_templates
+    w = world()
+    o, staff, conn, b = w["owner_b"], w["staff"], w["conn"], w["b"]
+    room = f"/demo/c/{b['uid']}"
+    y = owner_templates.get("customer_revenue").years
+    o.post("/portal/templates/customer_revenue", data={
+        "customers.0.customer": "SYNTHETIC Big Client", "customers.0.kind": "Repeat or contract", f"customers.0.rev_{y[2]}": "900,000",
+        "customers.1.customer": "SYNTHETIC Small Client", "customers.1.kind": "One-time", f"customers.1.rev_{y[2]}": "100,000",
+        "action": "send"})
+    a = analysis.run(conn, b["id"], date.today())
+    named = (a["customers"] or {}).get("named", [])
+    check("19a. the latest year's revenue is read for each customer, with its share",
+          [(n["name"], n["amount"], n["pct"]) for n in named] == [("SYNTHETIC Big Client", 900000, 90.0), ("SYNTHETIC Small Client", 100000, 10.0)], f"{named}")
+    check("19b. one customer at 90% raises the concentration issue",
+          any("concentration" in i.title.lower() for i in a["issues"]), f"{[i.title for i in a['issues']]}")
+    r = staff.get(room + "/summary")
+    page = r.get_data(as_text=True)
+    check("19c. the buyer summary still loads, with the share and without the name",
+          r.status_code == 200 and "90%" in page and "Big Client" not in page, f"{r.status_code}")
+    check("19d. so does its Word export", staff.get(room + "/summary.docx").status_code == 200)
+    o.post("/portal/templates/payroll", data={
+        "people.0.role": "Owner", "people.0.gross": "95,000", "people.1.role": "Crew lead", "people.1.status": "Full-time",
+        "people.1.gross": "54,000", "people.2.role": "Mower", "people.2.status": "Seasonal", "people.2.gross": "9,000", "action": "send"})
+    a = analysis.run(conn, b["id"], date.today())
+    pay = a["payroll"] or {}
+    check("19e. payroll: the owner's pay and headcount are read, and the Total row isn't a person",
+          (pay.get("owner") or {}).get("pay") == 95000 and pay.get("staff") == 1 and pay.get("seasonal") == 1,
+          f"{pay}")
+
+
+def test_20_a_customer_template_with_only_an_older_year_still_loads_the_summary():
+    from datetime import date
+    from intake import analysis, owner_templates
+    w = world()
+    o, staff, conn, b = w["owner_b"], w["staff"], w["conn"], w["b"]
+    y = owner_templates.get("customer_revenue").years
+    o.post("/portal/templates/customer_revenue", data={"customers.0.customer": "SYNTHETIC Old Client", f"customers.0.rev_{y[0]}": "50,000",
+                                                       "action": "send"})
+    named = analysis.run(conn, b["id"], date.today())["customers"].get("named", [])
+    check("20a. the most recent year with figures is used", [n["amount"] for n in named] == [50000], f"{named}")
+    o.post("/portal/templates/customer_revenue", data={"customers.0.customer": "SYNTHETIC Old Client", "action": "send"})
+    check("20b. a customer list with no amounts doesn't crash the buyer summary",
+          staff.get(f"/demo/c/{b['uid']}/summary").status_code == 200)
+
+
+def test_21_purge_removes_the_template_rows_too():
+    from intake import owner_templates
+    w = world()
+    o, staff, conn, b = w["owner_b"], w["staff"], w["conn"], w["b"]
+    y = owner_templates.get("customer_revenue").years
+    o.post("/portal/templates/customer_revenue", data={"customers.0.customer": "SYNTHETIC Purged Client", f"customers.0.rev_{y[2]}": "1,000",
+                                                       "action": "send"})
+    fid = portal_db.template_draft(conn, b["id"], "customer_revenue")["sent_file_id"]
+    staff.post(f"/demo/c/{b['uid']}/files/{fid}/purge", data={"confirm": "PURGE"})
+    check("21. purging the file a template made also deletes the rows it came from",
+          "Purged Client" not in o.get("/portal/templates/customer_revenue").get_data(as_text=True)
+          and "Purged Client" not in str(portal_db.template_draft(conn, b["id"], "customer_revenue")["data"]))
+
+
+def test_22_money_that_is_not_a_finite_number_is_refused():
+    from intake import owner_templates
+    w = world()
+    o, conn, b = w["owner_b"], w["conn"], w["b"]
+    bad = []
+    for v in ("nan", "inf", "-inf", "1e400"):
+        try:
+            owner_templates.parse_money(v)
+            bad.append(v)
+        except owner_templates.Bad:
+            pass
+        try:
+            owner_templates.parse_number(v)
+            bad.append(v)
+        except owner_templates.Bad:
+            pass
+    check("22a. nan and inf aren't dollar amounts or numbers", not bad, f"{bad}")
+    r = o.post("/portal/templates/personal_expenses", data={"expenses.0.label": "SYNTHETIC nan", "expenses.0.year": "2025",
+                                                            "expenses.0.amount": "inf", "action": "send"})
+    check("22b. sending one shows the problem and adds nothing",
+          r.status_code == 422 and not [x for x in store.adjustments(conn, b["id"]) if x["label"] == "SYNTHETIC nan"], f"{r.status_code}")
+
+
 def test_18_values_owners_type_are_read_forgivingly():
     from intake.owner_templates import Bad, parse_money, parse_month, parse_year
     money = {"$84,000": 84000, "84000": 84000, "84k": 84000, "1.2M": 1200000, "(500)": -500, "24.50": 24.5}
@@ -675,7 +761,10 @@ ALL = [test_1_permission_matrix, test_2_a_route_without_a_declaration_is_refused
        test_12_templates_tab_and_blank_excel, test_13_excel_round_trip_fills_the_table_without_sending,
        test_14_sending_a_template_makes_a_classified_document_on_the_checklist,
        test_15_payroll_and_debts_are_recognized_and_filed, test_16_personal_expenses_table_becomes_add_backs,
-       test_17_problems_are_shown_and_nothing_is_sent, test_18_values_owners_type_are_read_forgivingly]
+       test_17_problems_are_shown_and_nothing_is_sent, test_18_values_owners_type_are_read_forgivingly,
+       test_19_template_rows_reach_the_analysis_and_the_buyer_summary,
+       test_20_a_customer_template_with_only_an_older_year_still_loads_the_summary,
+       test_21_purge_removes_the_template_rows_too, test_22_money_that_is_not_a_finite_number_is_refused]
 
 if __name__ == "__main__":
     print("Client portal - tests\n")
