@@ -67,8 +67,6 @@ def results(conn, real: list[dict], today: date) -> dict:
 def register(app, conn, cfg, leads, admin_ok):
     def viewer() -> dict | Response:
         """Who is looking. Owners never get in; a demo staff login can't see real people."""
-        if current_user.is_authenticated and current_user.is_owner:
-            abort(403)
         admin = admin_ok()
         staff = current_user.is_authenticated and current_user.is_staff
         if not staff and not admin or (request.args.get("admin") and not admin and cfg.admin_password):
@@ -96,7 +94,7 @@ def register(app, conn, cfg, leads, admin_ok):
         return None
 
     @app.get("/pipeline")
-    @access("public")          # gated by viewer(): staff or the admin password, never owners or visitors
+    @access("staff_or_admin")  # enforce() refuses owners; viewer() requires a staff login or the admin password
     def pipeline():
         me = viewer()
         if isinstance(me, Response) or not isinstance(me, dict):
@@ -111,7 +109,7 @@ def register(app, conn, cfg, leads, admin_ok):
                                test=test, can_ask_admin=cfg.demo_mode and bool(cfg.admin_password) and not me["admin"], today=today)
 
     @app.get("/pipeline/results")
-    @access("public")
+    @access("staff_or_admin")
     def pipeline_results():
         me = viewer()
         if not isinstance(me, dict):
@@ -120,7 +118,7 @@ def register(app, conn, cfg, leads, admin_ok):
         return render_template("pipeline_results.html", me_view=me, r=results(conn, real, date.today()), n_test=len(leads.list(is_test=True)))
 
     @app.get("/pipeline/<int:iid>")
-    @access("public")
+    @access("staff_or_admin")
     def pipeline_detail(iid):
         me = viewer()
         if not isinstance(me, dict):
@@ -133,7 +131,7 @@ def register(app, conn, cfg, leads, admin_ok):
                                rooms=[c for c in store.clients(conn) if bool(c["is_synthetic"]) == bool(row["is_test"])])
 
     @app.post("/pipeline/<int:iid>")
-    @access("public")
+    @access("staff_or_admin")
     def pipeline_save(iid):
         me = viewer()
         if not isinstance(me, dict):
@@ -163,7 +161,7 @@ def register(app, conn, cfg, leads, admin_ok):
         return redirect(url_for("pipeline_detail", iid=iid))
 
     @app.post("/pipeline/<int:iid>/contact")
-    @access("public")
+    @access("staff_or_admin")
     def pipeline_contact(iid):
         """A person says they contacted the prospect. Generating or copying a draft never does this."""
         me = viewer()
@@ -180,7 +178,7 @@ def register(app, conn, cfg, leads, admin_ok):
         return redirect(url_for("pipeline_detail", iid=iid))
 
     @app.post("/pipeline/<int:iid>/room")
-    @access("public")
+    @access("staff_or_admin")
     def pipeline_room(iid):
         """Create or link this inquiry's room, deliberately. Retrying does nothing new."""
         me = viewer()

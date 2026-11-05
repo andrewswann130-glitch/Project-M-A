@@ -29,7 +29,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from . import portal_db, store
 
-LEVELS = ("public", "staff", "owner")
+LEVELS = ("public", "staff", "owner", "staff_or_admin")
 MIN_PASSWORD = 10
 
 
@@ -130,6 +130,10 @@ def enforce(conn):
     if level is None:
         abort(403)                        # default deny: no declaration, no access
     if level == "public":
+        return None
+    if level == "staff_or_admin":     # the inquiry queue: staff, or the admin password checked by the view. Never an owner.
+        if current_user.is_authenticated and current_user.is_owner:
+            abort(403)
         return None
     if not current_user.is_authenticated:
         return redirect(url_for("login", next=request.full_path.rstrip("?") if request.method == "GET" else None))

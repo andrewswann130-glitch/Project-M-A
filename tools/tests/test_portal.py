@@ -137,6 +137,13 @@ def test_1_permission_matrix():
                 to_login = code == 302 and "/login" in loc
                 if code >= 500:
                     bad.append((method, rule.rule, who, code, "server error"))
+                elif level == "staff_or_admin":
+                    if who.startswith("owner") and code != 403:
+                        bad.append((method, rule.rule, who, code, "owner reached the inquiry queue"))
+                    if who == "anon" and not (to_login or code == 401):
+                        bad.append((method, rule.rule, who, code, "anonymous reached the inquiry queue"))
+                    if who == "staff" and (code in (401, 403) or to_login):
+                        bad.append((method, rule.rule, who, code, "staff refused"))
                 elif level == "public":
                     if code == 403 or (to_login and rule.rule != "/logout"):   # signing out lands on sign-in by design
                         bad.append((method, rule.rule, who, code, "public route refused"))
