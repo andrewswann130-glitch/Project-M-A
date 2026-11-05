@@ -1,7 +1,8 @@
 # Client-readiness handoff
 
-**Status: not client-ready.** Everything below was checked with synthetic data on a Windows laptop. No real email has been sent, no
-real server exists, and nothing has been pushed, merged or deployed. Tieout can't be called client-ready until the launch checklist
+**Status: not client-ready.** Everything below was checked with synthetic data on a Windows laptop. No real email has been sent, and
+no staging or real-client server exists. On 2026-11-05, at Andrew's instruction, this work was merged to `main`, which also updates the
+public demo. The demo stays closed to real accounts and real uploads. Tieout can't be called client-ready until the launch checklist
 at the end has been done on the real environment.
 
 Branch `client-ready`, 18 commits ahead of `origin/main` (`8548d9a`, confirmed by fetch on 2026-11-05), 0 behind. Tested code: `825c46a`.
@@ -87,7 +88,7 @@ Run on disposable synthetic copies, with a database built by the real older code
 - **Unsafe path, tested on a copy:** older code on an upgraded database lets a password alone past two-step sign-in, and rewrites the schema label to 5. **Never do this.** The current code refuses a newer database; older code can't.
 - **Backup:** a restored copy runs and serves files after the originals are destroyed. A file that vanishes or changes mid-backup stops it with nothing saved; a newer file with no record does no harm. Restore refuses to overwrite. Concurrency was simulated by changing files during the copy step, not with live traffic.
 
-## Integration plan (nothing below has been done)
+## Integration plan (written before the merge to `main`; GitHub Actions had not run on this code at that point)
 
 1. `client-ready` contains everything: Luke's Templates work (`2709631`, authorship intact), the fixes (`d2d0df2`), the integration merge (`a2aa513`), the photo redesign (`8fd42e4`), PR #3 through `78ed18c`, and this work.
 2. Push `client-ready` as a branch so GitHub's Linux CI runs. Pushing a branch shouldn't deploy anything.
