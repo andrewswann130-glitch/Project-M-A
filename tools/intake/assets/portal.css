@@ -92,6 +92,24 @@ table.rows th { text-align: left; font-size: 14px; color: var(--text-2); border-
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s4); }
 .saved { font-size: 15px; min-height: 22px; margin-top: var(--s1); color: var(--text-2); }
 .saved.ok { color: var(--ok); } .saved.bad { color: var(--bad); }
+/* template tables (Templates tab): a plain grid on wide screens, one card per row on phones */
+.sheet-wrap { padding: 0; overflow-x: auto; }
+table.sheet { width: 100%; border-collapse: collapse; font-size: 16px; }
+table.sheet thead th { text-align: left; vertical-align: bottom; font-size: 14px; color: var(--text-2); border-bottom: 2px solid var(--ink); padding: var(--s2); }
+table.sheet .th-hint { display: block; font-weight: 400; font-size: 13px; }
+table.sheet td { border-bottom: 1px solid var(--border-2); padding: var(--s1) var(--s2); vertical-align: top; }
+table.sheet .num { width: 2.5em; color: var(--text-3); font-size: 14px; font-weight: 400; text-align: right; padding: 14px var(--s1) 0 var(--s2); }
+table.sheet .r, table.sheet .r input { text-align: right; }
+.portal table.sheet input[type=text], .portal table.sheet select { min-width: 7em; min-height: 44px; padding: 6px 10px; font-size: 16px; }
+table.sheet tr.example td, table.sheet tr.example th { color: var(--text-3); font-style: italic; font-size: 15px; padding-top: var(--s2); padding-bottom: var(--s2); }
+table.sheet tfoot th, table.sheet tfoot td { font-weight: 700; border-top: 2px solid var(--ink); border-bottom: 0; padding: var(--s2); color: var(--text); }
+table.sheet td.bad input, table.sheet td.bad select { border-color: var(--bad); background: var(--bad-bg); }
+.cell-err { display: block; color: var(--bad); font-size: 14px; margin-top: 2px; text-align: left; }
+.req { color: var(--bad); }
+.portal table.sheet button.rm { min-height: 44px; padding: 0 14px; font-size: 20px; line-height: 1; }
+.sheet-add { padding: var(--s3) var(--s4); margin: 0; }
+.sheet-actions { display: flex; gap: var(--s3); align-items: center; flex-wrap: wrap; margin: var(--s4) 0 var(--s6); }
+.errors ul { margin: var(--s2) 0 0; padding-left: 1.2em; }
 .portal-foot { max-width: 920px; margin: 0 auto; padding: 0 var(--s5) var(--s6); font-size: 15px; color: var(--text-2); }
 
 @media (max-width: 640px) {
@@ -107,5 +125,19 @@ table.rows th { text-align: left; font-size: 14px; color: var(--text-2); border-
   .item > .btn { width: 100%; }
   .msg.mine { margin-left: var(--s4); }
   .portal form > p > button, .portal form > p > .btn { width: 100%; margin: 0 0 var(--s2); }
+  table.sheet, table.sheet tbody, table.sheet tfoot, table.sheet tr, table.sheet td, table.sheet tbody th, table.sheet tfoot th { display: block; width: auto; }
+  table.sheet thead { display: none; }
+  table.sheet tr { border-bottom: 2px solid var(--border); padding: var(--s3) var(--s4); }
+  table.sheet td { border: 0; padding: var(--s1) 0; }
+  table.sheet .r, table.sheet .r input { text-align: left; }
+  table.sheet td[data-label]::before { content: attr(data-label); display: block; font: 600 14px var(--sans); font-style: normal; color: var(--text-2); }
+  table.sheet .num { width: auto; text-align: left; padding: 0 0 var(--s1); }
+  table.sheet tbody .num::before { content: "Row "; }
+  table.sheet tr.example .num::before { content: "Example"; } table.sheet tr.example .num { font-size: 0; }
+  table.sheet tr.example .num::before { font-size: 14px; }
+  table.sheet tfoot th, table.sheet tfoot td { border: 0; padding: var(--s1) 0; }
+  .portal table.sheet input[type=text], .portal table.sheet select { width: 100%; }
+  .portal table.sheet button.rm::after { content: " Remove this row"; font-size: 15px; }
+  .sheet-actions button { width: 100%; }
 }
 @media print { .bar form, nav.tabs, .viewas { display: none !important; } }
