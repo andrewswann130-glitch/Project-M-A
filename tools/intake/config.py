@@ -20,10 +20,13 @@
     DATABASE_URL       Postgres for website inquiries (Neon). If unset, inquiries go to
                        DATA_DIR/inquiries.db. Use Postgres anywhere the disk is wiped on
                        redeploy (Render free), or inquiries are lost.
+    TIEOUT_DEPLOYMENT  "real-client" on the real-client server (render-real-client.yaml). There, and on
+                       any non-demo Render service, the app won't start unless deployment_problems() is empty.
 """
 from __future__ import annotations
 
 import os
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -48,6 +51,44 @@ class Settings:
     secure_cookies: bool = False
     demo_staff_password: str = "tieout-demo-staff"
     demo_owner_password: str = "hollins-demo-owner"
+
+
+TEMP_ROOTS = ("/tmp", "/var/tmp", "/dev/shm")
+
+
+def must_be_strict(cfg: Settings) -> bool:
+    """A non-demo server. Local use (the site on your laptop, create-staff) stays unchecked."""
+    return not cfg.demo_mode and (os.environ.get("TIEOUT_DEPLOYMENT") == "real-client" or bool(os.environ.get("RENDER")))
+
+
+def deployment_problems(cfg: Settings, temp_roots: tuple[str, ...] | None = None) -> list[str]:
+    """What would make a real-client deployment unsafe, each in words that say what to set."""
+    out = []
+    if cfg.demo_mode:
+        out.append("DEMO_MODE is on; a real-client deployment must turn it off.")
+    if isinstance(cfg.secret_key, bytes) or len(cfg.secret_key) < 32:
+        out.append("SECRET_KEY must be set to at least 32 characters, or every restart signs everyone out.")
+    data = str(cfg.data_dir).replace("\\", "/")
+    roots = temp_roots if temp_roots is not None else (*TEMP_ROOTS, tempfile.gettempdir().replace("\\", "/"))
+    if not (data.startswith("/") or (len(data) > 2 and data[1] == ":")):
+        out.append(f"DATA_DIR must be an absolute path on a persistent disk, not {data!r}.")
+    elif any(data == r or data.startswith(r.rstrip("/") + "/") for r in (*roots, *TEMP_ROOTS)):
+        out.append(f"DATA_DIR is temporary ({data}); records there are lost on restart. Point it at a persistent disk.")
+    else:
+        try:
+            Path(cfg.data_dir).mkdir(parents=True, exist_ok=True)
+            probe = Path(cfg.data_dir) / ".write-check"
+            probe.write_text("ok")
+            probe.unlink()
+        except OSError as exc:
+            out.append(f"DATA_DIR isn't writable ({exc}).")
+    if not cfg.secure_cookies:
+        out.append("SECURE_COOKIES must be true: session cookies go over HTTPS only.")
+    if not cfg.admin_password:
+        out.append("ADMIN_PASSWORD must be set.")
+    if cfg.demo_allow_uploads:
+        out.append("DEMO_ALLOW_UPLOADS must be off.")
+    return out
 
 
 def load() -> Settings:

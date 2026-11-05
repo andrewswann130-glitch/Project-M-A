@@ -1,0 +1,33 @@
+# Render Blueprint for a SEPARATE real-client deployment. NOT connected to anything yet.
+# Create it from the Render dashboard only after working through docs/runbook-real-client.md.
+# The public demo keeps using render.yaml: different service, disk, secrets and inquiry database.
+services:
+  - type: web
+    name: tieout-clients
+    runtime: python
+    plan: starter                    # disks need a paid plan; check Render's current pricing before creating this
+    branch: main
+    autoDeployTrigger: "off"         # deploy by hand, after taking a backup (runbook: Deploying)
+    buildCommand: pip install -r requirements.txt
+    # One worker, one thread: the app shares one SQLite connection, and SQLite lives on this one disk.
+    startCommand: gunicorn --chdir tools intake.wsgi:app --bind 0.0.0.0:$PORT --workers 1 --threads 1 --timeout 120
+    healthCheckPath: /healthz
+    disk:
+      name: tieout-clients-data
+      mountPath: /var/data
+      sizeGB: 5
+    envVars:
+      - key: TIEOUT_DEPLOYMENT
+        value: real-client           # the app refuses to start unless the settings below are right
+      - key: DEMO_MODE
+        value: "false"
+      - key: DATA_DIR
+        value: /var/data/tieout      # on the persistent disk
+      - key: SECURE_COOKIES
+        value: "true"
+      - key: SECRET_KEY
+        generateValue: true          # its own key, never the demo's
+      - key: ADMIN_PASSWORD
+        sync: false                  # its own password, never the demo's
+      - key: DATABASE_URL
+        sync: false                  # a separate Neon database, or leave unset for DATA_DIR/inquiries.db

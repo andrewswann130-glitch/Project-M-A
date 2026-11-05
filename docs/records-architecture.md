@@ -50,9 +50,12 @@ location for each type of record."
    comes out of the store via an export, not out of your memory.
 4. **Append, don't overwrite.** Evidence rows are immutable once written. Corrections add a new row
    with `supersedes` pointing at the old one, so the history of what we believed stays visible.
-5. **Owner documents.** Originals are never saved. Only redacted text is stored or sent to a model
-   (SSNs, EINs, card, routing and account numbers are replaced first). Every upload, view and
-   relabel is written to `access_log` with the person's name. `intake/` must never be committed.
+5. **Owner documents.** Files staff add directly in the data room keep only their redacted text. Files
+   owners upload through the portal keep the original too, on the server, unencrypted and behind sign-in,
+   until staff purge them (table above; `docs/runbook-real-client.md` has what's stored and for how long).
+   Only redacted text is analyzed or sent to a model (SSNs, EINs, card, routing and account numbers are
+   replaced first). Every upload, view and relabel is written to `access_log` with the person's name.
+   `intake/` must never be committed.
 6. **Access.** The git repo is the team's; API keys live in each member's local `.env` and are never
    committed. Before launch we add customer-data handling rules here (Oct 29 launch-readiness).
 
