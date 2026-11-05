@@ -7,12 +7,12 @@ exists. Real accounts and real uploads stay closed until the launch checklist at
 
 | Where | State |
 |---|---|
-| GitHub `main` | Everything below is merged. Direct push `2d14735`, then PR #4 (`83ec53a`), then PR #2 |
+| GitHub `main` | Everything below is merged. Direct push `2d14735`, then PR #4 (`83ec53a`), then PR #2 (`05ccec2`) |
 | Tested in the cloud | GitHub Actions run 24 at `0f09548`, Linux, Python 3.13, required browser checks: 328 passed, 0 failed, 4 skipped |
-| Live demo | https://tieout-app.onrender.com, service `tieout-app`, free plan. `/healthz` names the running commit |
+| Live demo | https://tieout-app.onrender.com, service `tieout-app`, free plan, at `05ccec2` per `/healthz`. Public pages checked at 390, 768, 1024, 1440. Sign-in flows were not exercised on the live site |
 | Old demo address | https://tieout-iuz6.onrender.com, service renamed `tieout-site`, still running. Retire it once nobody uses the old link |
 | Third service | `tieout` (https://tieout-j02q.onrender.com): latest deploy failed because its `DATABASE_URL` is invalid. It looks like an old duplicate; a person decides whether to delete it |
-| Runtime data | Demo data: temporary and rebuilt at each start, by design. Inquiries: Neon Postgres, using the `DATABASE_URL` copied to `tieout-app` |
+| Runtime data | Demo data: temporary and rebuilt at each start, by design. Inquiries: Neon Postgres, through `DATABASE_URL` on `tieout-app`. A marked test inquiry was accepted; reading it back from Neon needs the admin password, so a person must confirm it |
 | Persistent disk, off-site backups, mail provider | **None exist.** They need spending and provider decisions |
 | AI coding agents in the cloud | **None verified.** GitHub shows no Copilot cloud access on this account. GitHub Actions and Render run tests and hosting, not an AI agent |
 
