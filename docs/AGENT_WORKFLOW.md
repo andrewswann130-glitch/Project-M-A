@@ -6,9 +6,9 @@ are enabled. The initial flow is task -> agent PR -> tests -> AI review ->
 human approval -> merge. Production follows main through Render, so merging
 requires a deliberate human release decision.
 
-The setup PR changes instructions/templates only. It installs no GitHub App,
-enables no paid plan, changes no collaborator permission, and creates no cloud
-automation. The existing Codex desktop heartbeat has been restricted to
+The setup PR changed instructions/templates only. It installed no GitHub App,
+enabled no paid plan, changed no collaborator permission, and created no cloud
+automation. GitHub Actions runs tests; it isn't an AI agent. The existing Codex desktop heartbeat has been restricted to
 review/issue creation with no merges or deployments; it is a separate system.
 
 ## Account setup
@@ -40,7 +40,7 @@ and demo company must not become public listings by accident.
 
 ## Tests and review
 Existing `.github/workflows/python-package.yml` provides blocking lint and
-pytest with required browser checks on PRs targeting main. Verify actual check results, skipped tests, and
+pytest with required browser checks on PRs targeting main, pushes to main, weekly and on demand, and keeps its evidence as an artifact. Verify actual check results, skipped tests, and
 the exact PR head. Copilot-authored pushes may require a human to approve
 workflow execution; do not disable that protection merely to get a green check.
 

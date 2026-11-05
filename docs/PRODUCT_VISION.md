@@ -89,10 +89,12 @@ after demonstrated reliability and a configured usage allowance.
 ## Existing components to preserve
 Current code includes supporting-evidence and overlap checks in
 `tools/intake/adjust.py`, the isolated public synthetic report in
-`tools/intake/sample.py`, and a staff inquiry queue/onboarding handoff in
-`tools/intake/prospects.py`. CI installs the browser and requires it for the
-suite. A separate real-client configuration and backup/restore tooling are
-prepared; `docs/runbook-real-client.md` explicitly says they are not deployed.
+`tools/intake/sample.py`, a staff inquiry queue/onboarding handoff in
+`tools/intake/prospects.py`, and accounts, email, MFA, a staff hub and guided
+onboarding (`docs/DEVELOPMENT_ROADMAP.md` lists the files). CI installs the
+browser and requires it for the suite. A separate real-client configuration and
+backup/restore tooling are prepared; `docs/runbook-real-client.md` explicitly
+says they are not deployed.
 Verify their actual test results and behavior before claiming completion or
 opening duplicate implementation tasks.
 
@@ -110,12 +112,13 @@ public SYNTHETIC exhibit.
 |---|---|---|---|
 | `finance/build_model.py` | 2026-11-04 | `2% of the sale price, through a licensed partner` | preserve the existing pricing decision |
 | `tools/intake/web.py` | 2026-11-04 | `@app.route("/invite/<token>", methods=["GET", "POST"])` | invitation flow exists |
-| `tools/intake/notify.py` | 2026-11-04 | `Nothing is actually emailed yet` | email remains incomplete |
+| `tools/intake/notify.py` | 2026-11-05 | `Web requests only ever enqueue.` | email queue exists; no real provider is configured |
 | `render.yaml` | 2026-11-04 | `value: /tmp/tieout` | configured demo storage is temporary |
 | `tools/intake/adjust.py` | 2026-11-04 | `Typed words never count.` | supporting-evidence checks exist in code |
 | `tools/intake/sample.py` | 2026-11-04 | `It never reads the application's database` | public sample is isolated |
 | `tools/intake/prospects.py` | 2026-11-04 | `Onboarding progress is never stored here` | milestones are derived |
 | `.github/workflows/python-package.yml` | 2026-11-04 | `TIEOUT_REQUIRE_BROWSER: "1"` | CI requires browser verification |
-| `docs/runbook-real-client.md` | 2026-11-04 | `Status: prepared, not deployed.` | real-client launch remains unverified |
+| `docs/runbook-real-client.md` | 2026-11-05 | `Status: prepared, not deployed.` | real-client launch remains unverified |
+| `docs/client-ready-handoff.md` | 2026-11-05 | `Status: not client-ready.` | what is verified and what remains |
 
 These are implementation observations, not customer or market evidence.

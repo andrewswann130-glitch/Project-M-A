@@ -16,7 +16,7 @@ changes need explicit scope approval. Existing contributor work is preserved.
   authorized Copilot subscription. Confirm actual cloud/partner entitlements
   in the account; do not buy a higher plan from conflicting marketing text.
 - [ ] Verify both partners' repository access. Do not grant unknown accounts.
-- [ ] Merge the shared-instructions PR after human review and CI checks.
+- [x] Merge the shared-instructions PR after human approval and CI checks.
 - [ ] Run issue #1, `Audit Tieout's Business Marketplace Functionality`, with an
   enabled cloud agent. It produces a report-only PR with code references and
   honest execution results; no application functionality changes.
@@ -52,20 +52,26 @@ production deployment:
 Check the latest CI and synthetic behavior before marking any of this
 verified. Do not provision infrastructure or onboard real records.
 
-## Next: remaining client-readiness work
-Create scoped issues with acceptance criteria and dependencies for:
-- Real transactional email, durable queue, bounded retry, truthful send state,
-  safe action tokens, and synthetic test transport.
-- Complete account lifecycle: pending registration/verification where approved,
-  recovery, settings, MFA, session revocation, invite/account reconciliation,
-  staff approval and owner isolation. Explicit security scope approval required.
-- Guided onboarding, understandable document versions/replacements, clear
-  questions and next actions, and explicit owner-safe report delivery. Extend
-  the existing flows only where a verified gap remains.
-- Truthful client-help/data-handling content and completion of external launch
-  decisions in the existing real-client runbook.
-- Resolve stale README pricing and records-architecture retention/example
-  conflicts without changing approved prices or destroying records.
+## Built: do not recreate
+These are in `main`. Don't open implementation issues for them without a verified defect. Being in code isn't the same as
+being verified on a real server; `docs/client-ready-handoff.md` says which is which.
+- Mail queue, retries, truthful states, sealed links and SMTP adapter: `tools/intake/notify.py`, `tools/tests/test_mail.py`.
+- Registration, pending access, verification, invitations for new and existing accounts, password reset and change, settings,
+  session expiry and revocation, MFA with recovery codes, staff approval: `tools/intake/accounts.py`, `tools/intake/account_web.py`,
+  `tools/intake/auth.py`, `tools/tests/test_accounts.py`.
+- Staff hub: `tools/intake/staff_ops.py`. Onboarding from records: `tools/intake/onboarding.py`.
+- Upload progress, processing states, replacement reasons, unread questions: `tools/intake/portal.py`.
+- The whole journey, upgrades and recovery: `tools/tests/test_journey.py`, `tools/upgrade_check.py`.
+- Client help and data-handling pages: `templates/help.html`, `templates/privacy.html`.
+
+## Next: finish client readiness
+Follow the launch checklist in `docs/client-ready-handoff.md`. Most of it needs a person: a mail provider and sender domain,
+paid hosting and a disk, an off-site backup location, a support address, approved agreements and privacy wording, and a
+retention schedule. Code work that remains:
+- Older Templates defects listed in the handoff.
+- Delivery reports from a chosen provider, once there is one.
+- Resolve stale README pricing and records-architecture retention/example conflicts without changing approved prices or
+  destroying records.
 
 Definition of done for each issue: documented behavior, appropriate regression
 coverage, actual test results, meaningful browser checks for UI, and a human-

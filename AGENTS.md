@@ -6,6 +6,8 @@ Read this file, `CLAUDE.md` if using Claude, `docs/records-architecture.md`,
 branch, working tree, open issues, pending pull requests, and current tests.
 The vision describes the target; the roadmap controls current scope. Neither
 is evidence that a feature has shipped. Verify code and deployed behavior.
+`docs/client-ready-handoff.md` records what is built and verified. Don't recreate
+accounts, email, MFA or the staff hub; extend them only for a verified defect.
 
 ## Product and architecture
 Tieout prepares owner-run businesses for sale: financial tie-outs, supported
@@ -75,11 +77,13 @@ Do not claim security certifications or citation precision that is absent.
 The initial pipeline is task -> agent branch/PR -> automated tests -> AI
 review -> human approval -> merge. Agents must never merge, enable auto-merge,
 push `main`, or deploy without explicit human approval. `main` changes can
-trigger the live Render deployment. AI approval is not human approval.
+trigger the live Render deployment, and that deploy has been seen not waiting for
+CI, so a red check may not stop it. AI approval is not human approval.
 
 Authentication, access-permission, data-migration, financial-calculation,
 infrastructure, and secret changes require explicit approval before modifying
-those behaviors. Analysis/design may proceed meanwhile. Never delete
+those behaviors. Older code must never run against a database at a newer schema:
+it wouldn't enforce MFA. Rollback means restoring a compatible backup. Analysis/design may proceed meanwhile. Never delete
 production data or buy services. Stay within the configured usage allowance;
 do not enable paid overages, additional subscriptions, or unbounded retries.
 

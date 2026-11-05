@@ -68,8 +68,9 @@ an actual session/check has been observed.
 
 The product has a public service site, private staff rooms, an owner portal,
 and clearly synthetic practice material. The checked-in public deployment is
-demo-only, and notifications are currently outbox-only; verify current code
-before assuming those gaps still exist.
+demo-only and sends no email. Accounts, the mail queue, MFA and the staff hub
+are built, and closed until a server meets `config.opening_problems`. Don't
+rebuild them. `docs/client-ready-handoff.md` says what is verified.
 
 The new marketplace assignment starts with issue #1's analysis-only report.
 Do not assume private businesses are public listings or automatically publish
