@@ -7,11 +7,11 @@ public demo is unchanged. Passing tests does not make this production-ready: see
 
 | | Public demo (`render.yaml`) | Real clients (`render-real-client.yaml`) |
 |---|---|---|
-| Service | `tieout` | `tieout-clients` |
+| Service | `tieout-app` (not Blueprint-managed) | `tieout-clients` |
 | `DEMO_MODE` | `true` | `false` |
 | Data | `/tmp/tieout`, rebuilt from `practice/` at every start | `/var/data/tieout` on a persistent disk |
 | Records | SYNTHETIC only | Real owners |
-| Deploys | On every push to `main`; seen not waiting for CI, so check the service setting | By hand, after a backup |
+| Deploys | On every push to `main`, without waiting for CI (`tieout-app` is set to On Commit) | By hand, after a backup |
 | Secrets, inquiries | Its own | Its own; never shared |
 
 **Why SQLite stays:** the app shares one SQLite connection, and one small team uses it. One instance, one worker
