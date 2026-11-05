@@ -102,6 +102,8 @@ def new_page(browser, request):
 
     def make(**kw):
         c = browser.new_context(**{"viewport": {"width": 1440, "height": 900}, **kw})
+        # No outside network in these checks: a slow font host can't stall a run, and pages must hold up on fallback fonts.
+        c.route(re.compile(r"^https://fonts\.(googleapis|gstatic)\.com/"), lambda r: r.abort())
         c.tracing.start(screenshots=True, snapshots=True)
         contexts.append(c)
         p = c.new_page()
