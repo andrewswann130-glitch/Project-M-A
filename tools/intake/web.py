@@ -74,6 +74,7 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
     # readable through the auth-checked download routes.
     app = Flask(__name__, static_folder=None)
     app.secret_key = cfg.secret_key
+    app.wsgi_app = auth.one_request_at_a_time(app.wsgi_app)
     app.config.update(
         MAX_CONTENT_LENGTH=60 * 1024 * 1024,           # 60 MB per upload batch (25 MB per file, uploads.py)
         SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",

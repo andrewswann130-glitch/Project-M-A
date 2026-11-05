@@ -18,6 +18,7 @@ p.lead { font-size: 20px; line-height: 1.5; color: var(--text-2); margin: 0 0 va
 .bar .biz { font: 600 19px/1.25 var(--serif); flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .bar .biz small { display: block; font: 400 14px var(--sans); color: var(--on-ink-2); }
 .bar form { margin: 0; }
+.portal .bar a.btn { background: transparent; color: #fff; border-color: var(--ink-3); min-height: var(--touch-h); }
 .portal .bar button { background: transparent; color: #fff; border-color: var(--ink-3); min-height: var(--touch-h); width: auto; font-size: 15px; }
 .demo { background: var(--brass-bg); color: #6b4f12; text-align: center; font-size: 15px; font-weight: 600; padding: var(--s2) var(--s4);
   border-bottom: 1px solid #e6d6ad; }
@@ -114,6 +115,8 @@ table.sheet td.bad input, table.sheet td.bad select { border-color: var(--bad); 
 
 @media (max-width: 640px) {
   .bar .in, main.portal-main, .portal-foot { padding-left: var(--s4); padding-right: var(--s4); }
+  .bar .in { flex-wrap: wrap; }
+  .bar .biz { flex-basis: calc(100% - 60px); }    /* the name gets its own line, above Account, Help and Sign out */
   main.portal-main { padding-top: var(--s5); }
   .portal h1 { font-size: 29px; }
   nav.tabs .in { display: grid; grid-template-columns: 1fr 1fr; padding: 0; }
@@ -140,4 +143,4 @@ table.sheet td.bad input, table.sheet td.bad select { border-color: var(--bad); 
   .portal table.sheet button.rm::after { content: " Remove this row"; font-size: 15px; }
   .sheet-actions button { width: 100%; }
 }
-@media print { .bar form, nav.tabs, .viewas { display: none !important; } }
+@media print { .bar form, .bar a.btn, nav.tabs, .viewas { display: none !important; } }

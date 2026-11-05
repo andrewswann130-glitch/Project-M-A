@@ -274,3 +274,34 @@ def test_init_storage_refuses_to_run_twice(tmp_path):
     backup.init_storage(tmp_path, "staging")
     with pytest.raises(backup.BackupError):
         backup.init_storage(tmp_path, "staging")
+
+
+@pytest.mark.parametrize("blueprint", ["render.yaml", "render-real-client.yaml", "render-staging.yaml"])
+def test_every_blueprint_runs_one_worker_and_one_thread(blueprint):
+    """The app shares one SQLite connection. Concurrent requests on it were reproduced returning 500s."""
+    start = next(line for line in (REPO / blueprint).read_text().splitlines() if "startCommand" in line)
+    assert "--workers 1" in start and "--threads 1" in start
+
+
+def test_simultaneous_requests_do_not_break_the_shared_connection(tmp_path):
+    """Repro of a real failure: on a threaded server, a page and its stylesheet fetched together returned 500s."""
+    import threading
+
+    import requests
+    from werkzeug.serving import make_server
+
+    from intake.web import create_app
+    cfg = config.Settings(secret_key="test-only", demo_mode=True, demo_allow_uploads=False, data_dir=tmp_path, port=0, admin_password=None,
+                          database_url=None, secure_cookies=False)
+    server = make_server("127.0.0.1", 0, create_app(tmp_path / "intake.db", settings=cfg), threaded=True)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base, codes = f"http://127.0.0.1:{server.server_port}", []
+
+    def hit():
+        for path in ("/", "/assets/tieout.css", "/login", "/healthz", "/sample-report") * 3:
+            codes.append(requests.get(base + path, timeout=60).status_code)
+    threads = [threading.Thread(target=hit) for _ in range(8)]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    server.shutdown()
+    assert len(codes) == 120 and set(codes) == {200}

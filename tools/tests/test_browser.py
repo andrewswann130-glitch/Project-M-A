@@ -368,7 +368,7 @@ def test_owner_upload_refuses_bad_files_and_reports_duplicates(new_page, site, t
         p.goto(site["base"] + "/portal/upload")
         p.set_input_files("#files", str(path))
         p.click("#go")
-        p.wait_for_load_state()
+        p.wait_for_url("**/portal/documents")      # sends in the background, then moves on by itself
         seen.append(p.inner_text("main"))
     assert "isn't a type we can take" in seen[0]
     assert "isn't a type" not in seen[1] and good.name in seen[1]
@@ -462,6 +462,14 @@ def test_templates_tables_stay_inside_the_page_at_768(new_page, site):
         assert owner.goto(f"{site['base']}/portal/templates/{kind}").status == 200, kind
         assert owner.locator(".sheet-wrap").count() >= 1, kind
         assert owner.evaluate(OVERFLOW) == 0, kind
+
+
+def test_the_portal_header_keeps_the_business_name_readable_on_a_phone(new_page, site):
+    """Adding Account and Help squeezed the name to one letter per line, with no overflow for the layout check to catch."""
+    owner = _owner(new_page, site, viewport={"width": 390, "height": 800})
+    owner.goto(site["base"] + "/portal")
+    assert owner.locator(".bar .biz").bounding_box()["width"] > 200
+    assert owner.evaluate(OVERFLOW) == 0
 
 
 def test_closed_account_pages_explain_themselves_on_the_demo(new_page, site):

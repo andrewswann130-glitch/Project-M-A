@@ -168,6 +168,7 @@ table.ledger.on-tint { background: var(--surface); }
 /* footer: the disclosures, on the same ink as the header */
 .site-footer { background: var(--ink); color: var(--on-ink-2); border-top: 1px solid var(--ink-3); padding: var(--s5) 0 var(--s7); font-size: 14px; }
 .site .site-footer h2 { font: 600 14px var(--sans); letter-spacing: 0; color: var(--on-ink); margin-bottom: var(--s2); }
+.site .site-footer a { color: var(--on-ink); }
 .site .site-footer p { max-width: 62em; margin: 0 0 var(--s2); }
 
 /* single-column pages: sign in, invitation, thanks, errors */

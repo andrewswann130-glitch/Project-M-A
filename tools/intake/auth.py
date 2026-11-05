@@ -19,6 +19,7 @@ import hashlib
 import hmac
 import re
 import secrets
+import threading
 import time
 from functools import wraps
 from urllib.parse import urlsplit
@@ -36,6 +37,25 @@ MIN_PASSWORD = 15       # OWASP Authentication Cheat Sheet: at least 15 where MF
 MAX_PASSWORD = 256
 FRESH_SECONDS = 15 * 60
 COMMON_PASSWORDS = {"password", "qwerty", "letmein", "welcome", "123456", "tieout", "admin", "changeme"}
+
+
+# ---------------------------------------------------------------- one shared database connection
+
+def one_request_at_a_time(wsgi_app):
+    """The app shares one SQLite connection, which can't serve two requests at once: a page and its stylesheet fetched
+    together on a threaded server were reproduced returning 500s. Production already runs one thread (render*.yaml).
+    This makes the same thing true on any server, including Flask's own, which is threaded by default."""
+    lock = threading.Lock()
+
+    def serve(environ, start_response):
+        with lock:
+            result = wsgi_app(environ, start_response)
+            try:
+                return [b"".join(result)]
+            finally:
+                if hasattr(result, "close"):
+                    result.close()
+    return serve
 
 
 # ---------------------------------------------------------------- the declaration
