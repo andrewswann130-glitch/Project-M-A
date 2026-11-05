@@ -55,7 +55,11 @@ def create(data_dir: Path, out_dir: Path) -> Path:
                 src.close()
                 dst.close()
         if (data_dir / "uploads").exists():
-            shutil.copytree(data_dir / "uploads", work / "uploads")
+            try:
+                shutil.copytree(data_dir / "uploads", work / "uploads")
+            except (OSError, shutil.Error) as exc:
+                raise BackupError("Files changed during the backup. Nothing was saved; run it again.") from exc
+        _check_snapshot(work, data_dir)
         files = {str(p.relative_to(work)).replace(os.sep, "/"): _sha(p) for p in sorted(work.rglob("*")) if p.is_file()}
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
         (work / "manifest.json").write_text(json.dumps({"created": stamp, "data_dir": str(data_dir), "files": files}, indent=1))
@@ -64,6 +68,25 @@ def create(data_dir: Path, out_dir: Path) -> Path:
         with os.fdopen(fd, "wb") as raw, tarfile.open(fileobj=raw, mode="w:gz") as tar:
             tar.add(work, arcname="backup")
     return archive
+
+
+def _check_snapshot(work: Path, data_dir: Path):
+    """The database copy came first, so every file it names must be in the copied files, unchanged. A file added
+    after the snapshot has no record and does no harm; a file purged or replaced meanwhile would make a bad archive."""
+    conn = sqlite3.connect(work / "intake.db")
+    old = str(data_dir).replace("\\", "/").rstrip("/") + "/"
+    uploads_prefix = old + "uploads/"
+    bad = []
+    for name, path, sha in conn.execute("SELECT original_name, stored_path, sha256 FROM owner_files WHERE stored_path IS NOT NULL"):
+        norm = str(path).replace("\\", "/")
+        if not norm.startswith(uploads_prefix):
+            continue
+        copy = work / norm[len(old):]
+        if not copy.exists() or _sha(copy) != sha:
+            bad.append(name)
+    conn.close()
+    if bad:
+        raise BackupError(f"Files changed during the backup ({len(bad)}). Nothing was saved; run it again.")
 
 
 def restore(archive: Path, target: Path) -> dict:
