@@ -1,0 +1,16 @@
+{% extends "site.html" %}
+{% block title %}Confirm it's you · Tieout{% endblock %}
+{% block body %}
+<div class="narrow" style="max-width:560px">
+  <h1>Confirm it's you</h1>
+  <p class="lede">This change needs your password again.</p>
+  {% if error %}<div class="err" role="alert">{{ error }}</div>{% endif %}
+  <form method="post" class="panel"><input type="hidden" name="next" value="{{ next }}">
+    <label for="password" style="margin-top:0">Password</label>
+    <input type="password" id="password" name="password" required autocomplete="current-password" autofocus>
+    {% if needs_code %}<label for="code">Code from your authenticator app</label>
+    <input type="text" id="code" name="code" inputmode="numeric" maxlength="7" required autocomplete="one-time-code">{% endif %}
+    <div style="margin-top:var(--s5)"><button type="submit" style="width:100%">Continue</button></div>
+  </form>
+</div>
+{% endblock %}

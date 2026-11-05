@@ -145,11 +145,17 @@ def test_1_permission_matrix():
                     if who == "staff" and (code in (401, 403) or to_login):
                         bad.append((method, rule.rule, who, code, "staff refused"))
                 elif level == "public":
-                    if code == 403 or (to_login and rule.rule != "/logout"):   # signing out lands on sign-in by design
+                    # By design: signing out lands on sign-in; the MFA step needs a password first; this demo refuses registrations.
+                    if rule.rule in ("/logout", "/login/mfa") or (rule.rule == "/register" and method == "POST"):
+                        continue
+                    if code == 403 or to_login:
                         bad.append((method, rule.rule, who, code, "public route refused"))
                 elif who == "anon":
                     if not to_login:
                         bad.append((method, rule.rule, who, code, "anonymous not sent to sign-in"))
+                elif level == "signed_in":
+                    if code == 403 or to_login:
+                        bad.append((method, rule.rule, who, code, "account holder refused their own account page"))
                 elif level == "staff":
                     if who.startswith("owner") and code not in (403, 404):
                         bad.append((method, rule.rule, who, code, "owner reached a staff route"))
@@ -168,6 +174,27 @@ def test_1_permission_matrix():
     rb = [r for r in app.url_map.iter_rules() if "cid" in r.arguments and "GET" in r.methods]
     leaks = [r.rule for r in rb if w["owner_a"].get(_url(r, w, "b")).status_code not in (403, 404)]
     check("1c. owner A gets 403/404 on every room-B URL", not leaks, f"{leaks}")
+
+
+def test_1d_a_pending_account_reaches_only_its_own_account_pages():
+    w = world()
+    app, conn = w["app"], w["conn"]
+    from intake import accounts
+    accounts.create_pending(conn, "pending.matrix@example.test", "Pending", auth.hash_password(PW))
+    c = _client(app, "pending.matrix@example.test")
+    bad = []
+    for rule in app.url_map.iter_rules():
+        level = getattr(app.view_functions[rule.endpoint], "_access")
+        if level in ("public", "signed_in") or "GET" not in rule.methods:
+            continue
+        r = c.get(_url(rule, w))
+        reaches = r.status_code < 300 or (r.status_code == 302 and "/account/status" not in r.headers["Location"])
+        if reaches:
+            bad.append((rule.rule, r.status_code))
+    check("1d. pending: every staff, owner and inquiry page is refused or goes to the status page", not bad, f"{bad[:15]}")
+    posts = [r for r in app.url_map.iter_rules() if getattr(app.view_functions[r.endpoint], "_access") in ("staff", "owner", "staff_or_admin") and "POST" in r.methods]
+    wrong = [(r.rule, code) for r in posts if (code := c.post(_url(r, w)).status_code) != 403]
+    check("1e. pending: every staff, owner and inquiry action is refused", not wrong, f"{wrong[:15]}")
 
 
 def test_2_a_route_without_a_declaration_is_refused_and_caught():
@@ -360,7 +387,9 @@ def test_6_invites():
     after = portal_db.user_by_email(conn, demo.DEMO_STAFF[0])
     check("6f. no account takeover: an invite for an existing email can't change that account",
           r.status_code == 409 and after["password_hash"] == before and after["role"] == "staff")
-    check("6g. no public sign-up route exists", not [r.rule for r in app.url_map.iter_rules() if "signup" in r.rule or "register" in r.rule])
+    before_n = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+    r = app.test_client().post("/register", data={"name": "X", "email": "x@example.test", "password": PW, "confirm": PW, "ack_scope": "1", "ack_privacy": "1"})
+    check("6g. the demo takes no registrations", r.status_code == 403 and conn.execute("SELECT COUNT(*) FROM users").fetchone()[0] == before_n)
 
 
 # ---------------------------------------------------------------------------

@@ -24,7 +24,7 @@
     <a href="{{ home }}#pricing">Fees</a>
     <a href="{{ url_for('sample_report') }}">Sample report</a>
     {% if me and me.is_authenticated %}
-      <a class="push" href="{{ url_for('portal_home') if me.is_owner else url_for('home') }}">{{ 'Your portal' if me.is_owner else 'Data rooms' }}</a>
+      <a class="push" href="{{ url_for('portal_home') if me.is_owner else (url_for('account_status') if me.is_pending else url_for('home')) }}">{{ 'Your portal' if me.is_owner else 'Your account' if me.is_pending else 'Data rooms' }}</a>
       <form method="post" action="{{ url_for('logout') }}"><button class="out small">Sign out</button></form>
     {% elif request.endpoint != 'login' %}
       <a class="push" href="{{ url_for('login') }}">Client sign in</a>
@@ -37,6 +37,7 @@
 {% block body %}{% endblock %}
 </main>
 <footer class="site-footer"><div class="wrap">
+  <p><a href="{{ url_for('help_page') }}">Help</a> · <a href="{{ url_for('privacy') }}">How we handle information</a></p>
   <h2>Disclosures</h2>
   <p>Tieout is a BUS 3221 student company at Washington and Lee University. We organize and cross-check an owner's
     records; we are not a CPA firm and give no assurance on financial statements.</p>

@@ -156,6 +156,8 @@ def opening_problems(cfg: Settings) -> list[str]:
     out += deployment_problems(cfg)
     if cfg.mail_provider != "smtp" or not cfg.smtp_host or not cfg.mail_from:
         out.append("MAIL_PROVIDER=smtp with SMTP_HOST and MAIL_FROM is needed: without email, nobody can verify an address.")
+    if not os.environ.get("TIEOUT_CONTACT_EMAIL"):
+        out.append("TIEOUT_CONTACT_EMAIL must be a confirmed, monitored address; clients are told to use it for help.")
     if cfg.mail_provider == "smtp" and cfg.smtp_security not in ("starttls", "ssl"):
         out.append("SMTP_SECURITY must be starttls or ssl.")
     if not storage_marker_ok(cfg):

@@ -23,9 +23,9 @@ from markupsafe import Markup, escape
 
 from pathlib import Path
 
-from flask_login import current_user, login_user, logout_user
+from flask_login import current_user
 
-from . import (ai_assist, analysis, assets, auth, briefing, config, demo, economics, exhibit, inquiries, notify, pipeline,
+from . import (account_web, accounts, ai_assist, staff_ops, analysis, assets, auth, briefing, config, demo, economics, exhibit, inquiries, notify, pipeline,
                portal, portal_db, prospects, report, requests_owner, sample, scorecard, staff_portal, store, tieout)
 from .auth import access
 from .classify import DOC_TYPES
@@ -84,10 +84,18 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
     notify.configure(cfg)
     app.url_map.converters["room"] = auth.room_converter(conn)
     auth.init_login(app, conn)
-    limiter = auth.RateLimiter()
+    limiter = auth.RateLimiter(conn)
     app.before_request(auth.check_csrf)
+    app.before_request(auth.expire_sessions)
     app.before_request(lambda: auth.enforce(conn))
     app.after_request(auth.inject_csrf)
+
+    @app.after_request
+    def security_headers(response):
+        # Secure links carry a token in the URL: it must not reach another site through the Referer header.
+        response.headers.setdefault("Referrer-Policy", "same-origin")
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        return response
     leads = inquiries.Store(cfg.database_url, db_path.parent)
     if cfg.demo_mode:
         demo.seed_portal(conn, cfg.data_dir, cfg.demo_staff_password, cfg.demo_owner_password)
@@ -181,7 +189,7 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
 
     @app.context_processor
     def globals_():
-        return {"who": who(), "doc_types": DOC_TYPES, "ai_on": ai_assist.available(), "tabs": TABS,
+        return {"who": who(), "accounts_open": config.accounts_open(cfg), "doc_types": DOC_TYPES, "ai_on": ai_assist.available(), "tabs": TABS,
                 "sections": SECTIONS, "folders": FOLDERS, "folder": request.args.get("folder"),
                 "room_pages": ROOM_PAGES, "tasks": economics.TASKS, "issue_statuses": ISSUE_STATUSES,
                 "request_statuses": requests_owner.STATUSES,
@@ -227,71 +235,6 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
     @access("staff")
     def home():
         return render_template("home.html", clients=store.clients(conn))
-
-    # ---------- sign in / sign out / invitations ----------
-    def safe_next(target: str | None, fallback: str) -> str:
-        return target if target and target.startswith("/") and not target.startswith("//") else fallback
-
-    @app.route("/login", methods=["GET", "POST"])
-    @access("public")
-    def login():
-        if request.method == "GET":
-            return render_template("login.html", error=None, email="", next=request.args.get("next") or "")
-        email = (request.form.get("email") or "").strip().lower()
-        keys = ("ip:" + auth.client_ip(), "email:" + email)
-        if limiter.blocked(*keys):
-            store.log(conn, email or "?", "login blocked (rate limit)", detail=auth.client_ip())
-            return render_template("login.html", error="Too many attempts. Wait 15 minutes and try again.",
-                                   email=email, next=request.form.get("next") or ""), 429
-        row = auth.verify(conn, email, request.form.get("password") or "")
-        if not row:
-            limiter.fail(*keys)
-            store.log(conn, email or "?", "login failed", detail=auth.client_ip())
-            return render_template("login.html", error="That email and password don't match.", email=email,
-                                   next=request.form.get("next") or ""), 401
-        limiter.clear(*keys)
-        session.clear()                                   # new session id on sign-in
-        login_user(auth.User(row))
-        conn.execute("UPDATE users SET last_login=? WHERE id=?", (portal_db.now(), row["id"]))
-        conn.commit()
-        store.log(conn, row["name"], "login", row["client_id"])
-        if row["role"] == "owner":
-            return redirect(url_for("portal_home"))
-        return redirect(safe_next(request.form.get("next"), url_for("home")))
-
-    @app.post("/logout")
-    @access("public")
-    def logout():
-        if current_user.is_authenticated:
-            store.log(conn, current_user.name, "logout", current_user.client_id)
-        logout_user()
-        session.clear()
-        return redirect(url_for("login"))
-
-    @app.route("/invite/<token>", methods=["GET", "POST"])
-    @access("public")
-    def accept_invite(token):
-        inv = portal_db.invite_by_token(conn, token)
-        problem = portal_db.invite_problem(inv)
-        if problem:
-            return render_template("invite.html", error=problem, inv=None), 410 if inv else 404
-        c = store.client(conn, inv["client_id"])
-        if request.method == "GET":
-            return render_template("invite.html", error=None, inv=inv, room=c["name"])
-        pw = request.form.get("password") or ""
-        bad = auth.password_problem(pw, request.form.get("confirm"))
-        if bad:
-            return render_template("invite.html", error=bad, inv=inv, room=c["name"]), 400
-        try:
-            uid = portal_db.use_invite(conn, inv, auth.hash_password(pw))
-        except ValueError:
-            return render_template("invite.html", error="This invitation can't be used. Ask Tieout for a new one.",
-                                   inv=None), 409
-        logout_user()
-        session.clear()
-        login_user(auth.User(portal_db.user_by_id(conn, uid)))
-        store.log(conn, inv["name"], "invite accepted", inv["client_id"], detail=inv["email"])
-        return redirect(url_for("portal_home"))
 
     @app.post("/demo/clients")
     @access("staff")
@@ -922,7 +865,8 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
     def admin_ok() -> bool:
         import hmac
         auth = request.authorization
-        return bool(cfg.admin_password and auth and auth.password is not None
+        # A strict server refuses to start with ADMIN_PASSWORD set; this makes the same rule hold if that check is ever skipped.
+        return bool(cfg.admin_password and not config.must_be_strict(cfg) and auth and auth.password is not None
                     and hmac.compare_digest(auth.password.encode(), cfg.admin_password.encode()))
 
     prospects.register(app, conn, cfg, leads, admin_ok)
@@ -931,8 +875,8 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
     @app.get("/admin/inquiries")
     @access("public")
     def admin_inquiries():
-        if not cfg.admin_password:
-            abort(404)   # no password configured: the admin page doesn't exist
+        if not cfg.admin_password or config.must_be_strict(cfg):
+            abort(404)   # no shared password here: the queue is /pipeline, through a named staff account
         if not admin_ok():
             return Response("Sign in to see inquiries.", 401,
                             {"WWW-Authenticate": 'Basic realm="Tieout admin", charset="UTF-8"'})
@@ -977,6 +921,18 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
                                text="The error has been logged. Try again in a minute."), 500
 
     # ---------- client portal (owner side) and its staff pages ----------
+    account_web.register(app, conn, cfg, limiter)
+    staff_ops.register(app, conn, cfg, leads)
+
+    @app.get("/help")
+    @access("public")
+    def help_page():
+        return render_template("help.html", contact=portal.contact())
+
+    @app.get("/privacy")
+    @access("public")
+    def privacy():
+        return render_template("privacy.html", contact=portal.contact())
     portal.register(app, conn, cfg)
     staff_portal.register(app, conn, cfg, {"load": load, "as_of_date": as_of_date})
 
@@ -994,6 +950,17 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
         portal_db.create_user(conn, email, name, "staff", auth.hash_password(password))
         store.log(conn, name, "staff account created", detail=email)
         click.echo(f"Staff account created for {name} <{email}>.")
+
+    @app.cli.command("reset-mfa")
+    @click.argument("email")
+    @click.option("--reason", required=True, help="How you confirmed this person's identity. Goes in the activity log.")
+    def reset_mfa(email, reason):
+        """Remove someone's authenticator app when no other staff member can. Needs a shell on the server; always logged."""
+        u = portal_db.user_by_email(conn, email)
+        if not u:
+            raise click.ClickException("No account with that email.")
+        accounts.remove_mfa(conn, u["id"], "server shell", reason)
+        click.echo(f"MFA removed for {u['email']}, and every session ended. They'll be asked to set it up again.")
 
     @app.cli.command("send-mail")
     def send_mail():

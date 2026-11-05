@@ -69,8 +69,9 @@ def register(app, conn, cfg, leads, admin_ok):
         """Who is looking. Owners never get in; a demo staff login can't see real people."""
         admin = admin_ok()
         staff = current_user.is_authenticated and current_user.is_staff
-        if not staff and not admin or (request.args.get("admin") and not admin and cfg.admin_password):
-            if cfg.admin_password:
+        basic = cfg.admin_password and not config.must_be_strict(cfg)
+        if not staff and not admin or (request.args.get("admin") and not admin and basic):
+            if basic:
                 return Response("Sign in to see inquiries.", 401, {"WWW-Authenticate": 'Basic realm="Tieout admin", charset="UTF-8"'})
             return redirect(url_for("login", next=request.path))
         return {"who": current_user.name if staff else "Admin", "real": admin or not cfg.demo_mode, "admin": admin}

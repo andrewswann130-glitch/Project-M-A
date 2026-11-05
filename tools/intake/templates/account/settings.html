@@ -1,0 +1,44 @@
+{% extends "site.html" %}
+{% block title %}Account settings · Tieout{% endblock %}
+{% block body %}
+<div class="narrow" style="max-width:560px">
+  <div class="kicker">{{ u.email }}</div>
+  <h1>Account settings</h1>
+  {% for m in get_flashed_messages() %}<div class="notice" role="status"><span>{{ m }}</span></div>{% endfor %}
+  {% if demo %}<div class="notice" role="note"><span>Account settings are switched off on the public demo, because everyone shares its logins.</span></div>{% endif %}
+  <section class="panel"><h2 style="margin-top:0">Profile</h2>
+    <form method="post" action="{{ url_for('account_profile') }}">
+      <label for="name" style="margin-top:0">Your name</label><input type="text" id="name" name="name" maxlength="100" required value="{{ u.name }}" autocomplete="name">
+      <div style="margin-top:var(--s4)"><button class="secondary">Save</button></div></form>
+    <form method="post" action="{{ url_for('account_email') }}" style="margin-top:var(--s5)">
+      <label for="new-email">Change your email</label><input type="email" id="new-email" name="email" maxlength="254" required autocomplete="email">
+      <p class="note" style="margin:var(--s1) 0 0">Your email stays the same until you use the link we send to the new address.</p>
+      <div style="margin-top:var(--s4)"><button class="secondary">Send link</button></div></form>
+  </section>
+  <section class="panel"><h2 style="margin-top:0">Password</h2>
+    <form method="post" action="{{ url_for('account_password') }}">
+      <label for="current" style="margin-top:0">Current password</label><input type="password" id="current" name="current" required autocomplete="current-password">
+      <label for="password">New password</label><p class="note" id="pw-hint" style="margin:0 0 var(--s1)">At least 15 characters; a short sentence works well.</p>
+      <input type="password" id="password" name="password" required minlength="15" maxlength="256" autocomplete="new-password" aria-describedby="pw-hint">
+      <label for="confirm">Type it again</label><input type="password" id="confirm" name="confirm" required minlength="15" maxlength="256" autocomplete="new-password">
+      <div style="margin-top:var(--s4)"><button class="secondary">Change password</button></div></form>
+  </section>
+  <section class="panel"><h2 style="margin-top:0">Two-step sign-in</h2>
+    <p>{% if u.mfa_enabled_at %}On, with {{ codes_left }} recovery code{{ '' if codes_left == 1 else 's' }} left.{% elif staff_must_mfa %}Required for staff on this server, and not set up yet.{% else %}Off. We recommend it: a code from your phone keeps your records safe even if your password leaks.{% endif %}</p>
+    <a class="btn secondary" href="{{ url_for('account_mfa') }}">{{ 'Manage' if u.mfa_enabled_at else 'Set up' }}</a>
+  </section>
+  <section class="panel"><h2 style="margin-top:0">Email notices</h2>
+    <p class="note">Emails say that something is waiting. They never include your figures, file names or messages.</p>
+    <form method="post" action="{{ url_for('account_notifications') }}">
+      {% if u.role == 'staff' %}<label class="check"><input type="checkbox" name="staff" value="1" {{ 'checked' if u.notify_staff }}><span>New files, answers and account requests</span></label>
+      <input type="hidden" name="questions" value="1"><input type="hidden" name="reports" value="1">
+      {% else %}<label class="check"><input type="checkbox" name="questions" value="1" {{ 'checked' if u.notify_questions }}><span>When Tieout has a question for me</span></label>
+      <label class="check"><input type="checkbox" name="reports" value="1" {{ 'checked' if u.notify_reports }}><span>When a report is ready</span></label>{% endif %}
+      <div style="margin-top:var(--s4)"><button class="secondary">Save</button></div></form>
+  </section>
+  <section class="panel"><h2 style="margin-top:0">Devices</h2>
+    <p>Signs you out on this and every other device.</p>
+    <form method="post" action="{{ url_for('account_signout_all') }}"><button class="secondary">Sign out everywhere</button></form>
+  </section>
+</div>
+{% endblock %}

@@ -6,6 +6,6 @@
   <h1>{{ title }}</h1>
   <p class="lede">{{ text }}</p>
   <div class="cta"><a class="btn" href="{{ url_for('landing') }}">Tieout home</a>
-    {% if me and me.is_authenticated %}<a class="btn ghost" href="{{ url_for('portal_home') if me.is_owner else url_for('home') }}">{{ 'Your portal' if me.is_owner else 'Data rooms' }}</a>{% endif %}</div>
+    {% if me and me.is_authenticated %}<a class="btn ghost" href="{{ url_for('portal_home') if me.is_owner else (url_for('account_status') if me.is_pending else url_for('home')) }}">{{ 'Your portal' if me.is_owner else 'Data rooms' }}</a>{% endif %}</div>
 </div>
 {% endblock %}

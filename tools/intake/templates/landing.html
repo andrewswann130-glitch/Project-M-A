@@ -15,7 +15,8 @@
         We do that check first, while there's still time to fix what it finds.</p>
       <div class="cta">
         <a class="btn" href="#request">Request a readiness check</a>
-        <a class="demo-link" href="{{ url_for('home') }}">See the demo data room (sign-in required)<span aria-hidden="true">&nbsp;→</span></a>
+        {% if accounts_open %}<a class="demo-link" href="{{ url_for('register_account') }}">Create an account<span aria-hidden="true">&nbsp;→</span></a>
+        {% else %}<a class="demo-link" href="{{ url_for('home') }}">See the demo data room (sign-in required)<span aria-hidden="true">&nbsp;→</span></a>{% endif %}
       </div>
     </div>
   </div>

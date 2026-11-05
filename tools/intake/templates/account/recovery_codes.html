@@ -1,0 +1,10 @@
+{% extends "site.html" %}
+{% block title %}Your recovery codes · Tieout{% endblock %}
+{% block body %}
+<div class="narrow" style="max-width:560px">
+  <h1>Save your recovery codes</h1>
+  <p class="lede">Each one works once, if you lose your phone. This is the only time they're shown. Keep them somewhere safe, away from your password.</p>
+  <section class="panel"><ul class="codes">{% for c in codes %}<li><code>{{ c }}</code></li>{% endfor %}</ul></section>
+  <p><a class="btn" href="{{ url_for('account') }}">I've saved them</a></p>
+</div>
+{% endblock %}

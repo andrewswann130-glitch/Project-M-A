@@ -208,6 +208,7 @@ def _opened(tmp_path):
 def _ready(tmp_path, monkeypatch, cfg):
     monkeypatch.setattr(config, "TEMP_ROOTS", ("/definitely-temporary",))
     monkeypatch.setattr(config, "_system_temp", lambda: "/definitely-temporary")
+    monkeypatch.setenv("TIEOUT_CONTACT_EMAIL", "team@tieout.example")
     (tmp_path / "intake.db").parent.mkdir(exist_ok=True)
     store.connect(tmp_path / "intake.db").close()
     backup.init_storage(tmp_path, cfg.deployment)

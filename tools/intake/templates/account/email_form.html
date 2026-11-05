@@ -1,0 +1,14 @@
+{% extends "site.html" %}
+{% block title %}{{ title }} · Tieout{% endblock %}
+{% block body %}
+<div class="narrow" style="max-width:560px">
+  <h1>{{ title }}</h1>
+  <p class="lede">{{ intro }}</p>
+  <form method="post" action="{{ action }}" class="panel">
+    <label for="email" style="margin-top:0">Email</label>
+    <input type="email" id="email" name="email" maxlength="254" required autocomplete="email" autofocus>
+    <div style="margin-top:var(--s5)"><button type="submit" style="width:100%">{{ button }}</button></div>
+  </form>
+  <p class="note" style="margin-top:var(--s4)"><a href="{{ url_for('login') }}">Back to sign in</a></p>
+</div>
+{% endblock %}

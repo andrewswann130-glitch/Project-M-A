@@ -331,8 +331,9 @@ def user_by_email(conn, email: str) -> dict | None:
 
 
 def create_user(conn, email: str, name: str, role: str, password_hash: str, client_id: int | None = None) -> int:
-    cur = conn.execute("INSERT INTO users (email, name, role, client_id, password_hash, created_at) VALUES (?,?,?,?,?,?)",
-                       (email.strip().lower(), name.strip(), role, client_id, password_hash, now()))
+    # Made by staff or the demo seed, so the address counts as checked. Public registration: accounts.create_pending.
+    cur = conn.execute("INSERT INTO users (email, name, role, client_id, password_hash, created_at, email_verified_at) VALUES (?,?,?,?,?,?,?)",
+                       (email.strip().lower(), name.strip(), role, client_id, password_hash, now(), now()))
     conn.commit()
     return cur.lastrowid
 
@@ -383,20 +384,46 @@ def use_invite(conn, inv: dict, password_hash: str) -> int:
     """Mark the invite used and create the owner account, in one transaction. The invite's
     email must not already belong to an account: an invite can never take over a login."""
     with conn:
-        n = conn.execute("UPDATE invites SET used_at=? WHERE id=? AND used_at IS NULL", (now(), inv["id"])).rowcount
+        n = conn.execute("UPDATE invites SET used_at=? WHERE id=? AND used_at IS NULL AND revoked_at IS NULL AND expires_at>?",
+                         (now(), inv["id"], now())).rowcount
         if n != 1:
             raise ValueError("invite already used")
         if user_by_email(conn, inv["email"]):
             raise ValueError("an account with this email already exists")
-        cur = conn.execute("INSERT INTO users (email, name, role, client_id, password_hash, created_at) "
-                           "VALUES (?,?,?,?,?,?)", (inv["email"], inv["name"], "owner", inv["client_id"],
-                                                    password_hash, now()))
+        # The link reached this mailbox, which is what confirming an email proves.
+        cur = conn.execute("INSERT INTO users (email, name, role, client_id, password_hash, created_at, email_verified_at, password_changed_at) "
+                           "VALUES (?,?,?,?,?,?,?,?)", (inv["email"], inv["name"], "owner", inv["client_id"],
+                                                        password_hash, now(), now(), now()))
     return cur.lastrowid
+
+
+def all_accounts(conn) -> list[dict]:
+    """For staff screens. No password hashes, secrets or sealed values."""
+    return [dict(r) for r in conn.execute(
+        "SELECT u.id, u.email, u.name, u.role, u.client_id, u.active, u.created_at, u.last_login, u.email_verified_at, u.approved_at, u.approved_by, "
+        "u.disabled_at, u.disabled_by, u.mfa_enabled_at, c.name AS room_name, c.uid AS room_uid "
+        "FROM users u LEFT JOIN clients c ON c.id=u.client_id ORDER BY u.role='pending' DESC, u.created_at DESC")]
 
 
 def invites(conn, client_id: int) -> list[dict]:
     return [dict(r) for r in conn.execute("SELECT id, email, name, created_by, created_at, expires_at, used_at, revoked_at "
                                           "FROM invites WHERE client_id=? ORDER BY id DESC", (client_id,))]
+
+
+def mark_read(conn, user_id: int, request_id: int):
+    conn.execute("INSERT OR REPLACE INTO message_reads VALUES (?,?,?)", (user_id, request_id, now()))
+    conn.commit()
+
+
+def unread_requests(conn, user_id: int, client_id: int) -> set[int]:
+    """Questions with something from Tieout this person hasn't opened since it arrived."""
+    rows = conn.execute("""SELECT r.id FROM requests r
+        LEFT JOIN message_reads m ON m.request_id=r.id AND m.user_id=?
+        WHERE r.client_id=? AND r.sent_at IS NOT NULL AND (
+            m.read_at IS NULL OR m.read_at < r.sent_at
+            OR EXISTS (SELECT 1 FROM messages x WHERE x.request_id=r.id AND x.author_role='staff' AND x.visibility='client' AND x.created_at > m.read_at))""",
+                        (user_id, client_id))
+    return {r[0] for r in rows}
 
 
 # ---------------------------------------------------------------- checklist

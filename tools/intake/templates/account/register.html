@@ -1,0 +1,29 @@
+{% extends "site.html" %}
+{% block title %}Create an account · Tieout{% endblock %}
+{% block body %}
+<div class="narrow" style="max-width:560px">
+  <div class="kicker">Tieout client portal</div>
+  <h1>Create an account</h1>
+  <p class="lede">An account gives you a place to work with Tieout once we've agreed to work together. It doesn't start an engagement.
+    Not ready for that? <a href="{{ url_for('landing') }}#request">Request a readiness check</a> instead.</p>
+  {% if error %}<div class="err" role="alert" id="reg-error">{{ error }}</div>{% endif %}
+  <form method="post" class="panel" {% if error %}aria-describedby="reg-error"{% endif %}>
+    <label for="name" style="margin-top:0">Your name</label>
+    <input type="text" id="name" name="name" maxlength="100" required autocomplete="name" value="{{ form.get('name', '') }}">
+    <label for="email">Email</label>
+    <input type="email" id="email" name="email" maxlength="254" required autocomplete="email" value="{{ form.get('email', '') }}">
+    <label for="password">Password</label>
+    <p class="note" id="pw-hint" style="margin:0 0 var(--s1)">At least 15 characters; a short sentence works well.</p>
+    <input type="password" id="password" name="password" autocomplete="new-password" required minlength="15" maxlength="256" aria-describedby="pw-hint">
+    <label for="confirm">Type it again</label>
+    <input type="password" id="confirm" name="confirm" autocomplete="new-password" required minlength="15" maxlength="256">
+    <div class="hp" aria-hidden="true"><label for="website">Leave this empty</label><input type="text" id="website" name="website" tabindex="-1" autocomplete="off"></div>
+    <label class="check" style="margin-top:var(--s4)"><input type="checkbox" name="ack_scope" value="1" required {{ 'checked' if form.get('ack_scope') }}>
+      <span>I understand that an account doesn't start an engagement, and that I can't send documents until Tieout has approved my access.</span></label>
+    <label class="check"><input type="checkbox" name="ack_privacy" value="1" required {{ 'checked' if form.get('ack_privacy') }}>
+      <span>I've read <a href="{{ url_for('privacy') }}" target="_blank" rel="noopener">how Tieout handles information</a>.</span></label>
+    <div style="margin-top:var(--s5)"><button type="submit" style="width:100%">Create account</button></div>
+  </form>
+  <p class="note" style="margin-top:var(--s4)">Already have an account? <a href="{{ url_for('login') }}">Sign in</a></p>
+</div>
+{% endblock %}
