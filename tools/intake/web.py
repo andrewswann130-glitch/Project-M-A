@@ -784,7 +784,7 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
         return {"status": "ok", "demo_mode": cfg.demo_mode, "commit": (os.environ.get("RENDER_GIT_COMMIT") or "unknown")[:7],
                 "schema": store.SCHEMA_VERSION}, 200
 
-    # Exhibit A on the landing page is computed from the practice room, then kept for five
+    # Exhibit A is computed from the isolated public practice sample, then kept for five
     # minutes: the free server has a tenth of a CPU and the landing page is the busiest page.
     exhibit_cache = {"at": None, "ex": None}      # at None: never built (a monotonic clock has no meaningful zero)
 
@@ -792,7 +792,7 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
         import time as _t
         if exhibit_cache["at"] is None or _t.monotonic() - exhibit_cache["at"] > 300:
             try:
-                exhibit_cache["ex"] = exhibit.build(conn)
+                exhibit_cache["ex"] = exhibit.build()
             except Exception:          # never let the exhibit take the front page down
                 app.logger.exception("Exhibit A could not be built")
                 exhibit_cache["ex"] = None
