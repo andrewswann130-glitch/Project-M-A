@@ -20,7 +20,8 @@ body.site { --text-size: 16px; background: var(--surface); line-height: 1.6; }
 .site-nav a { color: var(--text-2); text-decoration: none; font-size: 14px; font-weight: 500; padding: 7px 10px; border-radius: var(--radius); }
 .site-nav a:hover { color: var(--text); background: var(--bg); }
 .site-nav .push { margin-left: auto; color: var(--text); }
-.site .site-nav .btn { margin-left: var(--s2); color: #fff; padding: 0 var(--s3); min-height: 36px; font-size: 14px; }
+.site .site-nav .btn { margin-left: auto; color: #fff; padding: 0 var(--s3); min-height: 36px; font-size: 14px; }
+.site .site-nav .push ~ .btn { margin-left: var(--s2); }
 .site .site-nav .btn:hover { background: var(--accent-2); color: #fff; }
 .site-nav form { margin: 0; }
 .menu-toggle { display: none; margin-left: auto; }

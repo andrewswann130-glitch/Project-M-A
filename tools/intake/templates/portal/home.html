@@ -10,7 +10,7 @@
   {% else %}Nothing is waiting on you right now. We'll ask here if we need anything else.{% endif %}</p>
 
 <div class="home-grid">
-<div>
+<div class="home-next">
 {% if agreement_needed %}<div class="card attn"><p class="next-step">Your next step</p><h3>Confidentiality agreement</h3>
   <p class="muted" style="margin:0">Tieout will send you the agreement to sign. It's recorded here once signed, and uploads open then. Nothing is signed on this site.</p></div>{% endif %}
 
@@ -38,6 +38,9 @@
 </div>
 {% endif %}
 
+</div>
+
+<div class="home-more">
 {% if activity %}
 <h2>Recent activity</h2>
 <div class="card"><table class="rows">
