@@ -16,7 +16,7 @@
     <dl>
       <dt>Buyer concern</dt><dd>{{ i.buyer_asks }}</dd>
       <dt>Remediation</dt><dd>{{ i.fix }}</dd>
-      <dt>Source</dt><dd class="src">{{ i.source }}</dd>
+      <dt>Source</dt><dd><span class="evidence">{{ i.source }}</span></dd>
       {% if i.status_note %}<dt>Note</dt><dd>{{ i.status_note }}</dd>{% endif %}
     </dl>
     {% if i.kind %}

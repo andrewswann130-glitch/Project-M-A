@@ -62,7 +62,8 @@ def check(name: str, data: bytes) -> tuple[str, str]:
     safe = Path(name.replace("\\", "/")).name.strip()[:180] or "document"
     ext = Path(safe).suffix.lower()
     if ext not in ALLOWED:
-        raise Rejected(f"\"{safe}\" isn't a type we can take. Please send PDF, a photo (JPG or PNG), Excel, CSV or Word.")
+        raise Rejected(f"\"{safe}\" isn't a type we can take. "
+                       "Please send PDF, a photo (JPG, PNG or HEIC), Excel, CSV or Word.")
     if not data:
         raise Rejected(f"\"{safe}\" is empty.")
     if len(data) > MAX_FILE_BYTES:

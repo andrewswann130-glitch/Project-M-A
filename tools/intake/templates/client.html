@@ -30,7 +30,7 @@
   </label>
 </form>
 {% else %}
-<p class="notice">{{ icon('lock') }}<span>Uploads are switched off on the public demo. These documents belong to a made-up company.</span></p>
+<p class="note-line">{{ icon('lock') }}<span>Uploads are switched off on the public demo. These documents belong to a made-up company.</span></p>
 {% endif %}
 
 {% if docs %}
@@ -81,7 +81,7 @@
         <td><a class="docname" href="{{ url_for('doc_page', cid=c.id, doc_id=d.id) }}">{{ d.original_name }}</a>
           <div class="docmeta">{{ d.original_name|ft }}<span>{{ doc_types[d.doc_type] }}</span><span>{{ '{:,.0f}'.format(d.bytes / 1024) }} KB</span>
             {% if d.redactions %}<span>{{ d.redactions|hidden }} hidden</span>{% endif %}</div></td>
-        <td class="period">{{ d|period }}</td>
+        <td class="period {{ 'unknown' if d|period == '-' }}">{{ d|period if d|period != '-' else 'Not identified' }}</td>
         <td>{% if st == 'review' %}<span class="status warn">Needs review</span><div class="docmeta">{{ d.human_reason }}</div>
             {% elif st == 'duplicate' %}<span class="status">Duplicate</span><div class="docmeta">Same file as {{ d.duplicate_of }}</div>
             {% else %}<span class="status ok">Filed</span>{% endif %}</td>
@@ -117,7 +117,7 @@
 {% endif %}
 {% else %}
 <div class="panel empty"><strong>This room has no documents yet.</strong>
-  {% if uploads_on %}Drop the owner's files above, or invite the owner from the Client portal page.{% else %}Documents appear here once they are uploaded.{% endif %}</div>
+  {% if uploads_on %}Drop the owner's files above, or invite the owner from the <a href="{{ url_for('client_admin', cid=c.id) }}">Client portal</a> page.{% else %}Documents appear here once the owner uploads them. <a href="{{ url_for('client_admin', cid=c.id) }}">Invite the owner from the Client portal page.</a>{% endif %}</div>
 {% endif %}
 
 {% if uploads_on %}<script>

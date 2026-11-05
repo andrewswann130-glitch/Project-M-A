@@ -19,7 +19,7 @@
     <tr><th>Time (UTC)</th><th>User</th><th>Action</th><th>Document</th><th>Detail</th></tr>
     {% for l in rows[:500] %}
     <tr><td class="muted" style="white-space:nowrap">{{ l.at[:19].replace('T', ' ') }}</td>
-      <td style="white-space:nowrap"><span class="feed" style="display:inline"><span class="av" style="display:inline-grid;width:20px;height:20px;font-size:9px;margin-right:6px;vertical-align:-5px">{{ l.who|initials }}</span></span>{{ l.who }}</td>
+      <td style="white-space:nowrap"><span class="feed" style="display:inline"></span>{{ l.who }}</td>
       <td>{{ action_labels.get(l.action, l.action|capitalize) }}</td>
       <td>{% if l.document_id and l.original_name %}<a href="{{ url_for('doc_page', cid=c.id, doc_id=l.document_id) }}">{{ l.original_name }}</a>{% endif %}</td>
       <td class="muted">{{ l.detail or '' }}</td></tr>
