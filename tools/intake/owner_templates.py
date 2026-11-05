@@ -520,6 +520,7 @@ def from_xlsx(t: Template, data: bytes) -> dict[str, list[dict]]:
             if any(cells.values()):
                 out[s.key].append(cells)
             if len(out[s.key]) > MAX_ROWS:
-                raise Bad(f"the “{s.title}” sheet has more than {MAX_ROWS} rows. Send the full list as a regular "
-                          "document from the Documents tab instead.")
+                raise Bad(f"the “{s.title}” sheet has more than {MAX_ROWS} rows. Export the full list as an ordinary "
+                          "CSV or report from your bookkeeping system (not this Tieout template), and upload that "
+                          "from Documents.")
     return tidy(t, out)

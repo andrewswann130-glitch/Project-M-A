@@ -179,6 +179,31 @@ def test_true_portal_export_keeps_its_original_uploader_attribution():
     assert "Read from an uploaded Excel workbook" not in text
 
 
+@pytest.mark.parametrize("count", [200, 201])
+def test_template_row_limit_keeps_all_supported_rows_and_directs_large_lists_to_an_ordinary_export(count):
+    t = owner_templates.get("customer_revenue")
+    wb = load_workbook(io.BytesIO(owner_templates.to_xlsx(t)))
+    ws = wb["Customers"]
+    for i in range(count):
+        ws.cell(i + 3, 1, f"SYNTHETIC Client {i + 1}")
+        ws.cell(i + 3, 5, 1000)
+    body = io.BytesIO()
+    wb.save(body)
+    if count <= owner_templates.MAX_ROWS:
+        rows = owner_templates.from_xlsx(t, body.getvalue())
+        assert len(rows["customers"]) == count
+        assert figures.customers(document(t, body.getvalue()))["total"] == count * 1000
+    else:
+        with pytest.raises(owner_templates.Bad) as error:
+            owner_templates.from_xlsx(t, body.getvalue())
+        assert "ordinary CSV or report" in str(error.value)
+        assert "bookkeeping system" in str(error.value)
+        result = extract.extract("SYNTHETIC large template.xlsx", body.getvalue())
+        assert not result.readable and result.text == ""
+        assert "ordinary CSV or report" in result.note
+        assert "not this Tieout template" in result.note
+
+
 def test_old_import_keeps_the_existing_draft(tmp_path, monkeypatch):
     from intake import auth, config, portal_db, store
     from intake.web import create_app
