@@ -305,3 +305,12 @@ def test_simultaneous_requests_do_not_break_the_shared_connection(tmp_path):
     [t.join() for t in threads]
     server.shutdown()
     assert len(codes) == 120 and set(codes) == {200}
+
+
+def test_the_health_check_names_the_running_commit_and_schema(tmp_path, monkeypatch):
+    from intake.web import create_app
+    monkeypatch.setenv("RENDER_GIT_COMMIT", "abcdef1234567890")
+    cfg = config.Settings(secret_key="test-only", demo_mode=True, demo_allow_uploads=False, data_dir=tmp_path, port=0, admin_password=None,
+                          database_url=None, secure_cookies=False)
+    body = create_app(tmp_path / "intake.db", settings=cfg).test_client().get("/healthz").get_json()
+    assert body["commit"] == "abcdef1" and body["schema"] == store.SCHEMA_VERSION and body["status"] == "ok"

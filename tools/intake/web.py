@@ -781,7 +781,8 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
     def healthz():
         """Render's health check: the app is up and its database answers."""
         conn.execute("SELECT 1").fetchone()
-        return {"status": "ok", "demo_mode": cfg.demo_mode}, 200
+        return {"status": "ok", "demo_mode": cfg.demo_mode, "commit": (os.environ.get("RENDER_GIT_COMMIT") or "unknown")[:7],
+                "schema": store.SCHEMA_VERSION}, 200
 
     # Exhibit A on the landing page is computed from the practice room, then kept for five
     # minutes: the free server has a tenth of a CPU and the landing page is the busiest page.

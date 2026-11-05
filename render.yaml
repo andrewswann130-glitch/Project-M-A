@@ -1,6 +1,6 @@
 # Render Blueprint for the public Tieout site (https://render.com/docs/blueprint-spec).
-# Created once from the Render dashboard (New > Blueprint); after that, every push to main
-# redeploys automatically, but only once the GitHub Actions tests have passed.
+# Created once from the Render dashboard (New > Blueprint). Every push to main redeploys. The line below asks for that
+# to wait for GitHub Actions, but the live service was seen deploying before tests finished (2026-11-05), so don't rely on it.
 services:
   - type: web
     name: tieout
