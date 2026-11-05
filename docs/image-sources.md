@@ -1,11 +1,15 @@
-# Image sources
+# Image and font sources
 
-| File | What it shows | Source | Creator | License | Changes |
-|---|---|---|---|---|---|
-| `tools/intake/assets/hero-store.jpg` | Tools for sale in a hardware store, Arlington, Massachusetts. No people | [Wikimedia Commons: Hardware store - Arlington, MA - 01.jpg](https://commons.wikimedia.org/wiki/File:Hardware_store_-_Arlington,_MA_-_01.jpg) (photographed Sept 17, 2024; retrieved Nov 4, 2026) | Daderot | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) public domain dedication, read from the file's Commons metadata | Cropped to the right side and resized |
+**No photographs are used.** The public home page shows the service through the real synthetic example instead. The earlier hardware-store photo
+was removed in the 2026 document-workspace redesign. Team portraits don't exist in the repository, so none are used.
 
-The store has no connection to Tieout and is not a client. The page says so beside the photo. CC0 covers the
-photographer's rights, not trademarks: product brand names are faintly visible on some labels, and we imply no
-endorsement. Replace the photo if the team prefers one of its own.
+The wordmark and the two-records-and-a-tie motif are original to Tieout, drawn as inline SVG in `tools/intake/templates/_brand.html`.
 
-No team portraits exist in the repository, so none are used.
+## Fonts (self-hosted, so pages make no outside font requests)
+
+| File | Font | Source | License |
+|---|---|---|---|
+| `tools/intake/assets/inter-latin.woff2` | Inter, variable weight, Latin subset | [`@fontsource-variable/inter@5.2.5`](https://www.npmjs.com/package/@fontsource-variable/inter) | SIL Open Font License 1.1 |
+| `tools/intake/assets/instrument-sans-latin.woff2` | Instrument Sans, variable weight, Latin subset | [`@fontsource-variable/instrument-sans@5.2.5`](https://www.npmjs.com/package/@fontsource-variable/instrument-sans) | SIL Open Font License 1.1 |
+
+Both packages' LICENSE files state the SIL Open Font License, Version 1.1 (retrieved 2026-11-05). The license allows bundling with software.

@@ -273,7 +273,7 @@ def test_readiness_form_explains_errors_and_keeps_answers(new_page, site):
 def test_sample_report_opens_and_downloads_without_sign_in(new_page, site):
     p = new_page()
     p.goto(site["base"] + "/")
-    p.locator(".exhibit a", has_text="sample report").click()
+    p.locator(".report-preview a", has_text="sample report").click()
     p.wait_for_url("**/sample-report")
     assert "fictitious" in p.inner_text("main") and p.locator(".synthetic-mark").count() >= 1
     with p.expect_download() as dl:
@@ -483,6 +483,32 @@ def test_phone_layouts_hold_up_with_a_wide_font(new_page, site):
         if owner.evaluate(OVERFLOW) > 0:
             bad[path] = (owner.evaluate(OVERFLOW), owner.evaluate(WIDEST))
     assert not bad, bad
+
+
+def test_every_surface_holds_up_with_web_fonts_unavailable(new_page, site):
+    """Fonts are self-hosted. If they fail to load, pages fall back to system fonts and must still fit."""
+    def no_fonts(p):
+        p.context.route(re.compile(r"\.woff2(\?|$)"), lambda r: r.abort())
+        return p
+    v = no_fonts(new_page(viewport={"width": 390, "height": 800}))
+    staff = no_fonts(_staff(new_page, site, viewport={"width": 768, "height": 900}))
+    room = _room(staff, site)
+    owner = no_fonts(_owner(new_page, site, viewport={"width": 390, "height": 800}))
+    bad = {}
+    for page, paths in ((v, ("/", "/sample-report", "/login", "/register", "/help")), (staff, ("/demo", "/ops", room, room + "/numbers", room + "/addbacks")), (owner, OWNER_PAGES)):
+        for path in paths:
+            page.goto(site["base"] + path)
+            assert "Inter" not in page.evaluate("[...document.fonts].filter(f => f.status === 'loaded').map(f => f.family).join()"), path
+            if problems := _layout_problems(page):
+                bad[path.replace(room, "ROOM")] = problems
+    assert not bad, bad
+
+
+def test_the_owners_next_action_comes_before_everything_else_on_a_phone(new_page, site):
+    owner = _owner(new_page, site, viewport={"width": 390, "height": 800})
+    owner.goto(site["base"] + "/portal")
+    top = lambda s: owner.locator(s).first.bounding_box()["y"]  # noqa: E731
+    assert top(".card.attn") < top(".home-side") < top(".home-more")
 
 
 def test_the_portal_header_keeps_the_business_name_readable_on_a_phone(new_page, site):

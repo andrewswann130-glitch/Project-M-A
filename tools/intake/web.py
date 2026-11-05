@@ -840,12 +840,9 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
         return redirect(url_for("thanks"))
 
     # Square serif "T" in a frame: the same mark as the top bar.
-    FAVICON = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
-               '<rect width="64" height="64" fill="#12161d"/>'
-               '<rect x="8" y="8" width="48" height="48" fill="none" stroke="#fff" stroke-width="3"/>'
-               '<text x="32" y="45" text-anchor="middle" font-family="Georgia,serif" font-size="34" '
-               'font-weight="700" fill="#fff">T</text>'
-               '<rect x="8" y="58" width="48" height="3" fill="#a8822f"/></svg>')
+    FAVICON = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="4" fill="#fff"/>'
+               '<rect x="1" y="6" width="15" height="3.4" rx="1" fill="#171b22"/><rect x="8" y="14.6" width="15" height="3.4" rx="1" fill="#171b22"/>'
+               '<rect x="10.6" y="2" width="2.8" height="20" rx="1" fill="#1f4fd8"/></svg>')
 
     assets.register(app)        # the allow-listed CSS, JS and image files (assets.py); nothing else on disk is served
 

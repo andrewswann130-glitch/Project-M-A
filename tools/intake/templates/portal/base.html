@@ -5,14 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}Your documents{% endblock %} · Tieout</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ asset_url('tieout.css') }}">
 <link rel="stylesheet" href="{{ asset_url('portal.css') }}">
 </head>
 <body class="portal">
 <a class="skip-link" href="#main">Skip to content</a>
 <header class="bar"><div class="in">
-  <span class="mark" aria-hidden="true">T</span>
+  <a class="tie-brand" href="{{ url_for('portal_home') }}" aria-label="Your Tieout portal home">{% include "_brand.html" %}</a>
   <div class="biz">{{ room.name }}<small>Your private Tieout portal</small></div>
   {% if not viewing_as %}<a class="btn small quiet" href="{{ url_for('account') }}">Account</a><a class="btn small quiet" href="{{ url_for('help_page') }}">Help</a><form method="post" action="{{ url_for('logout') }}"><button class="small">Sign out</button></form>{% endif %}
 </div></header>
