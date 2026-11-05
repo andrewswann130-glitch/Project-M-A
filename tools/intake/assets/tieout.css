@@ -15,7 +15,8 @@
   --brass-bg: #f6efdf;
 
   /* surfaces */
-  --bg: #f3f2ef;             /* warm-gray workspace */
+  --bg: #f4f1ea;             /* warm-gray workspace */
+  --bg-warm: #fbf6ec;        /* owner portal: warm reading ground */
   --surface: #ffffff;
   --surface-2: #f8f9fa;      /* table heads, quiet panels */
   --border: #d8dce2;         /* cool neutral */
@@ -69,7 +70,7 @@ code, kbd, .mono { font-family: var(--mono); font-size: .92em; }
 
 /* Visible keyboard focus everywhere; never removed. */
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.skip-link { position: absolute; left: var(--s2); top: -48px; z-index: 100; background: var(--surface); color: var(--text);
+.skip-link { position: absolute; left: var(--s2); top: -120px; z-index: 100; background: var(--surface); color: var(--text);
              padding: var(--s2) var(--s3); border: 2px solid var(--focus); border-radius: var(--radius); }
 .skip-link:focus { top: var(--s2); }
 

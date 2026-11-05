@@ -5,6 +5,7 @@
 <p class="lead">When we finish a report, it appears here for you to read. Nothing is shared with anyone else until you approve it.</p>
 {% for r in reports %}
 <div class="card top">
+  <p class="next-step">Released by Tieout</p>
   <h3>{{ r.title }}</h3>
   <p class="muted" style="margin:0 0 14px">Ready {{ r.released }}</p>
   {% if r.has_file %}<a class="btn" href="{{ url_for('portal_report_file', rid=r.id) }}">Download (Word)</a>

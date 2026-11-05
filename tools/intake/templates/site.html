@@ -6,7 +6,7 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <title>{% block title %}Tieout · Business records ready for a buyer{% endblock %}</title>
 <meta name="description" content="Tieout prepares owner-run businesses for sale: financials tied to the tax returns and bank deposits, add-backs supported, issues listed before a buyer finds them.">
-<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ asset_url('tieout.css') }}">
 <link rel="stylesheet" href="{{ asset_url('site.css') }}">
 <script>document.documentElement.classList.add("js")</script>
@@ -23,10 +23,10 @@
     {% if ex is defined and ex %}<a href="{{ home }}#exa">Exhibit A</a>{% endif %}
     <a href="{{ home }}#pricing">Pricing</a>
     {% if me and me.is_authenticated %}
-      <a href="{{ url_for('portal_home') if me.is_owner else url_for('home') }}">{{ 'Your portal' if me.is_owner else 'Data rooms' }}</a>
+      <a class="push" href="{{ url_for('portal_home') if me.is_owner else url_for('home') }}">{{ 'Your portal' if me.is_owner else 'Data rooms' }}</a>
       <form method="post" action="{{ url_for('logout') }}"><button class="out small">Sign out</button></form>
     {% elif request.endpoint != 'login' %}
-      <a href="{{ url_for('login') }}">Client sign in</a>
+      <a class="push" href="{{ url_for('login') }}">Client sign in</a>
     {% endif %}
     {% if request.endpoint == 'landing' %}<a class="btn small" href="#request">Request a readiness check</a>
     {% else %}<a class="btn small" href="{{ url_for('landing') }}#request">Request a readiness check</a>{% endif %}
@@ -36,6 +36,7 @@
 {% block body %}{% endblock %}
 </main>
 <footer class="site-footer"><div class="wrap">
+  <h2>Disclosures</h2>
   <p>Tieout is a BUS 3221 student company at Washington and Lee University. We organize and cross-check an owner's
     records; we are not a CPA firm and give no assurance on financial statements.</p>
   <p>Value ranges are estimates from published sale data, not appraisals, and nothing here is legal, tax or investment advice.</p>

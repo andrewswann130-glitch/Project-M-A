@@ -57,9 +57,11 @@
     <thead><tr>
       <th scope="col" data-key="ix" aria-sort="none"><button type="button" class="sort">Index</button></th>
       <th scope="col" data-key="name" aria-sort="none"><button type="button" class="sort">Document</button></th>
+      <th scope="col" class="opt" data-key="type" aria-sort="none"><button type="button" class="sort">Type</button></th>
       <th scope="col" data-key="period" aria-sort="none"><button type="button" class="sort">Period</button></th>
       <th scope="col" data-key="status" aria-sort="none"><button type="button" class="sort">Status</button></th>
       <th scope="col" class="opt" data-key="added" aria-sort="none"><button type="button" class="sort">Added</button></th>
+      <th scope="col" class="opt-wide">Added by</th>
       <th scope="col" class="opt"><span class="sr-only">Original</span></th>
     </tr></thead>
     {% for fx, fname, types in shown_folders %}
@@ -68,29 +70,30 @@
       {% for d in fdocs %}{% set st = 'review' if d.needs_human else ('duplicate' if d.duplicate_of else 'filed') %}
         {% if (not fq or fq|lower in d.original_name|lower) and (not fst or fst == st) %}{% set fmatch.n = fmatch.n + 1 %}{% endif %}{% endfor %}
       <tbody class="grp" id="f-{{ fx|replace('.', '-') }}" data-folder="{{ fx }}" {{ 'hidden' if (fq or fst) and not fmatch.n }}>
-      <tr class="folder-row"><td colspan="6">
+      <tr class="folder-row"><td colspan="8">
         <button type="button" class="folder-toggle" aria-expanded="true" aria-controls="f-{{ fx|replace('.', '-') }}" data-folder="{{ fx }}">
           <span class="caret" aria-hidden="true">▾</span><span class="ix">{{ fx }}</span>{{ fname }}
           <span class="count">{{ fdocs|length }} item{{ '' if fdocs|length == 1 else 's' }}</span></button></td></tr>
       {% for d in fdocs %}
       {% set st = 'review' if d.needs_human else ('duplicate' if d.duplicate_of else 'filed') %}
       {% set match = (not fq or fq|lower in d.original_name|lower) and (not fst or fst == st) %}
-      <tr class="doc {{ 'flag' if st == 'review' }}" data-ix="{{ fx }}.{{ '%03d'|format(loop.index) }}" data-name="{{ d.original_name|lower }}"
+      <tr class="doc {{ 'flag' if st == 'review' }}" data-ix="{{ fx }}.{{ '%03d'|format(loop.index) }}" data-name="{{ d.original_name|lower }}" data-type="{{ doc_types[d.doc_type]|lower }}"
           data-period="{{ (d.months|first) or (d.years|first) or '' }}" data-status="{{ st }}" data-added="{{ d.uploaded_at }}" {{ 'hidden' if not match }}>
         <td class="ixcell">{{ fx }}.{{ loop.index }}</td>
-        <td><a class="docname" href="{{ url_for('doc_page', cid=c.id, doc_id=d.id) }}">{{ d.original_name }}</a>
-          <div class="docmeta">{{ d.original_name|ft }}<span>{{ doc_types[d.doc_type] }}</span><span>{{ '{:,.0f}'.format(d.bytes / 1024) }} KB</span>
-            {% if d.redactions %}<span>{{ d.redactions|hidden }} hidden</span>{% endif %}</div></td>
+        <td class="doccell">{{ d.original_name|ft }}<a class="docname" href="{{ url_for('doc_page', cid=c.id, doc_id=d.id) }}">{{ d.original_name }}</a>
+          {% if d.redactions %}<span class="hidden-note">{{ d.redactions|hidden }} hidden</span>{% endif %}</td>
+        <td class="doctype opt">{{ doc_types[d.doc_type] }}</td>
         <td class="period {{ 'unknown' if d|period == '-' }}">{{ d|period if d|period != '-' else 'Not identified' }}</td>
         <td>{% if st == 'review' %}<span class="status warn">Needs review</span><div class="docmeta">{{ d.human_reason }}</div>
             {% elif st == 'duplicate' %}<span class="status">Duplicate</span><div class="docmeta">Same file as {{ d.duplicate_of }}</div>
             {% else %}<span class="status ok">Filed</span>{% endif %}</td>
-        <td class="added opt">{{ d.uploaded_at[:10] }}<div class="docmeta">{{ d.uploaded_by }}</div></td>
+        <td class="added opt">{{ d.uploaded_at[:10] }}</td>
+        <td class="added-by opt-wide">{{ d.uploaded_by }}</td>
         <td class="acts opt">{% if d.owner_file_id %}<a class="btn link small" href="{{ url_for('staff_file', cid=c.id, fid=d.owner_file_id) }}"
             title="Download the original the owner uploaded (logged)">{{ icon('download') }}<span class="sr-only">Original of {{ d.original_name }}</span></a>{% endif %}</td>
       </tr>
       {% else %}
-      <tr class="none"><td></td><td colspan="5">No documents in this folder yet.</td></tr>
+      <tr class="none"><td></td><td colspan="7">No documents in this folder yet.</td></tr>
       {% endfor %}
       </tbody>
     {% endfor %}

@@ -10,6 +10,7 @@
 
 {% if questions_waiting %}
 <div class="card attn">
+  <p class="next-step">Your next step</p>
   <h3>We have {{ questions_waiting }} question{{ '' if questions_waiting == 1 else 's' }} for you</h3>
   <p class="muted">Short answers are fine, and you can attach a file.</p>
   <a class="btn" href="{{ url_for('portal_questions') }}">Answer questions</a>
@@ -17,7 +18,8 @@
 {% endif %}
 
 {% if next_items %}
-<div class="card">
+<div class="card {{ 'attn' if not questions_waiting }}">
+  {% if not questions_waiting %}<p class="next-step">Your next step</p>{% endif %}
   <h3 style="margin-bottom:var(--s3)">Documents to send</h3>
   {% for i in next_items %}
   <div class="item">

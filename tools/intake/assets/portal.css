@@ -1,13 +1,14 @@
 /* Owner portal. Builds on tieout.css, set larger: owners are often in their 50s and 60s and on a
    phone. 17px text, 48px buttons, one column, plain words, no data-room concepts. */
 
-body.portal { --text-size: 17px; line-height: 1.6; }
-.portal h1 { font: 600 28px/1.2 var(--serif); margin: 0 0 var(--s2); }
-.portal h2 { font: 600 21px/1.3 var(--serif); margin: var(--s6) 0 var(--s3); }
-.portal h3 { font-size: 18px; margin: 0 0 var(--s1); }
+body.portal { --text-size: 18px; line-height: 1.6; background: var(--bg-warm); }
+.portal h1 { font: 600 34px/1.15 var(--serif); letter-spacing: -.01em; margin: 0 0 var(--s3); }
+.portal h2 { font: 600 24px/1.25 var(--serif); margin: var(--s6) 0 var(--s3); }
+.portal h3 { font: 600 21px/1.3 var(--serif); margin: 0 0 var(--s1); }
+.next-step { font-size: 14px; font-weight: 600; color: var(--text-2); margin: 0 0 var(--s1); }
 .portal p { margin: 0 0 var(--s3); }
-p.lead { font-size: 18px; color: var(--text-2); margin: 0 0 var(--s5); }
-.portal .muted { font-size: 15px; }
+p.lead { font-size: 20px; line-height: 1.5; color: var(--text-2); margin: 0 0 var(--s5); }
+.portal .muted { font-size: 16px; }
 
 /* header */
 .bar { background: var(--ink); color: #fff; }
@@ -25,7 +26,7 @@ p.lead { font-size: 18px; color: var(--text-2); margin: 0 0 var(--s5); }
 .portal .viewas button { min-height: 36px; font-size: 14px; margin-left: var(--s2); width: auto; }
 
 /* section tabs: on phones they wrap into a grid, so every section is visible without sideways scrolling */
-nav.tabs { background: var(--surface); border-bottom: 1px solid var(--border); }
+nav.tabs { background: var(--bg-warm); border-bottom: 1px solid #e6dcc8; }
 nav.tabs .in { max-width: 920px; margin: 0 auto; padding: 0 var(--s3); display: flex; flex-wrap: wrap; }
 nav.tabs a { display: inline-flex; align-items: center; min-height: 52px; padding: 0 var(--s3); color: var(--text-2); text-decoration: none;
   font-weight: 600; border-bottom: 3px solid transparent; }
@@ -34,9 +35,9 @@ nav.tabs a[aria-current="page"] { color: var(--text); border-bottom-color: var(-
 nav.tabs .n { display: inline-block; background: var(--bad); color: #fff; font-size: 13px; line-height: 20px; padding: 0 7px; border-radius: 10px; margin-left: 6px; }
 
 main.portal-main { max-width: 920px; margin: 0 auto; padding: var(--s6) var(--s5) 72px; }
-.card { background: var(--surface); border: 1px solid var(--border); border-top: 2px solid var(--ink); border-radius: 0 0 var(--radius) var(--radius); padding: var(--s5); margin-bottom: var(--s4); }
-.card.top { border-top: 3px solid var(--ink); }
-.card.attn { border-left: 4px solid var(--ink); }
+.card { background: var(--surface); border: 1px solid #e6dcc8; border-radius: 6px; padding: var(--s5); margin-bottom: var(--s4); }
+.card.top { border-color: #e6dcc8; }
+.card.attn { border: 1px solid var(--ink); box-shadow: inset 4px 0 0 var(--ink); }
 
 /* controls: bigger than the data room */
 .portal .btn, .portal button { min-height: 48px; padding: 0 var(--s5); font-size: 17px; }
@@ -61,7 +62,7 @@ main.portal-main { max-width: 920px; margin: 0 auto; padding: var(--s6) var(--s5
 dl.legend { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--s2) var(--s4); margin: var(--s3) 0 0; font-size: 15px; }
 dl.legend dd { margin: 0; color: var(--text-2); }
 
-.item { border-top: 1px solid var(--border-2); padding: var(--s4) 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s2) var(--s4); align-items: start; }
+.item { border-top: 1px solid #efe8da; padding: var(--s4) 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s2) var(--s4); align-items: start; }
 .item:first-of-type { border-top: 0; padding-top: 0; }
 .item:last-child { padding-bottom: 0; }
 .reason { background: var(--bad-bg); border-left: 4px solid var(--bad); padding: var(--s2) var(--s3); font-size: 16px; margin-top: var(--s2); border-radius: 0 var(--radius) var(--radius) 0; }
@@ -96,7 +97,7 @@ table.rows th { text-align: left; font-size: 14px; color: var(--text-2); border-
 @media (max-width: 640px) {
   .bar .in, main.portal-main, .portal-foot { padding-left: var(--s4); padding-right: var(--s4); }
   main.portal-main { padding-top: var(--s5); }
-  .portal h1 { font-size: 25px; }
+  .portal h1 { font-size: 29px; }
   nav.tabs .in { display: grid; grid-template-columns: 1fr 1fr; padding: 0; }
   nav.tabs a { min-height: 48px; padding: 0 var(--s4); border-bottom: 1px solid var(--border-2); border-left: 3px solid transparent; font-size: 16px; }
   nav.tabs a:nth-child(odd) { border-right: 1px solid var(--border-2); }
