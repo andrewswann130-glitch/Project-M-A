@@ -84,13 +84,16 @@ def owner_questions(conn, cid: int) -> list[dict]:
 
 
 def owner_addbacks(conn, cid: int) -> list[dict]:
+    from . import adjust
     results_out = any(r["kind"] == "addback_results" for r in portal_db.releases(conn, cid, active_only=True))
     out = []
-    for x in store.adjustments(conn, cid):
+    rows = store.adjustments(conn, cid)
+    adjust.annotate(rows, store.documents(conn, cid), store.overlap_resolutions(conn, cid))
+    for x in rows:
         if x["kind"] != "owner":
             continue
-        if results_out and x["status"] in ("accepted", "rejected"):
-            words = "Accepted" if x["status"] == "accepted" else "Not included"
+        if results_out and (x["counts"] or x["status"] == "rejected"):
+            words = "Accepted" if x["counts"] else "Not included"
         else:
             words = "Submitted, under review"
         out.append({"label": x["label"], "year": x["year"], "amount": x["amount"],
@@ -398,7 +401,7 @@ def register(app, conn, cfg):
         if not label or amount is None or amount <= 0 or not year or not (1990 <= year <= 2100):
             flash("Please fill in what the expense was, the year, and the amount.")
             return redirect(url_for("portal_addbacks"))
-        evidence = ""
+        evidence, evidence_doc = "", None
         att = request.files.get("evidence")
         if att and att.filename:
             data = att.read()
@@ -410,7 +413,7 @@ def register(app, conn, cfg):
             if not nda_problem(c):
                 import uuid as _uuid
                 path = uploads.store_bytes(cfg.data_dir, c["uid"], _uuid.uuid4().hex, data)
-                doc_id = pipeline.process(conn, c["id"], name, data, who(), use_ai=False)
+                doc_id = evidence_doc = pipeline.process(conn, c["id"], name, data, who(), use_ai=False)
                 portal_db.add_file(conn, client_id=c["id"], year=year, original_name=name, stored_path=path,
                                    sha256=uploads.sha256(data), bytes=len(data), mime=mime, document_id=doc_id,
                                    uploaded_by=who())
@@ -418,7 +421,7 @@ def register(app, conn, cfg):
         added = store.add_adjustment(conn, c["id"], year, label, amount,
                                      "Owner-proposed. Needs supporting documents and a decision.",
                                      f"Owner explanation: {explanation or '(none given)'}{evidence}\nProposed by {who()}",
-                                     "owner", who())
+                                     "owner", who(), evidence_doc_id=evidence_doc)
         flash("Thank you. We'll review it." if added else "You already proposed an expense with that name for that year.")
         return redirect(url_for("portal_addbacks"))
 

@@ -85,7 +85,8 @@ def world():
     an = analysis.run(conn, a["id"], demo.as_of())
     store.set_issue_status(conn, a["id"], an["issues"][0].kind, "fixing", MARKS["issue_note"], "setup")
     owner_prop = next(x for x in store.adjustments(conn, a["id"]) if x["kind"] == "owner")
-    store.decide_adjustment(conn, owner_prop["id"], "accepted", "setup", None, MARKS["addback_reason"])
+    store.decide_adjustment(conn, owner_prop["id"], "accepted", "setup", None, MARKS["addback_reason"],
+                            evidence_doc_id=store.documents(conn, a["id"])[0]["id"], basis="SYNTHETIC test setup")
     store.add_time(conn, a["id"], "setup", "Add-back review", 30, MARKS["time_note"], "2026-09-30")
     an = analysis.run(conn, a["id"], demo.as_of())
     staff = _client(app, demo.DEMO_STAFF[0])

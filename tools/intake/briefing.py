@@ -73,7 +73,7 @@ def build(a: dict, client: dict, show_issues: bool = True, show_price: bool = Fa
                         source="tax return" if r["tax"].get("revenue") else "P&L",
                         sde=s["sde"] if s and reviewed else None,
                         sde_note="Not final" if s and not reviewed else "Not available"))
-    addbacks = [x for x in a["adjustments"] if x["year"] == latest and x["status"] == "accepted"]
+    addbacks = [x for x in a["adjustments"] if x["year"] == latest and x["counts"]]
 
     verified = []
     for r in tie["years"]:

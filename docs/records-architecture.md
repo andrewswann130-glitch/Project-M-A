@@ -8,7 +8,8 @@ location for each type of record."
 |---|---|---|---|---|
 | Owner-uploaded documents (redacted text, type, period) | `intake/intake.db` (hosted demo: rebuilt from `practice/` at each start, synthetic only) (tables `clients`, `documents`, `access_log`) | SQLite, **gitignored** | `tools/intake` only (both front ends: Flask `tools/intake/web.py`, Streamlit `app/intake.py`) | intake website checklist |
 | Owner-stated business facts (industry, founded, reason for sale) | `intake/intake.db` (table `profiles`) | SQLite, gitignored | About tab | buyer summary, value |
-| Add-backs and who accepted/rejected them | `intake/intake.db` (table `adjustments`) | SQLite, gitignored | Add-backs tab | SDE, value, buyer summary |
+| Add-backs and who accepted/rejected them, with their supporting document, stated basis and `duplicate_of` | `intake/intake.db` (table `adjustments`) | SQLite, gitignored | Add-backs tab | `adjust.annotate()` decides what counts; SDE, value, owner report and buyer summary all read that one flag |
+| Decisions that two add-backs are one expense or two | `intake/intake.db` (table `adjustment_resolutions`; reversed decisions are kept) | SQLite, gitignored | Add-backs tab | possible-overlap list, what counts toward SDE |
 | Revenue, SDE, tie-outs, issues, value range | **not stored**: recalculated from `documents` + `adjustments` each time | derived | `tools/intake/analysis.py` | every tab |
 | Sale-multiple benchmarks (BizBuySell, IBBA) | `tools/intake/valuation.py` `BENCHMARKS` for now. **TODO:** import into `evidence` | Python constants with URL + quote | humans | Value tab |
 | NDA / engagement letter dates and agreed fee | `intake/intake.db` (table `engagements`) | SQLite, gitignored | 1 Business overview | upload gate, economics |

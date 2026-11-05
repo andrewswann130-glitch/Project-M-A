@@ -113,9 +113,12 @@ def to_docx(a: dict, client: dict, prepared_by: str) -> bytes:
             rows.append([y, _m(s["net_income"].value), _m(s["accepted"]), _m(s["sde"]),
                          f"{s['n_pending']} pending" if s["n_pending"] else "Reviewed"])
         table(["Year", "Net income", "Add-backs", "SDE", "Status"], rows, (0.7, 1.3, 1.2, 1.3, 1.5), right=(1, 2, 3))
-        acc = [x for x in a["adjustments"] if x["status"] == "accepted"]
+        acc = [x for x in a["adjustments"] if x["counts"]]
         if acc:
             para("Accepted add-backs: " + "; ".join(f"{x['year']} {x['label']} {_m(x['amount'])}" for x in acc) + ".", 9)
+        left_out = [x for x in a["adjustments"] if x["status"] == "proposed" or (x["status"] == "accepted" and not x["counts"])]
+        if left_out:
+            para(f"Not counted above: {len(left_out)} item(s) still undecided, unsupported or awaiting an overlap decision.", 9)
 
     head("Diligence findings and recommended actions")
     for i in a["issues"]:

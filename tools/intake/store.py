@@ -27,7 +27,7 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
-SCHEMA_VERSION = 4   # v2 (Sept 29): adjustments + profiles. v3: engagements, time_entries, issue_status, requests.
+SCHEMA_VERSION = 5   # v2 (Sept 29): adjustments + profiles. v3: engagements, time_entries, issue_status, requests.
                      # v4 (Oct 1): client portal (portal_db.py), room uids, withdrawn documents
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -102,6 +102,21 @@ CREATE TABLE IF NOT EXISTS adjustments (
     decided_at  TEXT,
     note        TEXT,
     UNIQUE (client_id, year, label)
+);
+
+-- A person's decision about two add-backs that may be one expense. Reversed decisions stay as history.
+CREATE TABLE IF NOT EXISTS adjustment_resolutions (
+    id          INTEGER PRIMARY KEY,
+    client_id   INTEGER NOT NULL REFERENCES clients(id),
+    low_id      INTEGER NOT NULL REFERENCES adjustments(id),
+    high_id     INTEGER NOT NULL REFERENCES adjustments(id),
+    resolution  TEXT NOT NULL,          -- duplicate | separate
+    kept_id     INTEGER,                -- the record that stays, when duplicate
+    note        TEXT,
+    decided_by  TEXT NOT NULL,
+    decided_at  TEXT NOT NULL,
+    reversed_by TEXT,
+    reversed_at TEXT
 );
 
 CREATE TABLE IF NOT EXISTS engagements (
@@ -299,25 +314,89 @@ def adjustments(conn, client_id: int) -> list[dict]:
 
 
 def add_adjustment(conn, client_id: int, year: int, label: str, amount, reason: str, source: str,
-                   kind: str, who: str | None = None) -> bool:
+                   kind: str, who: str | None = None, evidence_doc_id: int | None = None) -> bool:
     """Insert unless the same (year, label) already exists. Returns True if new."""
     cur = conn.execute("""INSERT OR IGNORE INTO adjustments
-                          (client_id, year, label, amount, reason, source, kind) VALUES (?,?,?,?,?,?,?)""",
-                       (client_id, year, label, amount, reason, source, kind))
+                          (client_id, year, label, amount, reason, source, kind, evidence_doc_id) VALUES (?,?,?,?,?,?,?,?)""",
+                       (client_id, year, label, amount, reason, source, kind, evidence_doc_id))
     conn.commit()
     if cur.rowcount and who:
         log(conn, who, "add add-back", client_id, detail=f"{year} {label} {amount}")
     return bool(cur.rowcount)
 
 
-def decide_adjustment(conn, adj_id: int, status: str, who: str, amount=None, note: str | None = None):
+class AdjustmentBlocked(Exception):
+    """A decision the rules don't allow. .problems says why, in words a person can act on."""
+
+    def __init__(self, problems: list[str]):
+        super().__init__("; ".join(problems))
+        self.problems = problems
+
+
+def decide_adjustment(conn, adj_id: int, status: str, who: str, amount=None, note: str | None = None,
+                      evidence_doc_id: int | None = None, evidence_excerpt: str | None = None, basis: str | None = None):
+    """Every acceptance goes through here, so the rules in adjust.py can't be bypassed by a route."""
+    from . import adjust
     old = conn.execute("SELECT * FROM adjustments WHERE id=?", (adj_id,)).fetchone()
     new_amount = old["amount"] if amount is None else amount
-    conn.execute("UPDATE adjustments SET status=?, amount=?, note=COALESCE(?, note), decided_by=?, decided_at=? "
-                 "WHERE id=?", (status, new_amount, note, who, now(), adj_id))
+    if old["duplicate_of"] and status != "rejected":
+        raise AdjustmentBlocked(["This record is marked as a duplicate. Reverse that resolution before changing it."])
+    if status == "accepted":
+        problems = adjust.acceptance_problems(conn, dict(old), new_amount, evidence_doc_id, evidence_excerpt, basis)
+        if problems:
+            raise AdjustmentBlocked(problems)
+    conn.execute("""UPDATE adjustments SET status=?, amount=?, note=COALESCE(?, note), decided_by=?, decided_at=?,
+                    evidence_doc_id=COALESCE(?, evidence_doc_id), evidence_excerpt=COALESCE(?, evidence_excerpt),
+                    basis=COALESCE(?, basis) WHERE id=?""",
+                 (status, new_amount, note, who, now(), evidence_doc_id, evidence_excerpt, basis, adj_id))
     conn.commit()
     log(conn, who, f"{status} add-back", old["client_id"],
         detail=f"{old['year']} {old['label']} {new_amount}")
+
+
+def overlap_resolutions(conn, client_id: int) -> list[dict]:
+    """Decisions still in force. Reversed ones stay in the table as history."""
+    return [dict(r) for r in conn.execute("SELECT * FROM adjustment_resolutions WHERE client_id=? AND reversed_at IS NULL ORDER BY id",
+                                          (client_id,))]
+
+
+def resolve_overlap(conn, client_id: int, a_id: int, b_id: int, resolution: str, kept_id: int | None, note: str | None, who: str):
+    """Staff decide two records are one expense (one stops counting) or two (with a written reason)."""
+    rows = {r["id"]: dict(r) for r in conn.execute("SELECT * FROM adjustments WHERE client_id=? AND id IN (?,?)", (client_id, a_id, b_id))}
+    note = (note or "").strip() or None
+    if len(rows) != 2 or a_id == b_id or rows[a_id]["year"] != rows[b_id]["year"]:
+        raise AdjustmentBlocked(["Both records must be different add-backs in this room, for the same year."])
+    low, high = sorted((a_id, b_id))
+    if conn.execute("SELECT 1 FROM adjustment_resolutions WHERE low_id=? AND high_id=? AND reversed_at IS NULL", (low, high)).fetchone():
+        raise AdjustmentBlocked(["These two records already have a resolution. Reverse it first."])
+    if resolution == "separate" and not note:
+        raise AdjustmentBlocked(["Write why these are separate expenses. That reason is the record of the decision."])
+    if resolution == "duplicate" and kept_id not in rows:
+        raise AdjustmentBlocked(["Choose which record to keep."])
+    if resolution not in ("separate", "duplicate"):
+        raise AdjustmentBlocked(["Choose how to resolve these two records."])
+    conn.execute("""INSERT INTO adjustment_resolutions (client_id, low_id, high_id, resolution, kept_id, note, decided_by, decided_at)
+                    VALUES (?,?,?,?,?,?,?,?)""", (client_id, low, high, resolution, kept_id, note, who, now()))
+    if resolution == "duplicate":
+        drop = high if kept_id == low else low
+        conn.execute("UPDATE adjustments SET status='rejected', duplicate_of=?, decided_by=?, decided_at=? WHERE id=?", (kept_id, who, now(), drop))
+    conn.commit()
+    log(conn, who, "resolve add-back overlap", client_id,
+        detail=f"{rows[a_id]['label']} / {rows[b_id]['label']}: {resolution}" + (f" ({note})" if note else ""))
+
+
+def reverse_overlap(conn, client_id: int, resolution_id: int, who: str) -> bool:
+    r = conn.execute("SELECT * FROM adjustment_resolutions WHERE id=? AND client_id=? AND reversed_at IS NULL",
+                     (resolution_id, client_id)).fetchone()
+    if not r:
+        return False
+    conn.execute("UPDATE adjustment_resolutions SET reversed_by=?, reversed_at=? WHERE id=?", (who, now(), resolution_id))
+    if r["resolution"] == "duplicate":      # back to undecided, not to whatever it was: a person decides again
+        drop = r["high_id"] if r["kept_id"] == r["low_id"] else r["low_id"]
+        conn.execute("UPDATE adjustments SET status='proposed', duplicate_of=NULL, decided_by=?, decided_at=? WHERE id=?", (who, now(), drop))
+    conn.commit()
+    log(conn, who, "reverse add-back overlap resolution", client_id, detail=f"records {r['low_id']} and {r['high_id']}")
+    return True
 
 
 # ---- engagement (NDA + engagement letter) ----

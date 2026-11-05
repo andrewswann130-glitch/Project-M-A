@@ -162,7 +162,7 @@ def build(docs: list[dict], tie: dict, items: list, adjustments: list[dict], as_
     personal = [a for a in adjustments if a["year"] == latest and a["label"] != "Owner's salary"
                 and a["status"] != "rejected"]
     if personal:
-        priced = [a for a in personal if a["amount"] is not None]
+        priced = [a for a in personal if a["amount"] is not None and not a.get("overlap_held")]
         unpriced = len(personal) - len(priced)
         detail = f"In {latest}: " + (f"{len(priced)} item(s) worth {_money(sum(a['amount'] for a in priced))}"
                                      if priced else "no priced items yet")

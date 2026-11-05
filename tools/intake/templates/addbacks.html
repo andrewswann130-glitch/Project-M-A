@@ -1,49 +1,120 @@
 {% extends "room.html" %}
 {% block title %}Add-backs & SDE · {{ c.name }}{% endblock %}
+{#- A record counts toward SDE only when adjust.annotate() says so: accepted, a document in this room,
+    a stated basis, and no unresolved overlap. Every total on this page and elsewhere reads that flag. -#}
+{% macro money_or_tbd(x) %}{% if x.amount is none %}<span class="muted">TBD</span>{% else %}{{ x.amount|money }}{% endif %}{% endmacro %}
+{% macro doc_options(selected=None) %}<option value="">Choose a document…</option>{% for d in a.live %}<option value="{{ d.id }}" {{ 'selected' if d.id == selected }}>{{ d.original_name }}</option>{% endfor %}{% endmacro %}
+{% macro record(x) %}
+  <div class="compare-rec">
+    <div class="what">{{ x.label }}</div>
+    <div class="num-line">{{ money_or_tbd(x) }} · {{ x.status|capitalize }}</div>
+    {% if x.evidence %}<div><a href="{{ url_for('doc_page', cid=c.id, doc_id=x.evidence.doc_id) }}">{{ x.evidence.name }}</a></div>
+      {% if x.evidence.excerpt %}<span class="evidence">{{ x.evidence.excerpt }}</span>{% endif %}
+    {% else %}<div class="muted">No supporting document</div><span class="evidence">{{ x.source }}</span>{% endif %}
+  </div>
+{% endmacro %}
 {% block room %}
+{% set unresolved = a.unresolved_overlaps %}
+{% set resolved = a.overlaps|rejectattr('resolution', 'none')|list %}
+{% if unresolved or resolved %}
+<section class="panel flush" id="overlaps" aria-labelledby="ov-h">
+  <header><h2 id="ov-h" style="margin:0">Possible overlaps</h2><span>{{ unresolved|length }} to resolve · {{ resolved|length }} resolved</span></header>
+  {% for o in unresolved %}
+  <div class="overlap">
+    <p class="overlap-why"><span class="tag {{ 'bad' if o.level == 'exact' else 'warn' }}">{{ 'Same evidence' if o.level == 'exact' else 'Possible overlap' }}</span>
+      FY{{ o.a.year }}. {{ o.why|join(' ') }}</p>
+    <div class="compare">{{ record(o.a) }}{{ record(o.b) }}</div>
+    <form method="post" action="{{ url_for('resolve_overlap', cid=c.id) }}" class="decide-wide">
+      <input type="hidden" name="a" value="{{ o.a.id }}"><input type="hidden" name="b" value="{{ o.b.id }}">
+      <label class="f" for="n{{ o.a.id }}-{{ o.b.id }}">Your reason <span class="faint" style="font-weight:400">(required if they are separate)</span></label>
+      <input type="text" id="n{{ o.a.id }}-{{ o.b.id }}" name="note" maxlength="500">
+      <div class="row">
+        <button name="resolution" value="keep:{{ o.a.id }}" class="secondary small">Same expense: keep the first</button>
+        <button name="resolution" value="keep:{{ o.b.id }}" class="secondary small">Same expense: keep the second</button>
+        <button name="resolution" value="separate" class="secondary small">Separate expenses</button>
+      </div>
+    </form>
+  </div>
+  {% endfor %}
+  {% if resolved %}
+  <details class="overlap-done">
+    <summary>Resolved overlaps ({{ resolved|length }})</summary>
+    {% for o in resolved %}
+    <div class="overlap">
+      <p class="overlap-why"><strong>{{ 'Separate expenses' if o.resolution.resolution == 'separate' else 'Same expense' }}.</strong>
+        {{ o.a.label }} / {{ o.b.label }}. {% if o.resolution.note %}“{{ o.resolution.note }}”{% endif %}
+        <span class="muted">{{ o.resolution.decided_by }}, {{ o.resolution.decided_at[:10] }}</span></p>
+      <form method="post" action="{{ url_for('reverse_overlap', cid=c.id, rid=o.resolution.id) }}"><button class="link small">Reverse this decision</button></form>
+    </div>
+    {% endfor %}
+  </details>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if a.held %}
+<p class="notice warn" role="status"><span><strong>{{ a.held|length }} accepted {{ 'record is' if a.held|length == 1 else 'records are' }} left out of earnings</strong>
+  until {{ 'it meets' if a.held|length == 1 else 'they meet' }} today's checks. Nothing was changed or deleted; each is marked below.</span></p>
+{% endif %}
+
 {% for y, s in a.sde|dictsort(reverse=true) %}
-<div class="box flush">
+<section class="box flush">
   <div class="panelhead"><span>FY{{ y }}</span>
-    <span style="font-weight:400">Net income {{ s.net_income.value|money }} &nbsp;+&nbsp; accepted {{ s.accepted|money }} &nbsp;=&nbsp; <strong>SDE {{ s.sde|money }}</strong>
+    <span>Net income {{ s.net_income.value|money }} &nbsp;+&nbsp; counted {{ s.accepted|money }} &nbsp;=&nbsp; <strong>SDE {{ s.sde|money }}</strong>
       {% if s.n_pending %}<span class="muted"> &nbsp;·&nbsp; {{ s.n_pending }} pending</span>{% endif %}</span></div>
   <div class="table-scroll"><table>
-    <tr><th>Adjustment</th><th class="num">Amount</th><th>Basis</th><th>Source</th><th style="width:290px">Decision</th></tr>
+    <thead><tr><th scope="col">Adjustment</th><th scope="col" class="num">Amount</th><th scope="col">Basis</th><th scope="col">Evidence</th><th scope="col" style="width:320px">Decision</th></tr></thead>
     {% for x in a.adjustments if x.year == y %}
     <tr id="a{{ x.id }}">
       <td><strong>{{ x.label }}</strong>{% if x.kind == 'owner' %} <span class="tag new" title="Proposed by the owner in the client portal">Owner-proposed</span>{% endif %}</td>
-      <td class="num">{% if x.amount is none %}<span class="muted">TBD</span>{% else %}{{ x.amount|money }}{% endif %}</td>
-      <td class="muted" style="max-width:260px">{{ x.reason }}</td>
-      <td class="addback-source"><span class="evidence">{{ x.source }}</span></td>
+      <td class="num">{{ money_or_tbd(x) }}</td>
+      <td class="muted" style="max-width:240px">{{ x.basis or x.reason }}</td>
+      <td class="addback-source">
+        {% if x.evidence %}<a href="{{ url_for('doc_page', cid=c.id, doc_id=x.evidence.doc_id) }}">{{ x.evidence.name }}</a>
+          {% if x.evidence.excerpt %}<span class="evidence">{{ x.evidence.excerpt }}</span>{% endif %}
+        {% else %}<span class="status warn">No supporting document</span><span class="evidence">{{ x.source }}</span>{% endif %}
+      </td>
       <td>
         {% if x.status == 'proposed' %}
         <form method="post" action="{{ url_for('decide', cid=c.id, aid=x.id) }}" class="decide">
           <input type="text" name="amount" aria-label="Amount for {{ x.label }}" value="{{ '%.0f'|format(x.amount) if x.amount is not none else '' }}" placeholder="Amount" inputmode="decimal">
           <button name="status" value="accepted" class="small">Accept</button>
           <button name="status" value="rejected" class="secondary small">Reject</button>
+          {% if not x.evidence or x.evidence_doc_id %}
+          <select name="evidence_doc_id" aria-label="Document that supports {{ x.label }}">{{ doc_options(x.evidence_doc_id) }}</select>
+          {% endif %}
+          {% if not x.basis_text %}
+          <input type="text" class="wide" name="basis" maxlength="500" aria-label="Basis for {{ x.label }}" placeholder="Basis: why it's personal or one-time">
+          {% endif %}
+          {% if x.overlap_held %}<div class="docmeta">Also in a possible overlap above.</div>{% endif %}
         </form>
         {% else %}
-        <span class="st {{ 'ok' if x.status == 'accepted' else '' }}">{{ x.status|capitalize }}</span>
+        <span class="st {{ 'ok' if x.counts else ('warn' if x.status == 'accepted' else '') }}">{% if x.duplicate_of %}Duplicate{% elif x.status == 'accepted' and not x.counts %}Accepted, not counted{% else %}{{ x.status|capitalize }}{% endif %}</span>
         <span class="muted">{{ x.decided_by }}</span>
+        {% for p in x.problems %}<div class="docmeta">{{ p }}</div>{% endfor %}
+        {% if x.duplicate_of %}<div class="docmeta">Resolved above; it doesn't count.</div>{% else %}
         <form method="post" action="{{ url_for('decide', cid=c.id, aid=x.id) }}" style="display:inline">
-          <button name="status" value="proposed" class="link small">Reopen<span class="sr-only">: {{ x.label }}</span></button></form>
+          <button name="status" value="proposed" class="link small">Reopen<span class="sr-only">: {{ x.label }}</span></button></form>{% endif %}
         {% endif %}
       </td>
     </tr>
     {% endfor %}
   </table></div>
-</div>
+</section>
 {% else %}
-<div class="box"><p class="muted" style="margin:0">Add-backs are identified once a full-year P&amp;L is filed.</p></div>
+<div class="panel empty"><strong>No add-backs yet.</strong> They're identified once a full-year P&amp;L is filed.</div>
 {% endfor %}
 
-<div class="box">
+<section class="box">
   <h2>Add adjustment</h2>
+  <p class="caption" style="margin:0 0 var(--s3)">It stays pending until it has a document from this room and a stated basis. A typed note isn't support.</p>
   <form method="post" action="{{ url_for('new_addback', cid=c.id) }}" class="row">
     <input type="text" name="year" aria-label="Year" placeholder="Year" size="5">
     <input type="text" name="label" aria-label="Description" placeholder="Description" style="flex:1;min-width:200px">
     <input type="text" name="amount" aria-label="Amount" placeholder="Amount" size="9">
-    <input type="text" name="evidence" aria-label="Support" placeholder="Support (e.g. Amex statement, July)" style="flex:1;min-width:160px">
+    <select name="evidence_doc_id" aria-label="Supporting document" style="flex:1;min-width:180px">{{ doc_options() }}</select>
+    <input type="text" name="evidence" aria-label="Note about the support (doesn't count as support)" placeholder="Note (e.g. Amex statement, July)" style="flex:1;min-width:160px">
     <button>Add</button>
   </form>
-</div>
+</section>
 {% endblock %}
