@@ -9,6 +9,11 @@ openpyxl==3.1.5
 pypdf==6.18.0
 python-docx==1.2.0
 
+# Accounts: authenticator codes, sealing secrets at rest, the enrollment QR code
+pyotp==2.9.0
+cryptography==50.0.2
+segno==1.6.6
+
 # Optional Claude calls (intake ai_assist, evidence importer --extractor llm)
 anthropic==1.4.0
 

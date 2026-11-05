@@ -75,7 +75,7 @@
     </table>{% endif %}
   </div>
   <div class="box flush">
-    <div class="panelhead"><span>Outbox</span><span class="muted">not sent: no email provider yet</span></div>
+    <div class="panelhead"><span>Email</span><span class="muted">each row says how far it got</span></div>
     <table><tr><th>To</th><th>Subject</th><th>When</th></tr>
       {% for m in outbox %}<tr><td class="muted">{{ m.to_email }}</td><td><details><summary style="color:var(--ink)">{{ m.subject }}</summary><pre class="email" style="margin-top:6px">{{ m.body }}</pre></details></td><td class="muted" style="white-space:nowrap">{{ m.created_at|ago }}</td></tr>
       {% else %}<tr><td colspan="3" class="muted">Empty.</td></tr>{% endfor %}

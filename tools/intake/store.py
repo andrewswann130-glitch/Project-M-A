@@ -27,7 +27,8 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
-SCHEMA_VERSION = 5   # v2 (Sept 29): adjustments + profiles. v3: engagements, time_entries, issue_status, requests.
+SCHEMA_VERSION = 6   # v6 (Nov 4): accounts (pending role, tokens, MFA, recovery codes), mail queue, durable throttling.
+                     # v2 (Sept 29): adjustments + profiles. v3: engagements, time_entries, issue_status, requests.
                      # v4 (Oct 1): client portal (portal_db.py), room uids, withdrawn documents
 
 REPO_ROOT = Path(__file__).resolve().parents[2]

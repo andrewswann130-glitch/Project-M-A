@@ -81,6 +81,7 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
         REMEMBER_COOKIE_HTTPONLY=True, CSRF_ENABLED=True)
     db_path = Path(db_path or os.environ.get("INTAKE_DB") or cfg.data_dir / "intake.db")
     conn = store.connect(db_path)
+    notify.configure(cfg)
     app.url_map.converters["room"] = auth.room_converter(conn)
     auth.init_login(app, conn)
     limiter = auth.RateLimiter()
@@ -91,6 +92,7 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
     if cfg.demo_mode:
         demo.seed_portal(conn, cfg.data_dir, cfg.demo_staff_password, cfg.demo_owner_password)
     app.config["TIEOUT"] = cfg
+    app.config["DB_PATH"] = str(db_path)
 
     # ---------- little display helpers used by the templates ----------
     @app.template_filter("hidden")
@@ -992,6 +994,18 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
         portal_db.create_user(conn, email, name, "staff", auth.hash_password(password))
         store.log(conn, name, "staff account created", detail=email)
         click.echo(f"Staff account created for {name} <{email}>.")
+
+    @app.cli.command("send-mail")
+    def send_mail():
+        """Deliver what's due in the mail queue once, and say what happened."""
+        click.echo(notify.deliver_due(conn, cfg))
+
+    @app.cli.command("mail-event")
+    @click.argument("row_id", type=int)
+    @click.argument("event", type=click.Choice(["delivered", "failed"]))
+    def mail_event(row_id, event):
+        """Record what the mail provider reported about an accepted message."""
+        click.echo("Recorded." if notify.mark_event(conn, row_id, event) else "No accepted message with that number.")
 
     @app.errorhandler(403)
     def forbidden(_):

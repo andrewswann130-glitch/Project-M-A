@@ -201,7 +201,7 @@ def register(app, conn, cfg, helpers):
             flash("Write the question the way the owner should read it before sending.")
             return redirect(url_for("requests", cid=cid))
         rid = portal_db.send_request(conn, cid, key, text, who(), request.form.get("source") or "auto")
-        notify.new_request(conn, c, text)
+        notify.new_request(conn, c, dedupe=f"request:{rid}")
         store.log(conn, who(), "request sent to owner", cid, detail=text[:200])
         return redirect(url_for("requests", cid=cid) + f"#q{rid}")
 
@@ -255,7 +255,7 @@ def register(app, conn, cfg, helpers):
             path = uploads.store_bytes(cfg.data_dir, c["uid"] + "_releases", _uuid.uuid4().hex, data)
         rid = portal_db.add_release(conn, cid, kind, RELEASE_KINDS[kind], path, who())
         rel = portal_db.release(conn, rid)
-        notify.released(conn, c, rel["title"])
+        notify.released(conn, c, dedupe=f"release:{rel['id']}")
         store.log(conn, who(), "release", cid, detail=rel["title"])
         flash(f"Released {rel['title']} to the owner.")
         return redirect(url_for("releases_admin", cid=cid))
