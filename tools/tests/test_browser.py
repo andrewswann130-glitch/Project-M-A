@@ -464,6 +464,21 @@ def test_templates_tables_stay_inside_the_page_at_768(new_page, site):
         assert owner.evaluate(OVERFLOW) == 0, kind
 
 
+def test_phone_layouts_hold_up_with_a_wide_font(new_page, site):
+    """Repro of GitHub run 19: Linux's fallback font is wider than Windows', and a button that wouldn't wrap widened the
+    page by 33px. The check had passed on the laptop. A device can end up with any font, so this forces a wide one."""
+    wide = ("html, body, button, input, select, textarea, a, p, h1, h2, h3, small, b, span, td, th, label, div "
+            "{ font-family: 'DejaVu Sans', Verdana, sans-serif !important; letter-spacing: .02em; }")
+    owner = _owner(new_page, site, viewport={"width": 390, "height": 800})
+    bad = {}
+    for path in OWNER_PAGES:
+        owner.goto(site["base"] + path)
+        owner.add_style_tag(content=wide)
+        if owner.evaluate(OVERFLOW) > 0:
+            bad[path] = owner.evaluate(OVERFLOW)
+    assert not bad, bad
+
+
 def test_the_portal_header_keeps_the_business_name_readable_on_a_phone(new_page, site):
     """Adding Account and Help squeezed the name to one letter per line, with no overflow for the layout check to catch."""
     owner = _owner(new_page, site, viewport={"width": 390, "height": 800})
