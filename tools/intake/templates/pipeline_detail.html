@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}{{ r.name }} · Inquiries · Tieout{% endblock %}
+{% block body %}
+<nav class="crumbs" aria-label="Breadcrumb"><a href="{{ url_for('pipeline') }}">Inquiries</a><span class="sep" aria-hidden="true">/</span><span aria-current="page">{{ r.name }}</span></nav>
+<div class="page-head"><h1>{{ r.name }}</h1>
+  <div class="actions">{% if r.is_test %}<span class="synthetic-mark">Test submission</span>{% endif %}<span class="tag">{{ stages[r.stage] }}</span></div></div>
+
+<div class="grid-2-1">
+  <div>
+    <section class="panel"><header><h2 style="margin:0">Follow-up</h2></header>
+      <form method="post" action="{{ url_for('pipeline_save', iid=r.id) }}">
+        <div class="grid">
+          <div><label class="f" for="stage" style="margin-top:0">Stage</label>
+            <select id="stage" name="stage" style="width:100%">{% for k, v in stages.items() %}<option value="{{ k }}" {{ 'selected' if k == r.stage }}>{{ v }}</option>{% endfor %}</select></div>
+          <div><label class="f" for="assigned_to" style="margin-top:0">Responsible</label>
+            <select id="assigned_to" name="assigned_to" style="width:100%"><option value="">Unassigned</option>{% for n in staff %}<option {{ 'selected' if n == r.assigned_to }}>{{ n }}</option>{% endfor %}
+              {% if r.assigned_to and r.assigned_to not in staff %}<option selected>{{ r.assigned_to }}</option>{% endif %}</select></div>
+          <div><label class="f" for="next_action">Next action</label><input type="text" id="next_action" name="next_action" value="{{ r.next_action or '' }}" style="width:100%"></div>
+          <div><label class="f" for="follow_up_on">Follow up on <span class="faint" style="font-weight:400">(optional)</span></label><input type="date" id="follow_up_on" name="follow_up_on" value="{{ r.follow_up_on or '' }}" style="width:100%"></div>
+        </div>
+        <h3 class="f-head">Reported by the prospect</h3>
+        <p class="caption" style="margin:0 0 var(--s2)">What they told us, not checked against documents. Facts established by documents live in the room. Never put tax figures, account numbers or passwords here.</p>
+        <div class="grid">
+          {% for k, label in q_fields.items() %}<div><label class="f" for="{{ k }}">{{ label }}</label><input type="text" id="{{ k }}" name="{{ k }}" value="{{ r[k] or '' }}" style="width:100%"></div>{% endfor %}
+        </div>
+        <label class="f" for="closed_reason">Reason closed <span class="faint" style="font-weight:400">(required when closing)</span></label>
+        <input type="text" id="closed_reason" name="closed_reason" value="{{ r.closed_reason or '' }}" style="width:100%">
+        <p style="margin:var(--s3) 0 0"><button>Save</button></p>
+      </form>
+    </section>
+
+    <section class="panel"><header><h2 style="margin:0">Response drafts</h2><span>Not sent</span></header>
+      <p class="caption" style="margin:0 0 var(--s3)">Nothing here sends anything. Edit, copy into your own email, send it, then record the contact.</p>
+      {% for d in drafts %}
+      <div class="draft"><label class="f" for="d-{{ d.key }}">{{ d.title }}</label>
+        <textarea id="d-{{ d.key }}" rows="12">{{ d.body }}</textarea>
+        <p style="margin:var(--s1) 0 var(--s3)"><button type="button" class="secondary small" data-copy="d-{{ d.key }}">Copy</button> <span class="saved" role="status"></span></p></div>
+      {% endfor %}
+      <form method="post" action="{{ url_for('pipeline_contact', iid=r.id) }}" class="row" style="align-items:flex-end">
+        <div><label class="f" for="last_contact_on" style="margin-top:0">I contacted them on</label><input type="date" id="last_contact_on" name="last_contact_on" value="{{ r.last_contact_on or '' }}"></div>
+        <button class="secondary">Record contact</button>
+      </form>
+    </section>
+  </div>
+
+  <div>
+    <section class="panel"><header><h2 style="margin:0">Their request</h2></header>
+      <dl class="kv">
+        <dt>Email</dt><dd><a href="mailto:{{ r.email }}">{{ r.email }}</a></dd>
+        <dt>Role</dt><dd>{{ roles.get(r.role, r.role) }}</dd>
+        <dt>Revenue band</dt><dd>{{ bands.get(r.revenue_band, r.revenue_band) }}</dd>
+        <dt>Heard from</dt><dd>{{ r.heard_from or 'Not given' }}</dd>
+        <dt>Received</dt><dd>{{ r.created_at[:10] }}</dd>
+        <dt>Last contact</dt><dd>{{ r.last_contact_on or 'Not yet' }}</dd>
+      </dl>
+      {% if r.message %}<p style="margin:var(--s3) 0 0;overflow-wrap:anywhere">{{ r.message }}</p>{% endif %}
+    </section>
+
+    <section class="panel"><header><h2 style="margin:0">Onboarding</h2></header>
+      <p class="caption" style="margin:0 0 var(--s2)">Read from the room's records. Nothing here can be ticked by hand.</p>
+      <ul class="check">{% for s in steps %}<li><span class="st {{ 'ok' if s.done }}"><span class="sr-only">{{ 'Done' if s.done else 'Not yet' }}:</span></span><span>{{ s.label }}<br><span class="muted" style="font-size:12.5px">{{ s.source }}</span></span></li>{% endfor %}</ul>
+      {% if room %}<p style="margin:var(--s3) 0 0"><a class="btn secondary small" href="{{ url_for('overview', cid=room.id) }}">Open the room</a></p>
+      {% elif block %}<p class="notice warn" style="margin:var(--s3) 0 0"><span>{{ block }}</span></p>
+      {% else %}
+      <form method="post" action="{{ url_for('pipeline_room', iid=r.id) }}" style="margin-top:var(--s3)">
+        <label class="f" for="room_name" style="margin-top:0">New room name{% if r.is_test %} (must include SYNTHETIC){% endif %}</label>
+        <input type="text" id="room_name" name="room_name" maxlength="120" style="width:100%">
+        <p style="margin:var(--s2) 0"><button class="small">Create room</button></p>
+      </form>
+      {% if rooms %}<form method="post" action="{{ url_for('pipeline_room', iid=r.id) }}">
+        <label class="f" for="room_uid">Or link an existing room</label>
+        <select id="room_uid" name="room_uid" style="width:100%"><option value="">Choose…</option>{% for c in rooms %}<option value="{{ c.uid }}">{{ c.name }}</option>{% endfor %}</select>
+        <p style="margin:var(--s2) 0 0"><button class="secondary small">Link room</button></p>
+      </form>{% endif %}
+      {% endif %}
+    </section>
+
+    <details class="panel"><summary><strong>Qualification guide</strong></summary>
+      <p class="caption">Decide fit, nothing more. Full guide: docs/guide-readiness-check.md.</p>
+      <ul style="padding-left:18px;margin:var(--s2) 0 0;font-size:13.5px">
+        <li>Is it an owner-run business, roughly $1M to $10M in revenue?</li>
+        <li>Is a sale realistically ahead, and what's prompting it?</li>
+        <li>Do P&amp;Ls, returns and bank statements exist? Ask only whether they exist.</li>
+        <li>Is there already a broker or CPA? They stay the owner's advisers.</li>
+        <li>Does what they want match what we deliver?</li>
+      </ul></details>
+  </div>
+</div>
+<script>
+document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+  const note = b.parentElement.querySelector('.saved'), box = document.getElementById(b.dataset.copy);
+  try { await navigator.clipboard.writeText(box.value); note.textContent = 'Copied. Not sent.'; }
+  catch (e) { box.select(); note.textContent = 'Press Ctrl+C to copy.'; }
+}));
+</script>
+{% endblock %}

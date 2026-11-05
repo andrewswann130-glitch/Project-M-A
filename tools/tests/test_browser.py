@@ -415,3 +415,31 @@ def test_200_percent_zoom_emulated(new_page, site):
             if problems := _layout_problems(page):
                 bad[path.replace(room, "ROOM")] = problems
     assert not bad, bad
+
+
+# ---------------------------------------------------------------- inquiries
+
+def test_inquiry_queue_works_on_a_phone_and_from_the_keyboard(new_page, site):
+    v = new_page()
+    v.goto(site["base"] + "/")
+    v.fill("#name", "SYNTHETIC Queue Prospect")
+    v.fill("#email", "queue@example.com")
+    v.select_option("#role", index=1)
+    v.select_option("#revenue_band", index=1)
+    v.click('form[action="/request"] button[type=submit]')
+    v.wait_for_url("**/thanks")
+    p = _staff(new_page, site)
+    p.set_viewport_size({"width": 390, "height": 844})
+    p.goto(site["base"] + "/pipeline")
+    assert not _layout_problems(p), _layout_problems(p)
+    link = p.locator("a", has_text="SYNTHETIC Queue Prospect").first
+    link.focus()
+    assert p.evaluate(FOCUS)
+    p.keyboard.press("Enter")
+    p.wait_for_url("**/pipeline/*")
+    assert not _layout_problems(p), _layout_problems(p)
+    assert "Not sent" in p.inner_text("main") and "Not yet" in p.inner_text("main")
+    p.select_option("#stage", "qualified")
+    p.click('form[action$="' + p.url.rsplit("/", 1)[1] + '"] button')
+    p.wait_for_load_state()
+    assert "Saved." in p.inner_text("main") and p.locator("#room_name").is_visible()

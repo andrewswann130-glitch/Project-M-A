@@ -312,6 +312,9 @@ pre.email { white-space: pre-wrap; margin: 0; padding: var(--s3); background: va
 .paper th { border-bottom: 1px solid #111; } .paper table { border-bottom: 1px solid #111; }
 .paper .small { font-size: 12.5px; color: #444; }
 
+.f-head { font: 600 16px var(--serif); margin: var(--s5) 0 var(--s1); }
+.draft textarea { font-size: 13.5px; }
+
 /* ---------------------------------------------------------------- add-backs (4) */
 .addback-source { min-width: 250px; max-width: 320px; }
 .decide { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1); margin: 0; }

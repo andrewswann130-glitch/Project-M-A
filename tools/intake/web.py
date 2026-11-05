@@ -26,7 +26,7 @@ from pathlib import Path
 from flask_login import current_user, login_user, logout_user
 
 from . import (ai_assist, analysis, assets, auth, briefing, config, demo, economics, exhibit, inquiries, notify, pipeline,
-               portal, portal_db, report, requests_owner, sample, scorecard, staff_portal, store, tieout)
+               portal, portal_db, prospects, report, requests_owner, sample, scorecard, staff_portal, store, tieout)
 from .auth import access
 from .classify import DOC_TYPES
 from .valuation import INDUSTRY_CHOICES, TIEOUT_FEE
@@ -915,6 +915,9 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
         auth = request.authorization
         return bool(cfg.admin_password and auth and auth.password is not None
                     and hmac.compare_digest(auth.password.encode(), cfg.admin_password.encode()))
+
+    prospects.register(app, conn, cfg, leads, admin_ok)
+    app.leads = leads
 
     @app.get("/admin/inquiries")
     @access("public")

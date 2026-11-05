@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Operating results · Tieout{% endblock %}
+{% block body %}
+<nav class="crumbs" aria-label="Breadcrumb"><a href="{{ url_for('pipeline') }}">Inquiries</a><span class="sep" aria-hidden="true">/</span><span aria-current="page">Operating results</span></nav>
+<div class="page-head"><h1>Operating results</h1></div>
+<p class="caption" style="margin:0 0 var(--s4)">Actual counts from records, real inquiries only. These are small numbers, so no percentages. A quoted fee isn't revenue, a released report isn't a customer's success, and a sale fee hasn't been earned until a sale closes. Estimates live on each room's Time &amp; economics page.</p>
+{% if not me_view.real %}<p class="notice" role="note"><span>This deployment's staff login is public, so real inquiries aren't counted in this view.</span></p>{% endif %}
+<section class="panel flush"><header><h2 style="margin:0">What has happened</h2></header>
+  <table class="schedule">
+    <thead><tr><th scope="col">Measure</th><th scope="col" class="num">Count</th><th scope="col">How it's defined</th></tr></thead>
+    <tr><td>Real inquiries</td><td class="num">{{ r.total }}</td><td class="muted">Rows in the inquiry record not marked as a test.</td></tr>
+    <tr><td>Awaiting an action</td><td class="num">{{ r.awaiting }}</td><td class="muted">Open, and new, with no next action set, or with a follow-up date that has arrived.</td></tr>
+    <tr><td>Engagements started</td><td class="num">{{ r.started }}</td><td class="muted">Real inquiries linked to a room whose engagement letter is recorded as signed.</td></tr>
+    <tr><td>Reports released</td><td class="num">{{ r.released }}</td><td class="muted">Active releases to owners in those rooms.</td></tr>
+    <tr><td>Logged delivery time</td><td class="num">{{ '%.1f'|format(r.hours) }} h</td><td class="muted">Time entries in those rooms.</td></tr>
+  </table>
+</section>
+<section class="panel flush"><header><h2 style="margin:0">Real inquiries by stage</h2></header>
+  <table class="schedule"><thead><tr><th scope="col">Stage</th><th scope="col" class="num">Count</th></tr></thead>
+    {% for label, n in r.by_stage %}<tr><td>{{ label }}</td><td class="num">{{ n }}</td></tr>{% endfor %}</table>
+</section>
+<p class="caption">{{ n_test }} test submission{{ '' if n_test == 1 else 's' }} excluded from everything above.</p>
+{% endblock %}

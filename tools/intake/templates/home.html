@@ -4,6 +4,7 @@
 {% block body %}
 <div class="panehead" style="padding-top:0">
   <div><h1>Data rooms</h1>
+    <p style="margin:var(--s1) 0"><a href="{{ url_for('pipeline') }}">Inquiries and follow-up</a></p>
     <div class="muted" style="font-size:13px">One room per business we're preparing for sale.
       {% if demo_mode %}This is the public demo: practice rooms with synthetic data only.{% else %}Everything stays on this computer.{% endif %}</div></div>
 </div>

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Inquiries · Tieout{% endblock %}
+{% macro table(rows, empty) %}
+  {% if rows %}
+  <div class="table-scroll"><table>
+    <thead><tr><th scope="col">Who</th><th scope="col">Stage</th><th scope="col">Responsible</th><th scope="col">Next action</th><th scope="col">Follow up</th><th scope="col">Last contact</th><th scope="col">Received</th></tr></thead>
+    {% for r in rows %}
+    <tr><td><a class="docname" href="{{ url_for('pipeline_detail', iid=r.id) }}">{{ r.name }}</a>
+        <div class="docmeta">{{ roles.get(r.role, r.role) }} · {{ bands.get(r.revenue_band, r.revenue_band) }}</div></td>
+      <td>{{ stages[r.stage] }}</td>
+      <td>{{ r.assigned_to or 'Unassigned' }}</td>
+      <td>{{ r.next_action or 'None set' }}</td>
+      <td class="tnum {{ 'bad' if r.follow_up_on and r.follow_up_on <= today.isoformat() }}">{{ r.follow_up_on or '' }}</td>
+      <td class="tnum">{{ r.last_contact_on or 'Not yet' }}</td>
+      <td class="tnum">{{ r.created_at[:10] }}</td></tr>
+    {% endfor %}
+  </table></div>
+  {% else %}<p class="empty" style="margin:0">{{ empty }}</p>{% endif %}
+{% endmacro %}
+{% block body %}
+<div class="page-head"><h1>Inquiries</h1>
+  <div class="actions"><a class="btn secondary" href="{{ url_for('pipeline_results') }}">Operating results</a></div></div>
+{% if not me_view.real %}
+<p class="notice" role="note"><span>This deployment's staff login is public, so only <strong>test</strong> inquiries show here.
+  {% if can_ask_admin %}<a href="{{ url_for('pipeline', admin=1) }}">Sign in with the admin password</a> to see real ones.{% endif %}</span></p>
+{% else %}
+<section class="panel flush" aria-labelledby="q-h"><header><h2 id="q-h" style="margin:0">Needs a response or action</h2><span>{{ queue|length }}</span></header>
+  {{ table(queue, 'Nothing is waiting on the team.') }}</section>
+<section class="panel flush" aria-labelledby="r-h"><header><h2 id="r-h" style="margin:0">In progress</h2><span>{{ rest|length }}</span></header>
+  {{ table(rest, 'Nothing else is open.') }}</section>
+<section class="panel flush" aria-labelledby="d-h"><header><h2 id="d-h" style="margin:0">Engaged or closed</h2><span>{{ done|length }}</span></header>
+  {{ table(done, 'None yet.') }}</section>
+{% endif %}
+<details class="panel flush" {{ 'open' if not me_view.real }}><summary style="padding:var(--s3) var(--s4)"><strong>Test submissions</strong> ({{ test|length }}): never counted as business results</summary>
+  {{ table(test, 'No test submissions.') }}</details>
+{% endblock %}
