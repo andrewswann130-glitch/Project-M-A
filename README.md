@@ -195,7 +195,7 @@ work; planned roles are not evidence of authorship. Preserve each person's chang
 Everyone writes code and commits under their own name (syllabus requirement). Disclose AI
 assistance; it does not establish an individual student contribution.
 
-## Key dates
+## Course milestones (planned unless marked done)
 
 - **Sept 29:** money model and keep-going decision (done)
 - **Oct 1:** first working version of the AI clean-up, run on the practice business (built Sept 29 in `tools/intake`)

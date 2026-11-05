@@ -20,10 +20,11 @@ The release flow remains task -> agent PR -> tests -> independent review -> huma
 The live demo can update from `main` before CI finishes, so merge and deployment require a deliberate human release decision.
 
 ## Account setup
-For any remaining account setup, check GitHub Education benefits and the account's actual verified status.
-Complete any university email/proof/location steps personally; do not fabricate
-eligibility or upload another person's proof. Check a student plan's actual
-entitlements rather than assuming it includes every paid cloud feature.
+Copilot Pro was verified active after Andrew chose the paid plan; a student-benefits application is not a remaining
+setup requirement. The included allowance was 1,500 AI credits, extra usage was off and the additional-usage budget
+was $0 at setup. Repository access for the cloud agent was restricted to Project-M-A. Partner-agent toggles and
+automatic Agent Merge were off. Do not infer collaborator access or independent automatic review from this.
+For future plan changes, verify actual entitlements and obtain authorization before buying services or expanding access.
 
 Stay within the authorized account allowance. Do not upgrade a plan or enable paid overages to fill a missing feature.
 The verified automation limits below are AI-credit limits, not elapsed-time limits.

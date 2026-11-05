@@ -29,6 +29,19 @@ See [AGENT_WORKFLOW.md](AGENT_WORKFLOW.md) for the observed native configuration
 does not itself update the saved native automation, and a manual success does not prove future scheduled runs succeeded.
 Real SMTP delivery, staging/real-client storage, protected off-site backups, restore proof, agreements and launch approval remain open.
 
+## Concurrent backup work
+
+Claude has opened [PR #9](https://github.com/andrewswann130-glitch/Project-M-A/pull/9), `offsite-backups`, head `70e95f42`
+at the review check. It adds encrypted off-site backups and launch-health checks, but is not in this review base.
+Do not recreate it. Its Linux run [42098797340](https://github.com/andrewswann130-glitch/Project-M-A/actions/runs/42098797340)
+reported 386 passed, 2 failed and 4 skipped. Both failures are positive deployment tests using Linux temporary
+folders while leaving the production temporary-storage roots in their fixture configuration. The test-only
+correction is [PR #14](https://github.com/andrewswann130-glitch/Project-M-A/pull/14), targeting `offsite-backups`;
+its two focused tests and blocking lint passed locally. Its non-main target does not trigger the main-only PR workflow,
+so Linux verification is still needed after human-approved integration. The production storage guard remains intact. This result is
+not evidence that a real backup provider failed. Real-provider upload and demonstrated restoration remain
+unverified. Resolve any shared documentation edits with this PR during integration, preserving both sets of work.
+
 ## Earlier release observations (recorded 2026-11-05)
 
 The rows below preserve the earlier release handoff. Service settings, URLs and live commits are observations from that check,
