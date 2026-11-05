@@ -1,11 +1,37 @@
 # Client-readiness handoff
 
-**Status: not client-ready.** Everything below was checked with synthetic data on a Windows laptop. No real email has been sent, and
-no staging or real-client server exists. On 2026-11-05, at Andrew's instruction, this work was merged to `main`, which also updates the
-public demo. The demo stays closed to real accounts and real uploads. Tieout can't be called client-ready until the launch checklist
-at the end has been done on the real environment.
+**Status: not client-ready.** The public demo runs in the cloud. No real email has been sent, and no staging or real-client server
+exists. Real accounts and real uploads stay closed until the launch checklist at the end has been done on a real environment.
 
-Branch `client-ready`, 18 commits ahead of `origin/main` (`8548d9a`, confirmed by fetch on 2026-11-05), 0 behind. Tested code: `825c46a`.
+## Current state (2026-11-05)
+
+| Where | State |
+|---|---|
+| GitHub `main` | Everything below is merged. Direct push `2d14735`, then PR #4 (`83ec53a`), then PR #2 |
+| Tested in the cloud | GitHub Actions run 24 at `0f09548`, Linux, Python 3.13, required browser checks: 328 passed, 0 failed, 4 skipped |
+| Live demo | https://tieout-app.onrender.com, service `tieout-app`, free plan. `/healthz` names the running commit |
+| Old demo address | https://tieout-iuz6.onrender.com, service renamed `tieout-site`, still running. Retire it once nobody uses the old link |
+| Third service | `tieout` (https://tieout-j02q.onrender.com): latest deploy failed because its `DATABASE_URL` is invalid. It looks like an old duplicate; a person decides whether to delete it |
+| Runtime data | Demo data: temporary and rebuilt at each start, by design. Inquiries: Neon Postgres, using the `DATABASE_URL` copied to `tieout-app` |
+| Persistent disk, off-site backups, mail provider | **None exist.** They need spending and provider decisions |
+| AI coding agents in the cloud | **None verified.** GitHub shows no Copilot cloud access on this account. GitHub Actions and Render run tests and hosting, not an AI agent |
+
+**How this release happened, plainly:** `2d14735` went to `main` and to the live demo before GitHub's tests ran on it, and those tests then failed
+on phone layouts on Linux (run 19). No backup was taken first; the demo rebuilds its data at each start and the inquiry code didn't change.
+The layout problems were fixed through PR #4 before anything else merged.
+
+**Render's deploy gate can't be relied on.** `tieout-site` is set to "After CI Checks Pass", but Render's history shows Auto-Deploy on `3ba61a2`
+and `8573116`, whose GitHub runs failed, and on `2d14735` while its run was still going. A Blueprint-triggered deploy also ran for `2d14735`. Why isn't
+established. `tieout-app` is set to "On Commit" and isn't Blueprint-managed, so `render.yaml` doesn't configure it. `main` has no branch protection.
+
+**Phone failures on Linux, cause established:** a button that wouldn't wrap on Templates pages, and a long file name in the owner's activity table on `/portal`.
+Linux's fallback font is wider, so the laptop didn't show either until the test forced a wide font. Earlier failures below stay as recorded.
+
+**Laptop-only files (nothing here is required to run the site; don't delete until the checks at the end are done):** `BUS3221_Oct6_Build_Note_Swann.docx`
+(not on GitHub; keep or back up); `intake/intake.db` (4 rooms, all named SYNTHETIC); `evidence/evidence.db` (11 rows; `evidence/evidence.csv` has the same count, contents not compared)
+and one saved page in `evidence/sources/`; `test-artifacts/`; `.venv/`.
+
+Branch history: `client-ready` reached `2d14735` on `main`; earlier local branches are all contained in `main`. Tested code for the laptop runs below: `825c46a`.
 
 Setup and procedures: [runbook-real-client.md](runbook-real-client.md). Where each record lives: [records-architecture.md](records-architecture.md).
 
@@ -88,7 +114,7 @@ Run on disposable synthetic copies, with a database built by the real older code
 - **Unsafe path, tested on a copy:** older code on an upgraded database lets a password alone past two-step sign-in, and rewrites the schema label to 5. **Never do this.** The current code refuses a newer database; older code can't.
 - **Backup:** a restored copy runs and serves files after the originals are destroyed. A file that vanishes or changes mid-backup stops it with nothing saved; a newer file with no record does no harm. Restore refuses to overwrite. Concurrency was simulated by changing files during the copy step, not with live traffic.
 
-## Integration plan (written before the merge to `main`; GitHub Actions had not run on this code at that point)
+## Integration plan (historical: written before the merge, and since carried out)
 
 1. `client-ready` contains everything: Luke's Templates work (`2709631`, authorship intact), the fixes (`d2d0df2`), the integration merge (`a2aa513`), the photo redesign (`8fd42e4`), PR #3 through `78ed18c`, and this work.
 2. Push `client-ready` as a branch so GitHub's Linux CI runs. Pushing a branch shouldn't deploy anything.

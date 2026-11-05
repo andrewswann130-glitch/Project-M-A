@@ -1,0 +1,40 @@
+name: Scoped development task
+description: Define an evidence-backed task for a human or coding agent.
+body:
+  - type: textarea
+    id: observed
+    attributes:
+      label: Current behavior and evidence
+      description: Include relevant paths, a reproduction, and actual observations.
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: Desired behavior and scope
+      description: Identify the audience, included work, and boundaries.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria and validation
+      description: Checkable outcomes and meaningful synthetic tests.
+    validations:
+      required: true
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies and approach
+      description: Related issues, approval prerequisites, and proposed approach.
+  - type: checkboxes
+    id: boundaries
+    attributes:
+      label: Agent boundaries
+      options:
+        - label: Use a separate branch and PR; no merge or deployment without human approval.
+          required: true
+        - label: Use synthetic fixtures; do not access real seller records or invent evidence.
+          required: true
+        - label: Authentication, access, migration, financial and infrastructure changes need explicit scope approval.
+          required: true
