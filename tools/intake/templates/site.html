@@ -22,6 +22,7 @@
     <a href="{{ home }}#how">How it works</a>
     {% if ex is defined and ex %}<a href="{{ home }}#exa">Exhibit A</a>{% endif %}
     <a href="{{ home }}#pricing">Pricing</a>
+    <a href="{{ url_for('sample_report') }}">Sample report</a>
     {% if me and me.is_authenticated %}
       <a class="push" href="{{ url_for('portal_home') if me.is_owner else url_for('home') }}">{{ 'Your portal' if me.is_owner else 'Data rooms' }}</a>
       <form method="post" action="{{ url_for('logout') }}"><button class="out small">Sign out</button></form>

@@ -26,7 +26,7 @@ from pathlib import Path
 from flask_login import current_user, login_user, logout_user
 
 from . import (ai_assist, analysis, assets, auth, briefing, config, demo, economics, exhibit, inquiries, notify, pipeline,
-               portal, portal_db, report, requests_owner, scorecard, staff_portal, store, tieout)
+               portal, portal_db, report, requests_owner, sample, scorecard, staff_portal, store, tieout)
 from .auth import access
 from .classify import DOC_TYPES
 from .valuation import INDUSTRY_CHOICES, TIEOUT_FEE
@@ -855,6 +855,26 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
     @access("public")
     def landing():
         return render_landing({}, None)
+
+    # The public sample report. No parameters: it can only ever be the synthetic practice company (sample.py).
+    def sample_or_404():
+        try:
+            return sample.get()
+        except Exception:
+            app.logger.exception("Sample report could not be built")
+            abort(404)
+
+    @app.get("/sample-report")
+    @access("public")
+    def sample_report():
+        return render_template("sample_report.html", s=sample_or_404())
+
+    @app.get("/sample-report.docx")
+    @access("public")
+    def sample_report_docx():
+        return Response(sample_or_404()["docx"],
+                        mimetype="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                        headers={"Content-Disposition": 'attachment; filename="SYNTHETIC_Sample_Sell_Ready_Report.docx"'})
 
     @app.post("/request")
     @access("public")

@@ -79,6 +79,7 @@
           {% for b in ex.bank %}<p>FY{{ b.year }} bank deposits, {{ b.months }} months on file: ${{ '{:,.0f}'.format(b.deposits) }},
             {{ '{:+.1%}'.format(b.pct) }} against reported revenue for the same months, {{ 'within' if b.ok else 'outside' }} our ±15% range.</p>{% endfor %}
           <p>In the demo data room each figure links to the document it was read from (section 3, Financial tie-out).</p>
+          <p><a href="{{ url_for('sample_report') }}">See the full sample report for this company</a>, with add-backs, issues and next actions. No sign-in needed.</p>
         </div>
       </div>
       {% if bad %}
@@ -111,6 +112,7 @@
       <li><span class="no">3.5</span><h3>Blind buyer summary</h3><p>A short summary a broker can send to buyers, with names removed. Nothing goes out
         until you approve it.</p></li>
     </ol>
+    <p class="after-list"><a href="{{ url_for('sample_report') }}">See what this looks like in a sample report</a> built on a made-up company.</p>
   </div>
 </section>
 

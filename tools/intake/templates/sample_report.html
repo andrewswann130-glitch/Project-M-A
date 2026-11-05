@@ -1,0 +1,99 @@
+{% extends "site.html" %}
+{% block title %}Sample report (SYNTHETIC) · Tieout{% endblock %}
+{#- Everything here comes from sample.py: the synthetic practice company run through the real pipeline. -#}
+{% macro money(v) %}{{ '${:,.0f}'.format(v) if v is not none else 'No amount yet' }}{% endmacro %}
+{% macro label(n, text) %}<div class="sec-label"><span class="no">{{ n }}</span>{{ text }}</div>{% endmacro %}
+{% block body %}
+<section class="hero sample-hero" aria-labelledby="s-h">
+  <div class="wrap">
+    <div class="exhibit-tab">Sample report <span class="synthetic-mark">Synthetic</span></div>
+    <h1 id="s-h">What you'd receive, shown on <em>a made-up company.</em></h1>
+    <p class="lede"><strong>{{ s.client_name }} is fictitious.</strong> Its documents were written for practice and run through the same
+      steps as a real engagement. Nothing here describes an actual customer or result.</p>
+    <div class="cta">
+      <a class="btn" href="{{ url_for('landing') }}#request">Request a readiness check</a>
+      <a class="demo-link" href="{{ url_for('sample_report_docx') }}">Download this sample (Word)</a>
+    </div>
+    <p class="cta-note">Records as of {{ s.as_of.strftime('%B %d, %Y').replace(' 0', ' ') }}. Source names identify the document a
+      figure came from, and quoted text is what was read from it. There are no page references.</p>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="s1">
+  <div class="wrap">
+    {{ label(1, 'The business') }}
+    <h2 id="s1" class="statement">{{ s.overview }}</h2>
+  </div>
+</section>
+
+<section class="sec tint" aria-labelledby="s2">
+  <div class="wrap">
+    {{ label(2, 'Revenue tie-out and discrepancies') }}
+    <h2 id="s2" class="statement">Each year's revenue, against the tax return.</h2>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Revenue tie-out"><table class="ledger on-tint">
+      <thead><tr><th scope="col">Fiscal year</th><th scope="col">Source file</th><th scope="col" class="r">Revenue per P&amp;L</th>
+        <th scope="col" class="r">Per tax return</th><th scope="col" class="r">Difference</th><th scope="col">Result</th></tr></thead>
+      <tbody>
+      {% for r in s.rows %}
+      <tr class="{{ r.cls }}"><td class="fy">FY{{ r.year }}</td><td class="file">{{ r.source }}</td>
+        <td class="r" data-label="Revenue per P&amp;L">{{ '{:,.0f}'.format(r.pnl) if r.pnl is not none else '—' }}</td>
+        <td class="r" data-label="Per tax return">{{ '{:,.0f}'.format(r.tax) if r.tax is not none else '—' }}</td>
+        <td class="r" data-label="Difference">{% if r.diff is not none %}{{ '({:,.0f})'.format(-r.diff) if r.diff < 0 else '{:,.0f}'.format(r.diff) }}{% else %}—{% endif %}</td>
+        <td><span class="result {{ r.cls }}">{{ r.note }}</span></td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    <div class="footnotes">
+      <p>Dollars. Parentheses mean the P&amp;L is lower than the return. “—” means there is no figure to compare, not zero.</p>
+      {% for b in s.bank %}<p>FY{{ b.year }} bank deposits, {{ b.months }} months on file: ${{ '{:,.0f}'.format(b.deposits) }},
+        {{ '{:+.1%}'.format(b.pct) }} against reported revenue for the same months, {{ 'within' if b.ok else 'outside' }} our ±15% range.</p>{% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="s3">
+  <div class="wrap">
+    {{ label(3, 'Add-backs and adjusted earnings') }}
+    <h2 id="s3" class="statement">Earnings count an add-back only with a document and a stated basis.</h2>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Adjusted earnings"><table class="ledger">
+      <thead><tr><th scope="col">Fiscal year</th><th scope="col" class="r">Net income</th><th scope="col" class="r">Counted add-backs</th><th scope="col" class="r">Adjusted earnings (SDE)</th></tr></thead>
+      <tbody>{% for y in s.sde %}<tr><td class="fy">FY{{ y.year }}</td><td class="r" data-label="Net income">{{ '{:,.0f}'.format(y.net) }}</td>
+        <td class="r" data-label="Counted add-backs">{{ '{:,.0f}'.format(y.counted) }}</td><td class="r" data-label="Adjusted earnings (SDE)">{{ '{:,.0f}'.format(y.sde) }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    <div class="two-lists">
+      <div><h3>Counted</h3>
+        <ul class="plain">{% for x in s.counted %}<li><strong>FY{{ x.year }} {{ x.label }}, {{ money(x.amount) }}</strong><br>{{ x.name }}
+          {% if x.excerpt %}<span class="evidence">{{ x.excerpt }}</span>{% endif %}</li>{% endfor %}</ul></div>
+      <div><h3>Left out, and why</h3>
+        <ul class="plain">{% for x in s.left_out %}<li><strong>FY{{ x.year }} {{ x.label }}, {{ money(x.amount) }}</strong><br>{{ x.why }}</li>{% endfor %}</ul></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec tint" aria-labelledby="s4">
+  <div class="wrap">
+    {{ label(4, 'Missing records and diligence issues') }}
+    <h2 id="s4" class="statement">What a buyer will ask about, and what to do first.</h2>
+    {% if s.missing %}<p><strong>Records still missing:</strong> {{ s.missing|join('; ') }}.</p>{% endif %}
+    <ol class="contents">
+      {% for i in s.issues %}<li><span class="no">{{ i.severity|capitalize }}</span><h3>{{ i.title }}</h3><p>{{ i.detail }} <strong>Next action:</strong> {{ i.fix }}</p></li>{% endfor %}
+    </ol>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="s5">
+  <div class="wrap">
+    {{ label(5, 'What is established, and what remains uncertain') }}
+    <h2 id="s5" class="statement">We say plainly which is which.</h2>
+    <div class="two-lists">
+      <div><h3>Established from the documents</h3><ul class="plain">{% for t in s.established %}<li>{{ t }}</li>{% endfor %}</ul></div>
+      <div><h3>Still uncertain</h3><ul class="plain">{% for t in s.uncertain %}<li>{{ t }}</li>{% endfor %}</ul></div>
+    </div>
+    <dl class="estimates">
+      <div><dt>Readiness <span class="tag">ESTIMATE</span></dt><dd>{{ s.readiness.score }} / 100, {{ s.readiness.label }}. The weights are our judgment.</dd></div>
+      {% if s.value %}<div><dt>Indicative value range <span class="tag">ESTIMATE</span></dt><dd>{{ money(s.value.low) }} to {{ money(s.value.high) }}, from published sale data applied to SYNTHETIC earnings. Not an appraisal.</dd></div>{% endif %}
+    </dl>
+    <div class="cta"><a class="btn" href="{{ url_for('landing') }}#request">Request a readiness check</a></div>
+  </div>
+</section>
+{% endblock %}

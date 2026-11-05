@@ -76,7 +76,7 @@ def readiness(a: dict) -> dict:
     serious = [i for i in a["issues"] if i.severity in ("high", "medium") and i.kind != "missing"]
     iss = (sum(i.status in ("resolved", "accepted") for i in serious) / len(serious)) if serious else 1
     parts = [("Documents received", 40, docs), ("Financials agree to returns", 20, nums),
-             ("Add-backs reviewed", 20, adds), ("Issues addressed", 20, iss)]
+             ("Add-backs decided", 20, adds), ("Issues addressed", 20, iss)]
     score = round(sum(w * v for _, w, v in parts))
     label = "Market ready" if score >= 85 else "Near ready" if score >= 65 else "In preparation"
     return {"score": score, "label": label, "parts": [(n, w, round(w * v)) for n, w, v in parts]}
