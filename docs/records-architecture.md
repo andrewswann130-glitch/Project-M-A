@@ -16,6 +16,12 @@ location for each type of record."
 | Team hours per business | `intake/intake.db` (table `time_entries`) | SQLite, gitignored | Time & economics page | CSV export → model Actuals tab |
 | Status of each diligence issue | `intake/intake.db` (table `issue_status`) | SQLite, gitignored | 5 Diligence issues | value, buyer summary, owner report |
 | Requests to the owner and their status | `intake/intake.db` (table `requests`) | SQLite, gitignored | 8 Requests to owner | email text, owner report |
+| Accounts, roles, approvals, session version, MFA state, notification choices | `intake/intake.db` (table `users`; secrets encrypted) | SQLite, gitignored | `accounts.py` | staff hub, onboarding |
+| Single-use account links and recovery codes | `intake/intake.db` (tables `account_tokens`, `recovery_codes`; hashes only) | SQLite, gitignored | `accounts.py` | none |
+| Every email and how far it got | `intake/intake.db` (table `outbox`; secure links encrypted, erased once accepted) | SQLite, gitignored | `notify.py` | staff hub, Client page |
+| Sign-in throttling | `intake/intake.db` (table `rate_events`; hashed keys, kept a day) | SQLite, gitignored | `auth.RateLimiter` | none |
+| Who has read which question | `intake/intake.db` (table `message_reads`) | SQLite, gitignored | owner portal | unread marks |
+| Onboarding progress | **not stored**: read from the records above each time | derived | `onboarding.py` | owner home, status page |
 | Fee, AI cost, hourly value used on the Time page | **read from** `finance/build_model.py` INPUTS | derived | `tools/intake/economics.py` | Time & economics |
 | Market & competitor evidence | `evidence/evidence.db` (table `evidence`) | SQLite | `tools/evidence_importer` only | `evidence/evidence.csv` |
 | Raw source snapshots | `evidence/sources/` | HTML/PDF/TXT as captured | importer | — |

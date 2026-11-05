@@ -8,3 +8,4 @@ def pytest_runtest_makereport(item, call):
     rep = outcome.get_result()
     if rep.when == "call":
         item.call_failed = rep.failed
+        item.call_error = rep.longreprtext if rep.failed else ""

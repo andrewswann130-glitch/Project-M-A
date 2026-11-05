@@ -34,7 +34,7 @@ services:
       - key: TRUSTED_PROXY_HOPS
         value: "1"                   # confirm against Render's current X-Forwarded-For behaviour (runbook)
       - key: ACCOUNTS_ENABLED
-        value: "false"               # turn on last: docs/client-launch-checklist.md
+        value: "false"               # turn on last: docs/client-ready-handoff.md
       - key: MAIL_PROVIDER
         value: smtp
       - key: SMTP_HOST
