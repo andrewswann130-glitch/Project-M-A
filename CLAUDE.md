@@ -27,12 +27,59 @@ Course requirements live in `reference/` and in the project doc `claude/bus3221-
    `python3 tools/tests/test_importer.py` with no pytest installed).
 6. When you change the evidence schema, migrate `evidence/evidence.db` and bump `SCHEMA_VERSION`.
 
-## Stack
-- Python 3.10+ for pipelines and the evidence importer
-- SQLite (`evidence/evidence.db`) as the canonical structured store; CSV exports are derived views
-- Anthropic API for extraction (`ANTHROPIC_API_KEY` in `.env`, never committed)
-- Git for version history; every milestone gets a tag (`milestone/2026-09-10`, etc.)
+## Shared engineering and release policy
 
-## Current state (2026-09-09)
-Pre-selection. Three opportunities under evaluation — see `docs/opportunities.md`.
-Selection decision is due **Sept 29** and must be defended with customer evidence and a live demand test.
+Read `AGENTS.md`, `docs/PRODUCT_VISION.md`, and
+`docs/DEVELOPMENT_ROADMAP.md` before work. These files describe the current
+product target and development sequence; do not treat planned features as
+implemented.
+
+Use a scoped issue, separate branch, tests, independent AI review, and PR.
+Human approval is mandatory before any merge, main push, or production
+deployment. Never enable auto-merge. Main changes can trigger Render.
+Authentication/data-access changes, migrations, financial calculations,
+secrets and infrastructure require explicit scope approval. Do not delete
+production data, access real seller records without specific authorization,
+or enable paid overages. Stop after two failed repairs of the same problem.
+
+Preserve Luke's and all contributors' work and attribution. AI contributions
+do not replace the syllabus requirement for each student to write substantial,
+explainable code. Do not claim a cloud agent, review, or automation ran until
+an actual session/check has been observed.
+
+## Current architecture
+
+- Flask/Jinja, plain CSS and JavaScript in `tools/intake/`; no frontend
+  framework or Node runtime requirement for the application.
+- Staff data-room/owner-portal SQLite and uploaded files are separate from
+  hosted Neon Postgres inquiry storage. Consult `docs/records-architecture.md`.
+- Financial outputs are derived through the existing pipeline and
+  `finance/build_model.py`; preserve the current pricing decisions.
+- Anthropic extraction is optional; no model calls without configured,
+  authorized credentials, and no real seller documents in agent prompts.
+- Tests are in `tools/tests/`. On Windows use
+  `.venv\Scripts\python.exe -m pytest tools/tests -q`; on Linux/cloud use
+  `python -m pytest tools/tests -q` in the prepared environment.
+- Preserve failing reproductions and meaningful regression coverage. Report
+  actual commands, results, skips and unavailable browser checks. Do not
+  weaken tests to pass.
+
+## Current scope
+
+The product has a public service site, private staff rooms, an owner portal,
+and clearly synthetic practice material. The checked-in public deployment is
+demo-only, and notifications are currently outbox-only; verify current code
+before assuming those gaps still exist.
+
+The new marketplace assignment starts with issue #1's analysis-only report.
+Do not assume private businesses are public listings or automatically publish
+seller records. Implementation waits for the audit and human scope gate.
+
+The first recurring development review reads code/roadmap/CI and creates
+evidence-backed issues only. It may not implement, auto-assign, merge, or
+deploy. The canonical prompt and setup checklist are in
+`.github/prompts/tieout-daily-development-review.md` and
+`docs/AGENT_WORKFLOW.md`.
+
+Historical course materials remain in `reference/` and existing project docs;
+the old pre-selection state is not the current product status.
