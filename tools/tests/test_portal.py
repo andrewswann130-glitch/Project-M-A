@@ -182,7 +182,8 @@ def test_2_a_route_without_a_declaration_is_refused_and_caught():
 
 def _owner_pages(w, client):
     pages = ["/portal", "/portal/documents", "/portal/upload", "/portal/questions", "/portal/about", "/portal/expenses",
-             "/portal/reports"]
+             "/portal/reports", "/portal/templates", "/portal/templates/customer_revenue", "/portal/templates/payroll",
+             "/portal/templates/personal_expenses", "/portal/templates/debt_equipment"]
     pages += [f"/portal/questions/{r['id']}" for r in portal_db.sent_requests(w["conn"], w["a"]["id"])]
     pages += [f"/portal/files/{f['id']}/history" for f in portal_db.files(w["conn"], w["a"]["id"])[:5]]
     out = {p: client.get(p) for p in pages}
@@ -435,10 +436,246 @@ def test_11_sign_out_is_visible_everywhere_you_are_signed_in():
           "signed in as <b>Demo Staff</b>" in pages["sign-in page (staff)"].get_data(as_text=True))
 
 
+# ---------------------------------------------------------------------------
+# 12-18. Templates tab: on-page tables and their Excel versions (owner_templates.py)
+# ---------------------------------------------------------------------------
+
+def _xlsx(client, kind):
+    from openpyxl import load_workbook
+    return load_workbook(io.BytesIO(client.get(f"/portal/templates/{kind}/blank.xlsx").data))
+
+
+def _saved(wb) -> bytes:
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def _sent(conn, cid, name):
+    return [f for f in portal_db.files(conn, cid, include_inactive=True) if f["original_name"] == name]
+
+
+def test_12_templates_tab_and_blank_excel():
+    from intake import owner_templates, uploads
+    w = world()
+    o = w["owner_a"]
+    ts = owner_templates.all_templates()
+    check("12a. the portal has a Templates tab", 'href="/portal/templates"' in o.get("/portal").get_data(as_text=True))
+    lst = o.get("/portal/templates").get_data(as_text=True)
+    check("12b. it lists the four templates, none started yet",
+          all(t.title in lst for t in ts.values()) and lst.count("Not started") == 4)
+    bad = []
+    for k in ts:
+        r = o.get(f"/portal/templates/{k}")
+        page = r.get_data(as_text=True)
+        if not (r.status_code == 200 and 'class="sheet"' in page and f"/portal/templates/{k}/blank.xlsx" in page
+                and f"/portal/templates/{k}/import" in page and "Send to Tieout" in page):
+            bad.append(k)
+    check("12c. each template page has its table, Send, and both Excel buttons", not bad, f"{bad}")
+    page = o.get("/portal/templates/payroll").get_data(as_text=True)
+    check("12c2. autosave posts to the form's address (found live: with buttons named 'action', form.action is the buttons, "
+          "so autosave went to /portal/templates/[object RadioNodeList])",
+          'name="action"' in page and "fetch(form.getAttribute('action')" in page and "fetch(form.action" not in page)
+    check("12d. an unknown template is a 404", o.get("/portal/templates/nope").status_code == 404)
+    r = o.get("/portal/templates/customer_revenue/blank.xlsx")
+    wb = _xlsx(o, "customer_revenue")
+    ws = wb["Customers"]
+    choices = [dv.formula1 for dv in ws.data_validations.dataValidation]
+    check("12e. the blank Excel has a start-here sheet, headings, a grey example row, drop-down choices and a hidden marker",
+          r.status_code == 200 and r.mimetype == uploads.ALLOWED[".xlsx"] and "attachment" in r.headers["Content-Disposition"]
+          and wb.sheetnames == ["Start here", "Customers", "tieout"] and ws["A1"].value == "Customer"
+          and ws["A2"].value.startswith("Example: ") and any("Repeat or contract" in (f or "") for f in choices)
+          and wb["tieout"].sheet_state == "hidden" and wb["tieout"]["A1"].value.startswith("TIEOUT TEMPLATE customer_revenue v1"),
+          f"{wb.sheetnames}")
+    debts = _xlsx(o, "debt_equipment")
+    check("12f. a template with two tables gets one sheet for each", debts.sheetnames == ["Start here", "Loans and credit", "Equipment", "tieout"])
+
+
+def test_13_excel_round_trip_fills_the_table_without_sending():
+    from intake import owner_templates
+    w = world()
+    o, conn, b = w["owner_b"], w["conn"], w["b"]
+    y = owner_templates.get("customer_revenue").years
+    wb = _xlsx(o, "customer_revenue")
+    ws = wb["Customers"]
+    ws.append(["SYNTHETIC Riverside HOA", "Repeat or contract", 78000, 81500, 84000])
+    ws.append(["SYNTHETIC Smith residence", "one-time", None, "12k", "$9,500"])
+    files_before = len(portal_db.files(conn, b["id"], include_inactive=True))
+    r = o.post("/portal/templates/customer_revenue/import", data={"file": (io.BytesIO(_saved(wb)), "my customers.xlsx")},
+               content_type="multipart/form-data", follow_redirects=True)
+    rows = portal_db.template_draft(conn, b["id"], "customer_revenue")["data"]["customers"]
+    check("13a. importing skips the example row and keeps both rows as typed, including '12k' and '$9,500'",
+          [x["customer"] for x in rows] == ["SYNTHETIC Riverside HOA", "SYNTHETIC Smith residence"]
+          and rows[1][f"rev_{y[1]}"] == "12k" and rows[1][f"rev_{y[2]}"] == "$9,500", f"{rows}")
+    page = r.get_data(as_text=True)
+    check("13b. the rows show in the on-page table with totals ('12k' counts as 12,000), and nothing was sent yet",
+          "We read 2 rows" in page and 'value="SYNTHETIC Riverside HOA"' in page and "$93,500" in page
+          and len(portal_db.files(conn, b["id"], include_inactive=True)) == files_before)
+    wrong = o.post("/portal/templates/customer_revenue/import",
+                   data={"file": (io.BytesIO(_saved(_xlsx(o, "payroll"))), "payroll.xlsx")},
+                   content_type="multipart/form-data", follow_redirects=True).get_data(as_text=True)
+    from openpyxl import Workbook
+    other = Workbook()
+    other.active.append(["Customer", "Revenue"])
+    plain = o.post("/portal/templates/customer_revenue/import", data={"file": (io.BytesIO(_saved(other)), "mine.xlsx")},
+                   content_type="multipart/form-data", follow_redirects=True).get_data(as_text=True)
+    still = portal_db.template_draft(conn, b["id"], "customer_revenue")["data"]["customers"]
+    check("13c. another template's file, or any other spreadsheet, is refused with a plain reason, and the table is kept",
+          "“Payroll by role” template" in wrong and "one of our templates" in plain and len(still) == 2)
+
+
+def test_14_sending_a_template_makes_a_classified_document_on_the_checklist():
+    from intake import owner_templates, uploads
+    w = world()
+    o, conn, b = w["owner_b"], w["conn"], w["b"]
+    t = owner_templates.get("customer_revenue")
+    y = t.years
+    form = {"customers.0.customer": "SYNTHETIC Riverside HOA", "customers.0.kind": "Repeat or contract",
+            f"customers.0.rev_{y[2]}": "84,000", "customers.1.customer": '=HYPERLINK("http://x")', f"customers.1.rev_{y[2]}": "1k",
+            "customers.7.customer": "", "action": "send"}
+    o.post("/portal/templates/customer_revenue", data=form)
+    sent = _sent(conn, b["id"], t.filename)
+    f = sent[0] if sent else {}
+    doc = store.document(conn, f.get("document_id") or 0) or {}
+    item = portal_db.checklist_item(conn, f.get("item_id") or 0) or {}
+    check("14a. sending makes one document, read with certainty as revenue by customer for the three years",
+          len(sent) == 1 and doc.get("doc_type") == "customer_list" and doc.get("confidence") == "high"
+          and doc.get("years") == list(y) and not doc.get("needs_human"), f"{doc.get('doc_type')} {doc.get('years')}")
+    check("14b. it's filed under the checklist's customer list item, which now reads 'Sent, we're checking it'",
+          "customer list" in item.get("label", "").lower() and item.get("status") == "uploaded", f"{item}")
+    body = (uploads.read_bytes(f.get("stored_path")) or b"").decode("utf-8")
+    check("14c. the file is labeled SYNTHETIC in a synthetic room, starts with the marker, and text that looks like a "
+          "formula is kept as plain text", body.startswith("SYNTHETIC") and f"TIEOUT TEMPLATE customer_revenue v1 years {y[0]}" in body
+          and "'=HYPERLINK" in body and "Total,,0,0,85000" in body, body[:400])
+    again = o.post("/portal/templates/customer_revenue", data=form, follow_redirects=True).get_data(as_text=True)
+    check("14d. sending the same rows again the same day doesn't add a second copy",
+          "Nothing has changed" in again and len(_sent(conn, b["id"], t.filename)) == 1)
+    o.post("/portal/templates/customer_revenue", data=dict(form, **{f"customers.0.rev_{y[2]}": "85,000"}))
+    versions = _sent(conn, b["id"], t.filename)
+    live = [x for x in versions if not x["superseded_at"]]
+    check("14e. sending a changed table replaces the earlier file as version 2, and the first is kept as an earlier version",
+          len(versions) == 2 and len(live) == 1 and live[0]["version"] == 2 and live[0]["replaces_id"] == f.get("id"))
+    check("14f. the Templates list shows it as sent", "Sent " in o.get("/portal/templates").get_data(as_text=True))
+    docs = o.get("/portal/documents").get_data(as_text=True)
+    check("14g. the Documents tab offers the table for items it can fill", "/portal/templates/payroll" in docs)
+
+
+def test_15_payroll_and_debts_are_recognized_and_filed():
+    from intake import classify, owner_templates, uploads
+    from intake.web import FOLDERS
+    w = world()
+    o, conn, b = w["owner_b"], w["conn"], w["b"]
+    pay, debt = owner_templates.get("payroll"), owner_templates.get("debt_equipment")
+    o.post("/portal/templates/payroll", data={"people.0.role": "Crew lead", "people.0.status": "full-time",
+                                              "people.0.pay_rate": "24.50", "people.0.hours": "2,210",
+                                              "people.0.gross": "54145", "action": "send"})
+    o.post("/portal/templates/debt_equipment", data={"loans.0.lender": "Example Community Bank", "loans.0.balance": "48,200",
+                                                     "loans.0.ends": "June 2028", "equipment.0.item": "2022 Ford F-250",
+                                                     "equipment.0.value": "38k", "action": "send"})
+    p = (_sent(conn, b["id"], pay.filename) or [{}])[0]
+    d = (_sent(conn, b["id"], debt.filename) or [{}])[0]
+    pdoc, ddoc = store.document(conn, p.get("document_id") or 0) or {}, store.document(conn, d.get("document_id") or 0) or {}
+    check("15a. payroll is read as payroll for last year and filed under the payroll item",
+          pdoc.get("doc_type") == "payroll" and pdoc.get("years") == list(pay.years)
+          and "payroll" in (portal_db.checklist_item(conn, p.get("item_id") or 0) or {}).get("label", "").lower())
+    body = (uploads.read_bytes(d.get("stored_path")) or b"").decode("utf-8")
+    check("15b. debts and equipment is read as a debt schedule, filed with the financial statements, with both tables "
+          "and the month written as 2028-06", ddoc.get("doc_type") == "debt_schedule" and "debt_schedule" in FOLDERS[0][2]
+          and "Loans and credit" in body and "Equipment" in body and "2028-06" in body and "38000" in body
+          and (portal_db.checklist_item(conn, d.get("item_id") or 0) or {}).get("label") == "Debt schedule", body[:300])
+    fake = classify.classify("notes.csv", "TIEOUT TEMPLATE something_else v1\nhello there, nothing to see")
+    loose = classify.classify("notes.txt", "We talked about TIEOUT TEMPLATE payroll v1 on the phone.")
+    check("15c. only a real marker line for a known template counts; anything else is classified the usual way",
+          fake.doc_type == "other" and not (loose.doc_type == "payroll" and loose.confidence == "high"))
+
+
+def test_16_personal_expenses_table_becomes_add_backs():
+    from intake import owner_templates
+    w = world()
+    o, conn, b = w["owner_b"], w["conn"], w["b"]
+    y = owner_templates.last_full_year()
+    form = {"expenses.0.label": "Owner's truck, personal use", "expenses.0.year": str(y), "expenses.0.amount": "$6,400",
+            "expenses.0.why": "Family trips", "expenses.1.label": "Phone for spouse", "expenses.1.year": str(y),
+            "expenses.1.amount": "1.2k", "action": "send"}
+    r = o.post("/portal/templates/personal_expenses", data=form, follow_redirects=True)
+    adj = [x for x in store.adjustments(conn, b["id"]) if x["kind"] == "owner"]
+    check("16a. each row becomes an owner-proposed add-back, with '$6,400' and '1.2k' read as 6,400 and 1,200",
+          {("Owner's truck, personal use", 6400.0), ("Phone for spouse", 1200.0)} <= {(x["label"], x["amount"]) for x in adj},
+          f"{[(x['label'], x['amount']) for x in adj]}")
+    page = r.get_data(as_text=True)
+    check("16b. the owner lands on Personal expenses and sees them under review, with their explanation",
+          "Phone for spouse" in page and "Family trips" in page and "Submitted, under review" in page)
+    check("16c. the table is emptied once sent, so each add-back has one home",
+          owner_templates.row_count(portal_db.template_draft(conn, b["id"], "personal_expenses")["data"]) == 0)
+    again = o.post("/portal/templates/personal_expenses", data=form, follow_redirects=True).get_data(as_text=True)
+    check("16d. sending the same expense for the same year again doesn't add it twice",
+          len([x for x in store.adjustments(conn, b["id"]) if x["kind"] == "owner"]) == len(adj) and "already on your list" in again)
+
+
+def test_17_problems_are_shown_and_nothing_is_sent():
+    w = world()
+    o, conn, b = w["owner_b"], w["conn"], w["b"]
+    n_adj = len(store.adjustments(conn, b["id"]))
+    r = o.post("/portal/templates/personal_expenses", data={"expenses.0.label": "", "expenses.0.year": "last year",
+                                                            "expenses.0.amount": "lots", "action": "send"})
+    page = r.get_data(as_text=True)
+    check("17a. a row with problems isn't sent: each problem is named in plain words, in a list and next to its cell",
+          r.status_code == 422 and "Please fix 3 things" in page and "type a four-digit year" in page
+          and "Type a dollar amount" in page and 'aria-invalid="true"' in page and len(store.adjustments(conn, b["id"])) == n_adj)
+    from intake import owner_templates
+    kept = portal_db.template_draft(conn, b["id"], "personal_expenses")["data"]
+    check("17b. what they typed is kept, so nothing is lost", owner_templates.row_count(kept) == 1 and kept["expenses"][0]["amount"] == "lots")
+    empty = o.post("/portal/templates/payroll", data={"people.0.role": "", "action": "send"}, follow_redirects=True)
+    check("17c. sending an empty table asks for a row", "Add at least one row" in empty.get_data(as_text=True))
+    # A real room of its own: room C gets its NDA in test 5.
+    d = store.add_client(conn, "Brightline Plumbing LLC", "setup")
+    portal_db.create_user(conn, "ownerd@example.com", "Owner D", "owner", auth.hash_password(PW), client_id=d)
+    od = _client(w["app"], "ownerd@example.com")
+    c_page = od.get("/portal/templates/customer_revenue").get_data(as_text=True)
+    od.post("/portal/templates/customer_revenue", data={"customers.0.customer": "Acme", "action": "send"})
+    check("17d. before the NDA, a template that becomes a document can't be filled in or sent (the blank Excel can still "
+          "be downloaded); personal expenses can, like the Personal expenses form",
+          "Not quite yet" in c_page and 'id="sheet"' not in c_page and not portal_db.files(conn, d, include_inactive=True)
+          and not portal_db.template_draft(conn, d, "customer_revenue")
+          and od.get("/portal/templates/customer_revenue/blank.xlsx").status_code == 200
+          and 'id="sheet"' in od.get("/portal/templates/personal_expenses").get_data(as_text=True))
+    staff, uid = w["staff"], w["a"]["uid"]
+    staff.post(f"/demo/c/{uid}/view-as-client")
+    seen = staff.get("/portal/templates/payroll").status_code
+    blocked = staff.post("/portal/templates/payroll", data={"people.0.role": "x", "action": "save"}).status_code
+    staff.post("/demo/view-as/exit")
+    check("17e. staff viewing as the client can see a template but not save or send it", seen == 200 and blocked == 403)
+
+
+def test_18_values_owners_type_are_read_forgivingly():
+    from intake.owner_templates import Bad, parse_money, parse_month, parse_year
+    money = {"$84,000": 84000, "84000": 84000, "84k": 84000, "1.2M": 1200000, "(500)": -500, "24.50": 24.5}
+    months = {"2028-06": "2028-06", "6/2028": "2028-06", "06/28": "2028-06", "June 2028": "2028-06", "jun '28": "2028-06"}
+    wrong = []
+    for s, v in money.items():
+        if parse_money(s) != v:
+            wrong.append(s)
+    for s, v in months.items():
+        if parse_month(s) != v:
+            wrong.append(s)
+    refused = 0
+    for f, s in ((parse_money, "lots"), (parse_month, "13/2028"), (parse_month, "soon"), (parse_year, "24"), (parse_year, "last year")):
+        try:
+            f(s)
+        except Bad:
+            refused += 1
+    check("18a. money and months are read the many ways people type them", not wrong, f"{wrong}")
+    check("18b. things that can't be read are refused, not guessed", refused == 5, refused)
+
+
 ALL = [test_1_permission_matrix, test_2_a_route_without_a_declaration_is_refused_and_caught,
        test_3_owner_pages_leak_nothing_internal, test_4_release_unrelease, test_5_uploads, test_6_invites,
        test_7_login_rate_limit_and_cookie_flags, test_8_csrf_required_on_every_form, test_9_view_as_client,
-       test_10_create_staff_command, test_11_sign_out_is_visible_everywhere_you_are_signed_in]
+       test_10_create_staff_command, test_11_sign_out_is_visible_everywhere_you_are_signed_in,
+       test_12_templates_tab_and_blank_excel, test_13_excel_round_trip_fills_the_table_without_sending,
+       test_14_sending_a_template_makes_a_classified_document_on_the_checklist,
+       test_15_payroll_and_debts_are_recognized_and_filed, test_16_personal_expenses_table_becomes_add_backs,
+       test_17_problems_are_shown_and_nothing_is_sent, test_18_values_owners_type_are_read_forgivingly]
 
 if __name__ == "__main__":
     print("Client portal - tests\n")

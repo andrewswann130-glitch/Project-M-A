@@ -10,6 +10,7 @@ and portal.py turns them into owner-safe dicts (separate serializers, by design)
 from __future__ import annotations
 
 import hashlib
+import json
 import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -129,6 +130,20 @@ CREATE TABLE IF NOT EXISTS staff_seen (
     client_id INTEGER NOT NULL REFERENCES clients(id),
     at        TEXT NOT NULL,
     PRIMARY KEY (user_id, client_id)
+);
+
+-- What an owner has typed into a template table (owner_templates.py) and not yet changed since.
+-- A draft, not a record: once sent it becomes a document (owner_files + documents) or add-backs
+-- (adjustments), and those are the authoritative copies.
+CREATE TABLE IF NOT EXISTS template_drafts (
+    client_id    INTEGER NOT NULL REFERENCES clients(id),
+    kind         TEXT NOT NULL,                        -- owner_templates key, e.g. customer_revenue
+    data         TEXT NOT NULL,                        -- JSON {section: [{column: text as typed}]}
+    updated_by   TEXT NOT NULL,
+    updated_at   TEXT NOT NULL,
+    sent_at      TEXT,
+    sent_file_id TEXT REFERENCES owner_files(id),      -- the document the last send made
+    PRIMARY KEY (client_id, kind)
 );
 
 CREATE INDEX IF NOT EXISTS idx_files_client ON owner_files(client_id);
@@ -471,4 +486,37 @@ def seen_at(conn, user_id: int, client_id: int) -> str | None:
 def mark_seen(conn, user_id: int, client_id: int):
     conn.execute("INSERT INTO staff_seen VALUES (?,?,?) ON CONFLICT(user_id, client_id) DO UPDATE SET at=excluded.at",
                  (user_id, client_id, now()))
+    conn.commit()
+
+
+# ---------------------------------------------------------------- template drafts
+
+def template_draft(conn, client_id: int, kind: str) -> dict | None:
+    r = conn.execute("SELECT * FROM template_drafts WHERE client_id=? AND kind=?", (client_id, kind)).fetchone()
+    if not r:
+        return None
+    d = dict(r)
+    d["data"] = json.loads(d["data"])
+    return d
+
+
+def template_drafts(conn, client_id: int) -> dict[str, dict]:
+    out = {}
+    for r in conn.execute("SELECT * FROM template_drafts WHERE client_id=?", (client_id,)):
+        d = dict(r)
+        d["data"] = json.loads(d["data"])
+        out[d["kind"]] = d
+    return out
+
+
+def save_template_draft(conn, client_id: int, kind: str, data: dict, who: str):
+    conn.execute("""INSERT INTO template_drafts (client_id, kind, data, updated_by, updated_at) VALUES (?,?,?,?,?)
+                    ON CONFLICT (client_id, kind) DO UPDATE SET data=excluded.data, updated_by=excluded.updated_by,
+                    updated_at=excluded.updated_at""", (client_id, kind, json.dumps(data), who, now()))
+    conn.commit()
+
+
+def mark_template_sent(conn, client_id: int, kind: str, file_id: str | None):
+    conn.execute("UPDATE template_drafts SET sent_at=?, sent_file_id=COALESCE(?, sent_file_id) WHERE client_id=? AND kind=?",
+                 (now(), file_id, client_id, kind))
     conn.commit()
