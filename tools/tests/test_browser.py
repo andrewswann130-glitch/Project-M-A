@@ -29,7 +29,8 @@ CHANNEL = os.environ.get("TIEOUT_BROWSER_CHANNEL") or None
 WIDTHS = (1440, 1024, 768, 390)
 STAFF_PAGES = ("/overview", "", "/numbers", "/addbacks", "/issues", "/requests", "/time", "/activity", "/client",
                "/checklist", "/releases", "/about", "/summary", "/value")
-OWNER_PAGES = ("/portal", "/portal/documents", "/portal/upload", "/portal/questions", "/portal/about", "/portal/expenses", "/portal/reports")
+OWNER_PAGES = ("/portal", "/portal/documents", "/portal/upload", "/portal/questions", "/portal/about", "/portal/expenses", "/portal/reports",
+               "/portal/templates", "/portal/templates/customer_revenue", "/portal/templates/debt_equipment")
 
 # A control is unreachable when it sits past the right edge and no ancestor lets you scroll to it.
 UNREACHABLE = """() => {
