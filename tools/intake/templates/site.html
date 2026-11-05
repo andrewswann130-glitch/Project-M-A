@@ -18,10 +18,10 @@
   <button type="button" class="menu-toggle small" id="menu-toggle" aria-expanded="false" aria-controls="site-nav">Menu</button>
   <nav class="site-nav" id="site-nav" aria-label="Site">
     {% set home = url_for('landing') if request.endpoint != 'landing' else '' %}
-    <a href="{{ home }}#deliverables">What you get</a>
+    <a href="{{ home }}#deliverables">What you receive</a>
     <a href="{{ home }}#how">How it works</a>
     {% if ex is defined and ex %}<a href="{{ home }}#exa">Exhibit A</a>{% endif %}
-    <a href="{{ home }}#pricing">Pricing</a>
+    <a href="{{ home }}#pricing">Fees</a>
     <a href="{{ url_for('sample_report') }}">Sample report</a>
     {% if me and me.is_authenticated %}
       <a class="push" href="{{ url_for('portal_home') if me.is_owner else url_for('home') }}">{{ 'Your portal' if me.is_owner else 'Data rooms' }}</a>

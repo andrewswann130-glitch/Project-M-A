@@ -6,7 +6,7 @@
   paper page is fine. If you send the same file twice, we keep one copy.</p>
 
 {% if blocked %}
-<div class="card" style="border-left:4px solid var(--brass)"><b>Not quite yet.</b><p style="margin:6px 0 0">{{ blocked }}</p>
+<div class="card attn"><b>Not quite yet.</b><p style="margin:6px 0 0">{{ blocked }}</p>
   <p class="muted" style="margin:10px 0 0">Questions? <a href="mailto:{{ contact.email }}">{{ contact.email }}</a></p></div>
 {% else %}
 <form method="post" action="{{ url_for('portal_upload_post') }}" enctype="multipart/form-data" id="up">

@@ -21,6 +21,7 @@
   <form method="post" action="{{ url_for('exit_view_as') }}"><button>Back to the data room</button></form></div>{% endif %}
 <nav class="tabs" aria-label="Portal sections"><div class="in">
   {% for ep, key, label in (('portal_home', ('home',), 'Home'), ('portal_documents', ('documents', 'upload'), 'Documents'),
+                            ('portal_templates', ('templates', 'template'), 'Templates'),
                             ('portal_questions', ('questions', 'question'), 'Questions'), ('portal_about', ('about',), 'About your business'),
                             ('portal_addbacks', ('addbacks',), 'Personal expenses'), ('portal_reports', ('reports',), 'Reports')) %}
   <a href="{{ url_for(ep) }}" {{ 'aria-current="page"'|safe if active in key }}>{{ label }}

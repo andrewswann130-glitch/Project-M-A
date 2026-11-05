@@ -59,7 +59,7 @@ ROOM_PAGES = [("client_admin", "Client portal"), ("checklist_admin", "Owner chec
 # Pages outside the numbered index: (endpoint, title) for breadcrumbs and headings
 OTHER_PAGES = {"overview": "Overview", "search": "Search"}
 # Folders under 2 Documents: (index, name, document types that go in it)
-FOLDERS = [("2.1", "Financial statements", ("pnl", "balance_sheet")), ("2.2", "Tax returns", ("tax_return",)),
+FOLDERS = [("2.1", "Financial statements", ("pnl", "balance_sheet", "debt_schedule")), ("2.2", "Tax returns", ("tax_return",)),
            ("2.3", "Bank statements", ("bank_statement",)), ("2.4", "Customers", ("customer_list",)),
            ("2.5", "Payroll & HR", ("payroll",)), ("2.6", "Real estate", ("lease",)),
            ("2.7", "Material contracts", ("contract",)), ("2.8", "Needs review", ("other",))]
@@ -893,7 +893,7 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
                'font-weight="700" fill="#fff">T</text>'
                '<rect x="8" y="58" width="48" height="3" fill="#a8822f"/></svg>')
 
-    assets.register(app)        # the five allow-listed CSS/JS files (assets.py); nothing else on disk is served
+    assets.register(app)        # the allow-listed CSS, JS and image files (assets.py); nothing else on disk is served
 
     @app.get("/favicon.svg")
     @access("public")

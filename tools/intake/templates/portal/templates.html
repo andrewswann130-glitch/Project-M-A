@@ -1,0 +1,19 @@
+{% extends "portal/base.html" %}
+{% block title %}Templates{% endblock %}
+{% block body %}
+<h1>Templates</h1>
+<p class="lead">Simple tables for things most owners keep in their head, on paper, or spread across a few files.
+  Fill them in here, or download them as Excel. Rough numbers are fine, and you can save and come back.</p>
+
+<div class="card">
+  {% for c in cards %}
+  <div class="item">
+    <div><b>{{ c.title }}</b><br><span class="status {{ c.tone }}">{{ c.state }}</span>
+      <p class="muted" style="margin:var(--s2) 0 0">{{ c.short }}</p></div>
+    <a class="btn small {{ 'quiet' if c.tone == 'ok' }}" href="{{ url_for('portal_template', kind=c.key) }}">{{ {'ok': 'Open', 'wait': 'Continue'}.get(c.tone, 'Start') }}<span class="sr-only">: {{ c.title }}</span></a>
+  </div>
+  {% endfor %}
+</div>
+<p class="muted">Already have one of these in another file, like a QuickBooks report? You can send that instead on the
+  <a href="{{ url_for('portal_documents') }}">Documents</a> tab.</p>
+{% endblock %}

@@ -24,6 +24,7 @@ ASSETS = {
     "site.css": ("site.css", "text/css; charset=utf-8"),         # public pages
     "portal.css": ("portal.css", "text/css; charset=utf-8"),     # owner portal
     "app.js": ("app.js", "text/javascript; charset=utf-8"),      # staff shell, index, viewer
+    "hero-store.jpg": ("hero-store.jpg", "image/jpeg"),          # public home page photo (docs/image-sources.md)
 }
 
 
@@ -52,7 +53,7 @@ def register(app):
             abort(404)
         data, mime, version = f
         immutable = request.args.get("v") == version
-        return Response(data, mimetype=mime.split(";")[0], content_type=mime, headers={
+        return Response(data, content_type=mime, headers={
             "Cache-Control": "public, max-age=31536000, immutable" if immutable else "no-cache",
             "X-Content-Type-Options": "nosniff"})
 

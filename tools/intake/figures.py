@@ -112,7 +112,7 @@ def _table_rows(text: str) -> tuple[list[str], list[list[str]]]:
     rows = [[c.strip() for c in ln.split("|")] for ln in text.splitlines() if "|" in ln]
     for i, r in enumerate(rows):
         low = [c.lower() for c in r]
-        if any(c in ("customer", "employee", "name") for c in low):
+        if any(c in ("customer", "employee", "name", "role or job") for c in low):
             return low, rows[i + 1:]
     return [], []
 
@@ -126,7 +126,11 @@ def customers(doc: dict) -> dict:
     if not header:
         return {}
     pct_i = next((i for i, h in enumerate(header) if "%" in h), None)
-    tot_i = next((i for i, h in enumerate(header) if h in ("total", "amount", "sales", "revenue")), 1)
+    tot_i = next((i for i, h in enumerate(header) if h in ("total", "amount", "sales", "revenue")), None)
+    if tot_i is None:      # owner-portal template: a "Revenue 2025" column per year; use the latest with any figures
+        years = [i for i, h in enumerate(header) if re.fullmatch(r"revenue \d{4}", h)]
+        filled = [i for i in years if any(len(r) > i and r[i] and r[0].strip().lower() != "total" for r in rows)]
+        tot_i = (filled or years or [1])[-1]
     parsed, total = [], None
     for r in rows:
         if len(r) <= max(tot_i, pct_i or 0) or not r[0]:
@@ -158,10 +162,11 @@ def payroll(doc: dict) -> dict:
         return {}
     role_i = next((i for i, h in enumerate(header) if "role" in h or "title" in h or "position" in h), None)
     pay_i = next((i for i, h in enumerate(header) if "gross" in h), None)
+    status_i = next((i for i, h in enumerate(header) if "full-time" in h), None)
     owner, staff, seasonal = None, 0, 0
     roles = []
     for r in rows:
-        if not r or not r[0] or (pay_i is not None and len(r) <= pay_i):
+        if not r or not r[0] or (pay_i is not None and len(r) <= pay_i) or r[0].strip().lower() in ("total", "grand total"):
             continue
         role = r[role_i] if role_i is not None and len(r) > role_i else ""
         m = re.search(r"\((\d+) (?:people|employees|workers)\)", r[0])
@@ -169,6 +174,9 @@ def payroll(doc: dict) -> dict:
             seasonal += int(m.group(1))
             continue
         roles.append(role)
+        if status_i is not None and len(r) > status_i and r[status_i].strip().lower() == "seasonal":
+            seasonal += 1
+            continue
         if re.search(r"(?i)\bowner\b", role) and pay_i is not None and owner is None:
             owner = {"name": r[0], "role": role, "pay": _num(r[pay_i]), "line": " | ".join(r)}
         else:

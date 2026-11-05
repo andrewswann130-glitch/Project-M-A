@@ -24,7 +24,9 @@
   <div class="item" id="item{{ i.id }}">
     <div><b>{{ i.label }}</b><br><span class="status {{ i.tone }}">{{ i.status_words }}</span>
       {% if i.reason %}<div class="reason"><b>Why we need a new copy:</b> {{ i.reason }}</div>{% endif %}
-      {% if i.help %}<p class="muted" style="margin:var(--s2) 0 0">{{ i.help }}</p>{% endif %}</div>
+      {% if i.help %}<p class="muted" style="margin:var(--s2) 0 0">{{ i.help }}</p>{% endif %}
+      {% if i.template and i.status != 'accepted' %}<p class="muted" style="margin:var(--s2) 0 0">No file for this?
+        <a href="{{ url_for('portal_template', kind=i.template) }}">Fill in our simple table instead</a>.</p>{% endif %}</div>
     {% if i.status != 'accepted' %}<a class="btn small {{ 'quiet' if i.status in ('received', 'uploaded') }}" href="{{ url_for('portal_upload', item=i.id) }}">{{ 'Send a new copy' if i.status == 'needs_replacement' else ('Send more' if i.files else 'Send this') }}</a>{% else %}<span></span>{% endif %}
     {% if i.files %}<ul class="files">
       {% for f in i.files %}<li><span class="nm">{{ f.name }}{% if f.year %} · {{ f.year }}{% endif %}{% if f.version > 1 %} · version {{ f.version }}{% endif %}<br><span class="muted">Sent {{ f.uploaded }}</span></span>
