@@ -13,7 +13,7 @@
       <td><strong>{{ x.label }}</strong>{% if x.kind == 'owner' %} <span class="tag new" title="Proposed by the owner in the client portal">Owner-proposed</span>{% endif %}</td>
       <td class="num">{% if x.amount is none %}<span class="muted">TBD</span>{% else %}{{ x.amount|money }}{% endif %}</td>
       <td class="muted" style="max-width:260px">{{ x.reason }}</td>
-      <td class="addback-source">{{ x.source }}</td>
+      <td class="addback-source"><span class="evidence">{{ x.source }}</span></td>
       <td>
         {% if x.status == 'proposed' %}
         <form method="post" action="{{ url_for('decide', cid=c.id, aid=x.id) }}" class="decide">

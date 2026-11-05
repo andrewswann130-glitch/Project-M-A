@@ -2,68 +2,77 @@
 {% block title %}Time & economics · {{ c.name }}{% endblock %}
 {% block room %}
 {% set t = a.time %}
-<div class="box stats">
+<div class="stats">
   <div class="stat">{{ '%.1f'|format(t.hours) }}<small>Hours logged</small></div>
   <div class="stat">{{ t.limit }}<small>Hours budget</small></div>
-  <div class="stat">{{ t.contribution|money }}<small>Contribution</small></div>
-  <div class="stat">{{ t.effective_rate|money if t.effective_rate else '-' }}<small>Per hour</small></div>
+  <div class="stat">{% if t.effective_rate %}{{ t.effective_rate|money }}{% else %}<span class="pending">Not yet available</span>{% endif %}<small>Per hour, once time is logged</small></div>
 </div>
 
-<div class="grid" style="align-items:start">
-  <div class="box">
-    <h2>Log time</h2>
+<div class="grid" style="align-items:start;margin-bottom:var(--s4)">
+  <section class="panel" aria-labelledby="log-h">
+    <header><h2 id="log-h" style="margin:0">Log time</h2></header>
     <form method="post">
       <div class="row">
-        <select name="task" aria-label="Task" style="flex:1">{% for x in tasks %}<option>{{ x }}</option>{% endfor %}</select>
-        <input type="date" name="worked_on" aria-label="Date worked" value="{{ today.isoformat() }}">
+        <div style="flex:1;min-width:180px"><label class="f" style="margin-top:0" for="t-task">Task</label>
+          <select id="t-task" name="task" style="width:100%">{% for x in tasks %}<option>{{ x }}</option>{% endfor %}</select></div>
+        <div><label class="f" style="margin-top:0" for="t-date">Date worked</label>
+          <input type="date" id="t-date" name="worked_on" value="{{ today.isoformat() }}"></div>
       </div>
-      <div class="row" style="margin-top:8px">
-        <input type="text" name="hours" aria-label="Hours" placeholder="Hours" size="6">
-        <input type="text" name="minutes" aria-label="Minutes" placeholder="Minutes" size="7">
-        <input type="text" name="note" aria-label="Note" placeholder="Note" style="flex:1;min-width:120px">
-        <button>Log</button>
+      <div class="row" style="align-items:flex-end">
+        <div><label class="f" for="t-hours">Hours</label><input type="text" id="t-hours" name="hours" inputmode="decimal" size="6"></div>
+        <div><label class="f" for="t-minutes">Minutes</label><input type="text" id="t-minutes" name="minutes" inputmode="numeric" size="7"></div>
+        <div style="flex:1;min-width:140px"><label class="f" for="t-note">Note <span class="faint" style="font-weight:400">(optional)</span></label>
+          <input type="text" id="t-note" name="note" style="width:100%"></div>
+        <button>Log time</button>
       </div>
     </form>
-  </div>
-  <div class="box flush">
-    <h2>Engagement economics</h2>
-    <table>
+  </section>
+  <section class="panel flush" aria-labelledby="econ-h">
+    <header><h2 id="econ-h" style="margin:0">Engagement economics</h2><span class="tag">ESTIMATE</span></header>
+    <table class="schedule">
+      <caption class="sr-only">Estimated engagement economics</caption>
       <tr><td>Fee{% if not a.engagement.fee %} <span class="muted">(standard)</span>{% endif %}</td><td class="num">{{ t.fee|money }}</td></tr>
       <tr><td>Card processing</td><td class="num">({{ t.card|money }})</td></tr>
       <tr><td>AI usage</td><td class="num">({{ t.ai|money }})</td></tr>
       <tr><td>Team time, {{ '%.1f'|format(t.hours) }}h at {{ t.model.wage|money }}</td><td class="num">({{ t.time_cost|money }})</td></tr>
-      <tr><td><strong>Contribution</strong></td><td class="num"><strong>{{ t.contribution|money }}</strong></td></tr>
+      <tr><td><strong>Contribution{% if not t.hours %}, before any logged time{% endif %}</strong></td><td class="num"><strong>{{ t.contribution|money }}</strong></td></tr>
       {% if t.success_expected %}<tr><td class="muted">Expected success fee <span class="help" title="{{ (t.model.pct*100)|round|int }}% of value midpoint × {{ (t.model.sell_rate*100)|round|int }}% probability of sale. Paid through the broker partner.">i</span></td>
         <td class="num muted">{{ t.success_expected|money }}</td></tr>{% endif %}
     </table>
-  </div>
+    <p class="schedule-note">The fee is the one entered on <a href="{{ url_for('about', cid=c.id) }}">Business overview</a>, or the financial model's standard fee until then. Card, AI and wage rates come from the model. Logged hours are actuals.</p>
+  </section>
 </div>
 
-<div class="grid" style="align-items:start">
-  <div class="box flush">
-    <h2>By task</h2>
-    <table>
-      <tr><th>Task</th><th class="num">Hours</th></tr>
-      {% for task, m in t.by_task|dictsort(by='value', reverse=true) %}<tr><td>{{ task }}</td><td class="num">{{ '%.1f'|format(m/60) }}</td></tr>{% else %}
-      <tr><td colspan="2" class="muted">No entries.</td></tr>{% endfor %}
+{% if entries %}
+<div class="grid" style="align-items:start;margin-bottom:var(--s4)">
+  <section class="panel flush" aria-labelledby="task-h">
+    <header><h2 id="task-h" style="margin:0">By task</h2></header>
+    <table class="schedule">
+      <thead><tr><th scope="col">Task</th><th scope="col" class="num">Hours</th></tr></thead>
+      {% for task, m in t.by_task|dictsort(by='value', reverse=true) %}<tr><td>{{ task }}</td><td class="num">{{ '%.1f'|format(m/60) }}</td></tr>{% endfor %}
     </table>
-  </div>
-  <div class="box flush">
-    <h2>By team member</h2>
-    <table>
-      <tr><th>Name</th><th class="num">Hours</th></tr>
-      {% for p, m in t.by_person|dictsort(by='value', reverse=true) %}<tr><td>{{ p }}</td><td class="num">{{ '%.1f'|format(m/60) }}</td></tr>{% else %}
-      <tr><td colspan="2" class="muted">No entries.</td></tr>{% endfor %}
+  </section>
+  <section class="panel flush" aria-labelledby="who-h">
+    <header><h2 id="who-h" style="margin:0">By team member</h2></header>
+    <table class="schedule">
+      <thead><tr><th scope="col">Name</th><th scope="col" class="num">Hours</th></tr></thead>
+      {% for p, m in t.by_person|dictsort(by='value', reverse=true) %}<tr><td>{{ p }}</td><td class="num">{{ '%.1f'|format(m/60) }}</td></tr>{% endfor %}
     </table>
-  </div>
+  </section>
 </div>
 
-<div class="box flush">
-  <div class="panelhead"><span>Time entries</span><a href="{{ url_for('time_csv', cid=c.id) }}" style="font-weight:400">Export CSV</a></div>
-  <table>
-    <tr><th>Date</th><th>Name</th><th>Task</th><th class="num">Minutes</th><th>Note</th></tr>
-    {% for e in entries %}<tr><td class="muted">{{ e.worked_on }}</td><td>{{ e.who }}</td><td>{{ e.task }}</td><td class="num">{{ e.minutes }}</td><td class="muted">{{ e.note or '' }}</td></tr>
-    {% else %}<tr><td colspan="5" class="muted">No entries.</td></tr>{% endfor %}
+<section class="panel flush" aria-labelledby="entries-h">
+  <header><h2 id="entries-h" style="margin:0">Time entries</h2><a href="{{ url_for('time_csv', cid=c.id) }}">Export CSV</a></header>
+  <table class="schedule">
+    <thead><tr><th scope="col">Date</th><th scope="col">Name</th><th scope="col">Task</th><th scope="col" class="num">Minutes</th><th scope="col">Note</th></tr></thead>
+    {% for e in entries %}<tr><td class="muted">{{ e.worked_on }}</td><td>{{ e.who }}</td><td>{{ e.task }}</td><td class="num">{{ e.minutes }}</td><td class="muted">{{ e.note or '' }}</td></tr>{% endfor %}
   </table>
-</div>
+</section>
+{% else %}
+<section class="panel empty">
+  <strong>No time logged for this room yet.</strong>
+  Log each working session with the form above. Entries add up by task and team member here, set the per-hour figure,
+  and export as a CSV for the financial model's Actuals tab.
+</section>
+{% endif %}
 {% endblock %}

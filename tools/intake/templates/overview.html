@@ -14,13 +14,18 @@
   <header><h2 id="attn-h" style="margin:0">Needs attention</h2>
     <span class="muted" style="font-size:13px">{{ attention|length or 'Nothing' }} item{{ '' if attention|length == 1 else 's' }}</span></header>
   {% if attention %}
+  {% set risks = attention|selectattr('tone', 'equalto', 'bad')|list %}
+  {% set work = attention|rejectattr('tone', 'equalto', 'bad')|list %}
+  {% for name, rows in (('High-priority issues a buyer will raise', risks), ('Waiting on the team', work)) if rows %}
+  <h3 class="attn-group">{{ name }}</h3>
   <ul class="attention">
-    {% for t in attention %}
+    {% for t in rows %}
     <li><span class="dot {{ t.tone }}" aria-hidden="true"></span>
       <div><div class="what">{{ t.title }}</div><div class="why">{{ t.why }}</div></div>
-      <a class="btn secondary small" href="{{ t.href }}">{{ t.action }}</a></li>
+      <a class="act" href="{{ t.href }}">{{ t.action }}<span class="sr-only">: {{ t.title }}</span>{{ icon('right') }}</a></li>
     {% endfor %}
   </ul>
+  {% endfor %}
   {% else %}
   <p class="empty" style="margin:0">Nothing is waiting on the team: no owner replies to answer, no flagged documents, no open high-priority issues.</p>
   {% endif %}
@@ -32,7 +37,7 @@
   <div role="listitem"><div class="k">Required documents received</div><div class="v">{{ have }} <span class="muted" style="font-size:14px;font-weight:500">of {{ need }}</span></div>
     <div class="bar {{ 'green' if have == need }}" style="margin-top:6px"><span style="width:{{ (100 * have / need)|round|int if need else 0 }}%"></span></div></div>
   <div role="listitem"><div class="k">Waiting on the owner</div><div class="v">{{ waiting|length }}</div>
-    <div class="muted" style="font-size:12.5px">{% if waiting %}{% set oldest = waiting|map(attribute='days')|reject('none')|max %}oldest sent {{ oldest }} day{{ '' if oldest == 1 else 's' }} ago{% else %}requests with no reply{% endif %}</div></div>
+    <div class="muted" style="font-size:12.5px">{% if waiting %}{% set oldest = waiting|map(attribute='days')|reject('none')|max %}oldest sent {{ 'today' if oldest == 0 else oldest ~ (' day ago' if oldest == 1 else ' days ago') }}{% else %}requests with no reply{% endif %}</div></div>
   <div role="listitem"><div class="k">Diligence issues</div><div class="v">{{ a.issues|length }}</div>
     <div class="muted" style="font-size:12.5px">{{ hi }} high priority</div></div>
 </div>
@@ -43,11 +48,11 @@
     {% set latest_sde = a.sde.get(a.latest) if a.sde else None %}
     <section class="panel">
       <header><h2 style="margin:0">Key figures · FY{{ a.latest }}</h2><a href="{{ url_for('numbers', cid=c.id) }}">Financial tie-out</a></header>
-      <dl class="kv">
-        <dt>Revenue</dt><dd class="num">{{ a.trend[-1][1]|money if a.trend else 'Not available' }}</dd>
-        <dt>SDE (accepted add-backs only)</dt><dd class="num">{{ latest_sde.sde|money if latest_sde and latest_sde.sde is not none else 'Not available' }}</dd>
-        <dt>Indicative value range</dt><dd class="num">{{ a.value.likely_low|money }}–{{ a.value.likely_high|money }}
-          <div class="muted" style="font-size:12.5px">ESTIMATE from market multiples; see <a href="{{ url_for('value', cid=c.id) }}">Valuation</a>.</div></dd>
+      <dl class="kv wide">
+        <dt>Revenue</dt><dd>{{ a.trend[-1][1]|money if a.trend else 'Not available' }}</dd>
+        <dt>SDE (accepted add-backs only)</dt><dd>{{ latest_sde.sde|money if latest_sde and latest_sde.sde is not none else 'Not available' }}</dd>
+        <dt>Indicative value range</dt><dd>{{ a.value.likely_low|money }}–{{ a.value.likely_high|money }}
+          <span class="estimate">ESTIMATE from market multiples; see <a href="{{ url_for('value', cid=c.id) }}">Valuation</a>.</span></dd>
       </dl>
     </section>
     {% endif %}
@@ -73,8 +78,7 @@
       <header><h2 style="margin:0">Recent activity</h2><a href="{{ url_for('activity', cid=c.id) }}">Activity log</a></header>
       <ul class="feed">
         {% for l in log %}
-        <li><span class="av" aria-hidden="true">{{ l.who|initials }}</span>
-          <span><strong>{{ l.who }}</strong> · {{ action_labels.get(l.action, l.action|capitalize) }}{% if l.original_name %}<br><span class="muted">{{ l.original_name }}</span>{% endif %}</span>
+        <li><span><strong>{{ l.who }}</strong> · {{ action_labels.get(l.action, l.action|capitalize) }}{% if l.original_name %}<br><span class="muted">{{ l.original_name }}</span>{% endif %}</span>
           <span class="when" title="{{ l.at }}">{{ l.at|ago }}</span></li>
         {% else %}<li class="muted">No activity yet.</li>{% endfor %}
       </ul>

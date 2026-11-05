@@ -32,6 +32,7 @@ import tempfile
 import unittest
 from datetime import date
 from pathlib import Path
+from unittest import mock
 
 from markupsafe import escape
 
@@ -947,6 +948,45 @@ def test_38_overview_and_buyer_summary_do_not_overstate():
     page = web.get(room + "/summary").get_data(as_text=True)
     check("38b. the buyer summary makes no line-level claim and doesn't show a bare dash for missing SDE",
           "traces to a line" not in page and "Not available" in page and "reviewed one by one" not in page)
+
+
+def _exhibit_requests(start: float):
+    """A fresh app and a controllable clock. web.py imports time inside landing_exhibit(), so it
+    reads time.monotonic from the time module, which is where the clock is replaced."""
+    from intake import exhibit
+    _, web, _ = _site(demo=True)
+    clock = {"now": start}
+    patched_clock = mock.patch("time.monotonic", lambda: clock["now"])
+    return web, clock, patched_clock, mock.patch.object(exhibit, "build", wraps=exhibit.build)
+
+
+def test_39_exhibit_cache_builds_on_first_request_whatever_the_clock_reads():
+    # A monotonic clock's zero point is unspecified. The cache used 0.0 for "never built", so a clock
+    # reading under 300 looked like a fresh cache and the first visitors got no Exhibit A.
+    for start in (0.0, 120.0, 299.0, 1_000_000.0):
+        web, clock, patched_clock, build = _exhibit_requests(start)
+        with patched_clock, build as built:
+            first = web.get("/").get_data(as_text=True)
+            check(f"39a. first request builds and shows Exhibit A with the clock at {start:g}",
+                  built.call_count == 1 and "Exhibit A" in first and "(12,650)" in first, f"{built.call_count} builds")
+
+
+def test_40_exhibit_cache_keeps_its_five_minute_period():
+    web, clock, patched_clock, build = _exhibit_requests(120.0)
+    with patched_clock, build as built:
+        web.get("/")
+        clock["now"] = 120.0 + 299
+        again = web.get("/").get_data(as_text=True)
+        check("40a. a request inside five minutes reuses the cached exhibit",
+              built.call_count == 1 and "Exhibit A" in again, f"{built.call_count} builds")
+        clock["now"] = 120.0 + 301
+        later = web.get("/").get_data(as_text=True)
+        check("40b. a request after five minutes rebuilds it",
+              built.call_count == 2 and "Exhibit A" in later, f"{built.call_count} builds")
+        clock["now"] = 120.0 + 301 + 299
+        web.get("/")
+        check("40c. the period restarts from the rebuild, not from the first build",
+              built.call_count == 2, f"{built.call_count} builds")
 
 
 # ---------------------------------------------------------------------------

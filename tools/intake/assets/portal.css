@@ -34,9 +34,9 @@ nav.tabs a[aria-current="page"] { color: var(--text); border-bottom-color: var(-
 nav.tabs .n { display: inline-block; background: var(--bad); color: #fff; font-size: 13px; line-height: 20px; padding: 0 7px; border-radius: 10px; margin-left: 6px; }
 
 main.portal-main { max-width: 920px; margin: 0 auto; padding: var(--s6) var(--s5) 72px; }
-.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--s5); margin-bottom: var(--s4); }
+.card { background: var(--surface); border: 1px solid var(--border); border-top: 2px solid var(--ink); border-radius: 0 0 var(--radius) var(--radius); padding: var(--s5); margin-bottom: var(--s4); }
 .card.top { border-top: 3px solid var(--ink); }
-.card.attn { border-left: 4px solid var(--brass); }
+.card.attn { border-left: 4px solid var(--ink); }
 
 /* controls: bigger than the data room */
 .portal .btn, .portal button { min-height: 48px; padding: 0 var(--s5); font-size: 17px; }
@@ -47,7 +47,8 @@ main.portal-main { max-width: 920px; margin: 0 auto; padding: var(--s6) var(--s5
 .portal input[type=text], .portal input[type=email], .portal input[type=password], .portal input[type=number], .portal select, .portal textarea {
   width: 100%; min-height: 48px; font-size: 17px; padding: 10px 14px; border-color: #868f9c; }
 .portal textarea { min-height: 120px; }
-.portal input[type=file] { font-size: 16px; }
+.portal input[type=file] { font-size: 16px; min-height: var(--touch-h); padding: var(--s2) 0; }
+.portal details > summary { display: list-item; padding-block: 11px; }
 .flash { font-size: 16px; }
 
 /* progress + statuses (Requested / Uploaded / Received / Needs replacement / Accepted) */
@@ -55,7 +56,7 @@ main.portal-main { max-width: 920px; margin: 0 auto; padding: var(--s6) var(--s5
 .meter i { display: block; height: 100%; background: var(--ok); } .meter i.sent { background: #8fa4c9; }
 .portal .status { font-weight: 600; font-size: 15px; }
 .portal .status::before { width: 10px; height: 10px; }
-.status.todo::before { background: var(--brass); } .status.wait::before { background: #8fa4c9; }
+.status.todo::before { background: #c98a12; } .status.wait::before { background: #8fa4c9; }
 .status.fix::before { background: var(--bad); } .status.fix { color: var(--bad); }
 dl.legend { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--s2) var(--s4); margin: var(--s3) 0 0; font-size: 15px; }
 dl.legend dd { margin: 0; color: var(--text-2); }

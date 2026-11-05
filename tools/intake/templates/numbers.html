@@ -24,7 +24,7 @@
           {% if loop.first %}<th scope="rowgroup" class="year" rowspan="{{ r.versions|length }}">FY{{ r.year }}</th>{% endif %}
           <td>{{ src(v.doc) }}{% if v.months < 12 %} <span class="muted">({{ v.months }} months)</span>{% endif %}
             {% if r.versions|length > 1 and v is sameas r.chosen %} <span class="tag">Used in analysis</span>{% endif %}
-            {% if v.revenue %}<div class="src" title="Text line the figure was read from">{{ v.revenue.line.strip() }}</div>{% endif %}
+            {% if v.revenue %}<span class="evidence" title="Text line the figure was read from">{{ v.revenue.line.strip() }}</span>{% endif %}
             {% if v.ties == false %}<div class="why">Differs from the tax return by more than the tolerance.
               {% if r.versions|length > 1 %}Another version for this year is in the room; confirm which one is final.{% else %}Ask the owner or their CPA to explain the difference.{% endif %}</div>{% endif %}</td>
           <td class="num">{{ v.revenue.value|money if v.revenue else na() }}</td>

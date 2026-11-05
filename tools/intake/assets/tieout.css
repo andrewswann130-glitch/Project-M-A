@@ -11,7 +11,7 @@
   --ink-3: #3a4a63;          /* borders on dark surfaces */
   --on-ink: #f3f5f8;
   --on-ink-2: #aeb8c6;
-  --brass: #856420;          /* brand detail + SYNTHETIC marks only */
+  --brass: #856420;          /* brand mark + SYNTHETIC labels only */
   --brass-bg: #f6efdf;
 
   /* surfaces */
@@ -42,13 +42,13 @@
 
   /* one spacing scale */
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px;
-  --radius: 4px;
+  --radius: 3px;
   --control-h: 38px;
   --touch-h: 44px;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 72px; }
 body { margin: 0; background: var(--bg); color: var(--text); font: var(--text-size)/1.5 var(--sans);
        -webkit-font-smoothing: antialiased; }
 img, svg { max-width: 100%; }
@@ -125,6 +125,10 @@ input[aria-invalid="true"] { border-color: var(--bad); }
 .tag.dup { color: var(--text-3); }
 .synthetic-mark, .prac { display: inline-flex; align-items: center; font: 600 11px/18px var(--sans); letter-spacing: .06em;
   text-transform: uppercase; color: var(--brass); border: 1px solid #dcc69a; background: var(--brass-bg); border-radius: 3px; padding: 0 6px; }
+
+/* ---------- evidence: one treatment for text read from a document, everywhere ---------- */
+.evidence { display: block; font: 12px/1.5 var(--mono); color: var(--text-2); border-left: 2px solid var(--border); padding-left: var(--s2);
+  overflow-wrap: anywhere; }
 
 /* ---------- notices ---------- */
 .notice, .flash { display: flex; gap: var(--s2); align-items: flex-start; padding: var(--s3) var(--s4); margin: 0 0 var(--s4);

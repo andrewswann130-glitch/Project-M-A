@@ -7,99 +7,72 @@
 {% macro dollars(v) %}{{ '${:,.0f}'.format(v) if v is not none else 'Not found' }}{% endmacro %}
 
 <section class="hero">
-  <div class="wrap hero-grid">
-    <div>
-      <div class="kicker">Sell-side preparation for owner-run businesses</div>
-      <h1>Get your business records ready for a buyer.</h1>
-      <p class="lede">A buyer's lender will check your earnings against your tax returns and bank deposits. We do that
-        check first, list every difference with the document it came from, and tell you what a buyer will ask about
-        while there is still time to fix it.</p>
-      <div class="cta">
-        <a class="btn" href="#request">Request a readiness check</a>
-        <a class="btn ghost" href="{{ url_for('home') }}">See the demo data room</a>
-      </div>
-      <p class="cta-note">The demo data room needs a Tieout sign-in; you'll see the sign-in page first. It holds a
-        made-up landscaping company, and every document and number in it is synthetic.</p>
-    </div>
-    {% if bad and good %}
-    <aside class="excerpt" aria-labelledby="ex-h">
-      <header><span id="ex-h">From Exhibit A · practice company</span><span class="synthetic-mark">Synthetic</span></header>
-      <div class="body">
-        <p style="font-weight:600;margin-bottom:var(--s3)">FY{{ bad.year }} revenue: two P&amp;L files, both named “FINAL”</p>
-        <dl>
-          <dt>{{ good.source }}</dt><dd>{{ dollars(good.pnl) }}</dd>
-          <dt>{{ bad.source }}</dt><dd>{{ dollars(bad.pnl) }}</dd>
-          <dt>Tax return</dt><dd>{{ dollars(bad.tax) }}</dd>
-          <dt>Difference, second file</dt><dd class="gap">{{ dollars(-bad.diff) if bad.diff < 0 else dollars(bad.diff) }}</dd>
-        </dl>
-        <p class="note">One file agrees with the return. Sending the other would put the wrong revenue in front of a buyer.
-          <a href="#exa">See the full tie-out</a></p>
-      </div>
-    </aside>
-    {% else %}
-    <aside class="excerpt" aria-labelledby="chk-h">
-      <header><span id="chk-h">What we check</span></header>
-      <div class="body"><dl>
-        <dt>Revenue per P&amp;L</dt><dd>against the tax return</dd>
-        <dt>Bank deposits</dt><dd>against reported revenue</dd>
-        <dt>Each add-back</dt><dd>against a document</dd>
-        <dt>Records on file</dt><dd>against a buyer's request list</dd>
-      </dl></div>
-    </aside>
-    {% endif %}
-  </div>
-</section>
-
-<section class="band" id="deliverables" aria-labelledby="del-h">
   <div class="wrap">
-    <div class="sec-head"><h2 id="del-h">What you get</h2>
-      <p>Five pieces of work, built from your own records and handed to you before anyone else sees them.</p></div>
-    <ul class="deliverables">
-      <li><h3>Financial tie-out</h3><p>Revenue for each year checked against the tax return and the bank deposits.
-        Differences are listed with the documents they came from, not smoothed over.</p></li>
-      <li><h3>Earnings recast and add-backs</h3><p>Adjusted earnings with each add-back matched to a supporting document.
-        Anything without support is left out.</p></li>
-      <li><h3>Diligence issues and outstanding records</h3><p>What a buyer will ask about, and what is still missing,
-        each with a recommended next step.</p></li>
-      <li><h3>Business description</h3><p>History, people, customers and operations, written from your answers and records.</p></li>
-      <li><h3>Blind buyer summary</h3><p>A short summary a broker can send to buyers, with names removed. Nothing goes out
-        until you approve it.</p></li>
-    </ul>
+    <div class="kicker">Sell-side preparation for owner-run businesses</div>
+    <h1>Get your business records ready for a buyer.</h1>
+    <div class="hero-grid">
+      <div>
+        <p class="lede">A buyer's lender will check your earnings against your tax returns and bank deposits. We do that
+          check first, list every difference with the document it came from, and tell you what a buyer will ask about
+          while there is still time to fix it.</p>
+        <div class="cta">
+          <a class="btn" href="#request">Request a readiness check</a>
+          <a class="btn ghost" href="{{ url_for('home') }}">See the demo data room</a>
+        </div>
+        <p class="cta-note">The demo data room needs a Tieout sign-in; you'll see the sign-in page first. It holds a
+          made-up landscaping company, and every document and number in it is synthetic.</p>
+      </div>
+      <aside class="against" aria-labelledby="chk-h">
+        <h2 id="chk-h">What we check</h2>
+        <dl>
+          <dt>Revenue per P&amp;L</dt><dd>against the tax return</dd>
+          <dt>Bank deposits</dt><dd>against reported revenue</dd>
+          <dt>Each add-back</dt><dd>against a document</dd>
+          <dt>Records on file</dt><dd>against a buyer's request list</dd>
+        </dl>
+      </aside>
+    </div>
   </div>
 </section>
 
 {% if ex %}
-<section class="band tint" aria-labelledby="exa">
+<section class="exhibit-band" aria-labelledby="exa">
   <div class="wrap">
     <article class="exhibit">
       <header>
-        <div><div class="kicker">Exhibit A</div><h2 id="exa">Revenue tie-out of the practice company</h2></div>
+        <div><div class="exhibit-tab">Exhibit A <span class="synthetic-mark">Synthetic</span></div>
+          <h2 id="exa">Revenue tie-out of a practice company</h2></div>
         <div class="ex-meta">SYNTHETIC Hollins Creek Lawn &amp; Landscape · {{ ex.n_docs }} documents<br>
           Records as of {{ ex.as_of.strftime('%B %d, %Y').replace(' 0', ' ') }} · computed live from the demo data room</div>
       </header>
       {% if bad %}
-      <div class="finding-box">
-        <div><h3>What we found</h3><p>For FY{{ bad.year }} the room holds two P&amp;L files labeled “FINAL”.
-          {{ good.source if good else 'One' }} agrees with the tax return; {{ bad.source }} is
-          {{ dollars(-bad.diff) if bad.diff < 0 else dollars(bad.diff) }} {{ 'lower' if bad.diff < 0 else 'higher' }}.</p></div>
-        <div><h3>Why it matters</h3><p>If a buyer receives the wrong file, the revenue they see won't match the return,
-          and every other number gets questioned.</p></div>
-        <div><h3>What we do</h3><p>Keep both files visible, mark which one agrees, and ask the owner to confirm in writing
-          which is final.</p></div>
+      <div class="finding">
+        <div class="focal">
+          <div class="focal-figure">{{ dollars(-bad.diff) if bad.diff < 0 else dollars(bad.diff) }}</div>
+          <p>between two FY{{ bad.year }} P&amp;L files, both labeled “FINAL”</p>
+        </div>
+        <dl class="finding-notes">
+          <dt>What we found</dt><dd>{{ good.source if good else 'One file' }} agrees with the tax return. {{ bad.source }} is
+            {{ dollars(-bad.diff) if bad.diff < 0 else dollars(bad.diff) }} {{ 'lower' if bad.diff < 0 else 'higher' }}.</dd>
+          <dt>Why it matters</dt><dd>If a buyer receives the wrong file, the revenue they see won't match the return, and
+            every other number gets questioned.</dd>
+          <dt>What we do</dt><dd>Keep both files visible, mark which one agrees, and ask the owner to confirm in writing
+            which is final.</dd>
+        </dl>
       </div>
       {% endif %}
-      <div style="padding:var(--s4) var(--s5) var(--s5)">
-        <div class="table-scroll"><table class="ledger">
+      <div class="exhibit-body">
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Revenue tie-out schedule"><table class="ledger">
           <caption class="sr-only">Revenue per P&amp;L against the tax return, by fiscal year and source file</caption>
           <thead><tr><th scope="col">Fiscal year</th><th scope="col">Source file</th><th scope="col" class="r">Revenue per P&amp;L</th>
-            <th scope="col" class="r">Per tax return</th><th scope="col" class="r">Difference</th><th scope="col">Finding</th></tr></thead>
+            <th scope="col" class="r">Per tax return</th><th scope="col" class="r">Difference</th><th scope="col">Result</th></tr></thead>
           <tbody>
           {% for r in ex.rows %}
-          <tr class="{{ r.cls }}"><td>FY{{ r.year }}</td><td>{{ r.source }}</td>
-            <td class="r">{{ '{:,.0f}'.format(r.pnl) if r.pnl is not none else '—' }}</td>
-            <td class="r">{{ '{:,.0f}'.format(r.tax) if r.tax is not none else '—' }}</td>
-            <td class="r">{% if r.diff is not none %}{{ '({:,.0f})'.format(-r.diff) if r.diff < 0 else '{:,.0f}'.format(r.diff) }}{% else %}—{% endif %}</td>
-            <td><span class="finding {{ r.cls }}">{{ r.note }}</span></td></tr>
+          <tr class="{{ r.cls }}"><td class="fy">FY{{ r.year }}</td><td class="file">{{ r.source }}</td>
+            <td class="r" data-label="Revenue per P&amp;L">{{ '{:,.0f}'.format(r.pnl) if r.pnl is not none else '—' }}</td>
+            <td class="r" data-label="Per tax return">{{ '{:,.0f}'.format(r.tax) if r.tax is not none else '—' }}</td>
+            <td class="r" data-label="Difference">{% if r.diff is not none %}{{ '({:,.0f})'.format(-r.diff) if r.diff < 0 else '{:,.0f}'.format(r.diff) }}{% else %}—{% endif %}</td>
+            <td><span class="result {{ r.cls }}">{{ r.note }}</span></td></tr>
           {% endfor %}
           </tbody>
         </table></div>
@@ -115,37 +88,51 @@
 </section>
 {% endif %}
 
-<section class="band" id="how" aria-labelledby="how-h">
-  <div class="wrap">
-    <div class="sec-head"><h2 id="how-h">How it works</h2></div>
-    <ol class="steps">
-      <li><h3>NDA and request list</h3><p>We sign an NDA, then ask for three years of P&amp;Ls and tax returns, bank
-        statements, revenue by customer, payroll by role, the lease and key contracts.</p></li>
-      <li><h3>Private upload</h3><p>You upload into a portal only you and the Tieout team can open. Social Security,
-        account and card numbers are hidden in the copy we work from.</p></li>
-      <li><h3>Tie-out</h3><p>Each year's revenue is checked against the return and the bank deposits.</p></li>
-      <li><h3>Add-backs</h3><p>A person accepts or rejects every proposed add-back against its support.</p></li>
-      <li><h3>Your package</h3><p>You receive the report and the blind summary, and decide who sees them.</p></li>
+<section class="sec" id="deliverables" aria-labelledby="del-h">
+  <div class="wrap sec-grid">
+    <div class="sec-head"><h2 id="del-h">What you get</h2>
+      <p>Five pieces of work, built from your own records and handed to you before anyone else sees them.</p></div>
+    <ol class="schedule-list">
+      <li><div><h3>Financial tie-out</h3><p>Revenue for each year checked against the tax return and the bank deposits.
+        Differences are listed with the documents they came from, not smoothed over.</p></div></li>
+      <li><div><h3>Earnings recast and add-backs</h3><p>Adjusted earnings with each add-back matched to a supporting document.
+        Anything without support is left out.</p></div></li>
+      <li><div><h3>Diligence issues and outstanding records</h3><p>What a buyer will ask about, and what is still missing,
+        each with a recommended next step.</p></div></li>
+      <li><div><h3>Business description</h3><p>History, people, customers and operations, written from your answers and records.</p></div></li>
+      <li><div><h3>Blind buyer summary</h3><p>A short summary a broker can send to buyers, with names removed. Nothing goes out
+        until you approve it.</p></div></li>
     </ol>
   </div>
 </section>
 
-<section class="band tint" aria-label="Who it's for and pricing">
-  <div class="wrap two">
+<section class="sec tint" id="how" aria-labelledby="how-h">
+  <div class="wrap sec-grid">
+    <div class="sec-head"><h2 id="how-h">How it works</h2>
+      <p>Your records stay private. Nothing changes hands until there is an NDA.</p></div>
+    <ol class="schedule-list">
+      <li><div><h3>NDA and request list</h3><p>We sign an NDA, then ask for three years of P&amp;Ls and tax returns, bank
+        statements, revenue by customer, payroll by role, the lease and key contracts.</p></div></li>
+      <li><div><h3>Private upload</h3><p>You upload into a portal only you and the Tieout team can open. Social Security,
+        account and card numbers are hidden in the copy we work from.</p></div></li>
+      <li><div><h3>Tie-out</h3><p>Each year's revenue is checked against the return and the bank deposits.</p></div></li>
+      <li><div><h3>Add-backs</h3><p>A person accepts or rejects every proposed add-back against its support.</p></div></li>
+      <li><div><h3>Your package</h3><p>You receive the report and the blind summary, and decide who sees them.</p></div></li>
+    </ol>
+  </div>
+</section>
+
+<section class="sec" id="pricing" aria-labelledby="pr-h">
+  <div class="wrap sec-grid">
+    <div class="sec-head"><h2 id="pr-h">Pricing</h2>
+      <p>For owners of businesses with roughly $1M to $10M in revenue, and for the brokers and CPAs taking them to market.</p></div>
     <div>
-      <h2>Who it's for</h2>
-      <p><strong>Owners</strong> of businesses with roughly $1M to $10M in revenue, run by the person who built them,
-        with a sale somewhere in the next few years.</p>
-      <p><strong>Brokers and CPAs</strong> taking a client to market who want the recast tied to source documents
-        before the listing goes out.</p>
-    </div>
-    <div id="pricing">
-      <h2>Pricing</h2>
       <table class="fees">
-        <tr><td>Sell-ready package<br><span class="note">Data room, tie-out, add-back support, Sell-Ready Report, buyer summary</span></td>
-          <td class="r">Engagement fee, quoted<br>before work starts</td></tr>
-        <tr><td>When the business sells</td><td class="r"><span class="price">{{ '{:g}'.format(pct * 100) }}%</span><span class="note" style="display:block">of the sale price</span></td></tr>
-        <tr><td>A traditional business broker</td><td class="r">Typically about 10%<span class="note" style="display:block">8–12% on sales under $1M</span></td></tr>
+        <caption class="sr-only">Schedule of fees</caption>
+        <tr><th scope="row">Sell-ready package<span class="note">Data room, tie-out, add-back support, Sell-Ready Report, buyer summary</span></th>
+          <td>Engagement fee, quoted before work starts</td></tr>
+        <tr><th scope="row">When the business sells</th><td><span class="price">{{ '{:g}'.format(pct * 100) }}%</span><span class="note">of the sale price</span></td></tr>
+        <tr><th scope="row">A traditional business broker</th><td>Typically about 10%<span class="note">8–12% on sales under $1M</span></td></tr>
       </table>
       <p class="note">Our share of the sale is a fraction of a typical broker's commission. Broker figures: Morgan &amp; Westfield and
         MidStreet broker-fee guides. We don't negotiate on your behalf or give legal or tax advice.</p>
@@ -153,9 +140,9 @@
   </div>
 </section>
 
-<section class="band" id="request" aria-labelledby="req-h">
-  <div class="wrap request">
-    <div>
+<section class="sec ink" id="request" aria-labelledby="req-h">
+  <div class="wrap sec-grid">
+    <div class="sec-head">
       <h2 id="req-h">Request a readiness check</h2>
       <p>Tell us about the business. A member of the Tieout team will read it and reply by email.</p>
       <p class="note">Please don't attach documents or financial details here; records only change hands after an NDA.</p>
