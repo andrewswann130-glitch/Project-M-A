@@ -24,7 +24,8 @@ ASSETS = {
     "site.css": ("site.css", "text/css; charset=utf-8"),         # public pages
     "portal.css": ("portal.css", "text/css; charset=utf-8"),     # owner portal
     "app.js": ("app.js", "text/javascript; charset=utf-8"),      # staff shell, index, viewer
-    "hero-store.jpg": ("hero-store.jpg", "image/jpeg"),          # public home page photo (docs/image-sources.md)
+    "inter-latin.woff2": ("inter-latin.woff2", "font/woff2"),                       # body type (docs/image-sources.md)
+    "instrument-sans-latin.woff2": ("instrument-sans-latin.woff2", "font/woff2"),   # headlines
 }
 
 

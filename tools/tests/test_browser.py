@@ -273,7 +273,7 @@ def test_readiness_form_explains_errors_and_keeps_answers(new_page, site):
 def test_sample_report_opens_and_downloads_without_sign_in(new_page, site):
     p = new_page()
     p.goto(site["base"] + "/")
-    p.locator(".exhibit a", has_text="sample report").click()
+    p.locator(".report-preview a", has_text="sample report").click()
     p.wait_for_url("**/sample-report")
     assert "fictitious" in p.inner_text("main") and p.locator(".synthetic-mark").count() >= 1
     with p.expect_download() as dl:

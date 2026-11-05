@@ -17,7 +17,7 @@
 </ol>
 {% endif %}
 
-<h2>Your answer</h2>
+<h2>{{ "Add to your answer" if q.messages else "Your answer" }}</h2>
 <form method="post" action="{{ url_for('portal_answer', rid=q.id) }}" enctype="multipart/form-data">
   <label for="body" class="sr-only">Your answer</label>
   <textarea id="body" name="body" maxlength="5000" required></textarea>
