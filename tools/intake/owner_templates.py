@@ -339,7 +339,9 @@ def _safe(s: str) -> str:
     return "'" + s if s[:1] in ("=", "+", "-", "@", "\t", "\r") else s
 
 
-def to_csv(t: Template, data: dict, room_name: str, who: str, synthetic: bool, when: datetime | None = None) -> bytes:
+def to_csv(t: Template, data: dict, room_name: str, who: str, synthetic: bool, when: datetime | None = None,
+           *, source_note: str | None = None) -> bytes:
+    """Export checked rows; an upload supplies its own source note instead of claiming portal authorship."""
     when = when or datetime.now()
     buf = io.StringIO()
     w = csv.writer(buf, lineterminator="\n")
@@ -347,7 +349,10 @@ def to_csv(t: Template, data: dict, room_name: str, who: str, synthetic: bool, w
         w.writerow(["SYNTHETIC PRACTICE DATA - NOT REAL"])
     w.writerow([marker(t)])
     w.writerow([t.title, _safe(room_name)])
-    w.writerow([f"Filled in on the Tieout portal by {_safe(who)}, {when.strftime('%B %d, %Y').replace(' 0', ' ')}"])
+    if source_note is None:
+        w.writerow([f"Filled in on the Tieout portal by {_safe(who)}, {when.strftime('%B %d, %Y').replace(' 0', ' ')}"])
+    else:
+        w.writerow([_safe(source_note)])
     sums = totals(t, data)
     for s in t.sections:
         w.writerow([])
@@ -471,7 +476,7 @@ def from_xlsx(t: Template, data: bytes) -> dict[str, list[dict]]:
     names = {ws.title: ws for ws in wb.worksheets}
     tag = names.get(MARKER_SHEET)
     found = _cell_text(tag.cell(1, 1).value) if tag else ""
-    m = re.match(r"TIEOUT TEMPLATE (\w+) v\d+", found)
+    m = re.fullmatch(r"TIEOUT TEMPLATE ([a-z_]+) v(\d+)(?: years((?: 20\d{2})+))?", found)
     if not m:
         raise Bad(f"that file isn't one of our templates. Download the blank “{t.title}” template from this page, "
                   "fill it in, and upload that.")
@@ -479,6 +484,12 @@ def from_xlsx(t: Template, data: bytes) -> dict[str, list[dict]]:
         other = get(m.group(1))
         raise Bad(f"that's our “{other.title if other else m.group(1)}” template. Open that template to upload it, "
                   f"or download the “{t.title}” one from this page.")
+    if int(m.group(2)) != VERSION:
+        raise Bad("that template version isn't supported. Download a fresh template and copy your rows into it.")
+    years = tuple(int(y) for y in (m.group(3) or "").split())
+    if years != t.years:
+        raise Bad("that file uses different years from the current template. Download a fresh template and copy "
+                  "each amount into its matching year column; keep the old file for any earlier years.")
     out = blank_data(t)
     for s in t.sections:
         ws = names.get(s.title[:31])
@@ -486,12 +497,19 @@ def from_xlsx(t: Template, data: bytes) -> dict[str, list[dict]]:
             raise Bad(f"the “{s.title}” sheet is missing from the file. Download a fresh template and copy your rows into it.")
         header = [_norm(v) for v in next(ws.iter_rows(min_row=1, max_row=1, values_only=True), ())]
         by_label = {_norm(c.label): c.key for c in s.cols}
+        # An old or edited year heading must not silently become a different financial period.
+        if any(re.search(r"\b20\d{2}\b", h) and h not in by_label for h in header):
+            raise Bad("the year columns don't match this template. Download a fresh template and copy each amount "
+                      "into its matching year column.")
         # Match columns by heading; a heading someone retyped falls back to its original position.
         pos = {}
         for j, h in enumerate(header):
             if h in by_label:
                 pos[by_label[h]] = j
         for j, c in enumerate(s.cols):
+            if re.search(r"\b20\d{2}\b", c.label) and c.key not in pos:
+                raise Bad("the year columns are missing or changed. Download a fresh template and copy each amount "
+                          "into its matching year column.")
             if c.key not in pos and j < len(header) and j not in pos.values():
                 pos[c.key] = j
         for vals in ws.iter_rows(min_row=2, values_only=True):
