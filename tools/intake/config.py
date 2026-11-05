@@ -31,6 +31,8 @@
                        SECRET_KEY, so that one leaked setting doesn't expose both.
     MAIL_PROVIDER      outbox (records only, sends nothing) | capture (files, local only) | smtp. SMTP_HOST, SMTP_PORT,
                        SMTP_USERNAME, SMTP_PASSWORD, SMTP_SECURITY (starttls | ssl), MAIL_FROM: docs/runbook-real-client.md.
+    BACKUP_S3_BUCKET, BACKUP_S3_ENDPOINT, BACKUP_S3_REGION, BACKUP_S3_ACCESS_KEY, BACKUP_S3_SECRET_KEY, BACKUP_ENCRYPTION_KEY, BACKUP_KEEP
+                       automatic encrypted off-site backups (offsite.py). A real-client server stays closed without them.
     TRUSTED_PROXY_HOPS how many proxies in front of the app add to X-Forwarded-For. 0 ignores that header.
 """
 from __future__ import annotations
@@ -77,6 +79,13 @@ class Settings:
     trusted_proxy_hops: int = 0
     session_idle_minutes: int = 120
     session_max_hours: int = 24
+    backup_bucket: str | None = None
+    backup_endpoint: str | None = None
+    backup_region: str | None = None
+    backup_access_key: str | None = None
+    backup_secret_key: str | None = None
+    backup_key: str | None = None
+    backup_keep: int = 30
 
 
 TEMP_ROOTS = ("/tmp", "/var/tmp", "/dev/shm")
@@ -163,9 +172,22 @@ def opening_problems(cfg: Settings) -> list[str]:
     if not storage_marker_ok(cfg):
         out.append(f"This storage hasn't been confirmed as persistent: run `python -m intake.backup init-storage --deployment {cfg.deployment}` "
                    "after checking the disk. If this appears later, the disk isn't attached.")
-    if cfg.deployment == "real-client" and not restore_proof_ok(cfg):
-        out.append(f"No restore has been proved in the last {RESTORE_PROOF_MAX_DAYS} days: run `python -m intake.backup prove-restore`.")
+    if cfg.deployment == "real-client":
+        if not restore_proof_ok(cfg):
+            out.append(f"No restore has been proved in the last {RESTORE_PROOF_MAX_DAYS} days: run `python -m intake.offsite prove-restore`.")
+        out += _offsite_problems(cfg)
     return out
+
+
+def _offsite_problems(cfg: Settings) -> list[str]:
+    from . import offsite
+    if not (cfg.backup_bucket and cfg.backup_access_key and cfg.backup_secret_key):
+        return ["Off-site backups aren't set up: BACKUP_S3_BUCKET, BACKUP_S3_ACCESS_KEY and BACKUP_S3_SECRET_KEY are needed."]
+    if not cfg.backup_key or len(cfg.backup_key) < 32 or cfg.backup_key in (cfg.secret_key, cfg.secrets_key):
+        return ["BACKUP_ENCRYPTION_KEY must be at least 32 characters and differ from the other keys."]
+    if not offsite.recent(cfg.data_dir):
+        return [f"No off-site backup has succeeded in the last {offsite.MAX_AGE_HOURS} hours. The staff hub shows the latest result."]
+    return []
 
 
 def accounts_open(cfg: Settings) -> bool:
@@ -222,4 +244,11 @@ def load() -> Settings:
         smtp_security=(os.environ.get("SMTP_SECURITY") or "starttls").strip().lower(),
         mail_from=os.environ.get("MAIL_FROM") or None,
         trusted_proxy_hops=int(os.environ.get("TRUSTED_PROXY_HOPS") or 0),
+        backup_bucket=os.environ.get("BACKUP_S3_BUCKET") or None,
+        backup_endpoint=os.environ.get("BACKUP_S3_ENDPOINT") or None,
+        backup_region=os.environ.get("BACKUP_S3_REGION") or None,
+        backup_access_key=os.environ.get("BACKUP_S3_ACCESS_KEY") or None,
+        backup_secret_key=os.environ.get("BACKUP_S3_SECRET_KEY") or None,
+        backup_key=os.environ.get("BACKUP_ENCRYPTION_KEY") or None,
+        backup_keep=int(os.environ.get("BACKUP_KEEP") or 30),
     )

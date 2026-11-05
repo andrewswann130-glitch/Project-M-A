@@ -42,9 +42,26 @@ inquiries only. To open, all of these must hold:
 - `TIEOUT_CONTACT_EMAIL` is a confirmed, monitored address (clients are told to use it)
 - the storage marker exists: `python -m intake.backup init-storage --data-dir /var/data/tieout --deployment real-client`, run once
   after `df -h` shows the disk. If the disk later fails to attach, the marker is gone and everything closes again.
-- real-client only: a restore proved in the last 90 days: `python -m intake.backup prove-restore --data-dir /var/data/tieout`
+- real-client only: off-site backups set up, with one succeeding in the last 48 hours (below)
+- real-client only: a restore from that off-site copy proved in the last 90 days: `python -m intake.offsite prove-restore`
 
 Staging (`render-staging.yaml`) follows the same rules, holds SYNTHETIC rooms only, and never takes real uploads.
+
+## Off-site backups
+The server backs itself up once a day: database and stored files, encrypted before upload, to any S3-compatible store. The newest 30 are kept (`BACKUP_KEEP`). The provider only sees ciphertext. Each result shows on `/ops`, and a real-client server closes if none has succeeded in 48 hours.
+
+Set `BACKUP_S3_BUCKET`, `BACKUP_S3_ACCESS_KEY`, `BACKUP_S3_SECRET_KEY`, `BACKUP_ENCRYPTION_KEY`, plus `BACKUP_S3_ENDPOINT` and `BACKUP_S3_REGION` where the provider needs them. Limit the access key to that one bucket.
+
+**Store a copy of `BACKUP_ENCRYPTION_KEY` and `ACCOUNT_SECRETS_KEY` somewhere other than Render and the bucket,** such as a password manager both founders can reach. Without the backup key the backups can't be read, and nobody can recover it. Render's disk snapshots are separate and don't replace this.
+
+Commands, from a shell on the server:
+```
+python -m intake.offsite run
+python -m intake.offsite list
+python -m intake.offsite prove-restore
+python -m intake.offsite restore --name <file> --target /new/empty/folder
+```
+A restore only goes into a new, empty folder. To put it into service, point `DATA_DIR` at that folder and restart. The automatic check doesn't replace practicing this: do a full restore once before the first real record, and again every 90 days.
 
 ## Email
 Requests only add to the `outbox` table; a thread started in `wsgi.py` delivers. Any SMTP provider works. `flask send-mail` delivers

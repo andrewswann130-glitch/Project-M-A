@@ -54,6 +54,11 @@
   <div>
     <section class="panel"><header><h2 style="margin:0">Blockers</h2></header>
       {% for b in blockers %}<p style="margin:0 0 var(--s2)"><a href="{{ url_for('client_admin', cid=b.room.id) }}">{{ b.room.name }}</a><br><span class="muted">{{ b.text }}</span></p>{% else %}<p class="muted" style="margin:0">None found.</p>{% endfor %}</section>
+    {% if show_backups %}<section class="panel"><header><h2 style="margin:0">Off-site backups</h2></header>
+      {% if not backups %}<p class="muted" style="margin:0">No off-site backup yet.</p>
+      {% elif backups.ok %}<p style="margin:0"><span class="status ok">Last off-site backup</span> {{ backups.at[:16]|replace('T', ' ') }} UTC</p>
+      {% else %}<p style="margin:0"><span class="status bad">The last backup failed</span><br><span class="muted">{{ backups.error }}. Last success: {{ backups.last_success_at[:16]|replace('T', ' ') if backups.last_success_at else 'never' }}</span></p>{% endif %}
+    </section>{% endif %}
     <section class="panel"><header><h2 style="margin:0">Email that failed ({{ failed_mail|length }})</h2></header>
       {% for m in failed_mail[:10] %}<div style="margin:0 0 var(--s2)"><b>{{ m.subject }}</b><br><span class="muted">{{ m.to_email }} · {{ m.last_error or 'No reason given' }}</span>
         <form method="post" action="{{ url_for('ops_mail_retry', mid=m.id) }}"><button class="secondary small">Try again</button></form></div>{% else %}<p class="muted" style="margin:0">None.</p>{% endfor %}</section>

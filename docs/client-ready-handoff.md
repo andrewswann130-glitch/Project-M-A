@@ -10,10 +10,10 @@ exists. Real accounts and real uploads stay closed until the launch checklist at
 | GitHub `main` | Everything below is merged. Direct push `2d14735`, then PR #4 (`83ec53a`), then PR #2 (`05ccec2`) |
 | Tested in the cloud | GitHub Actions run 24 at `0f09548`, Linux, Python 3.13, required browser checks: 328 passed, 0 failed, 4 skipped |
 | Live demo | https://tieout-app.onrender.com, service `tieout-app`, free plan, at `05ccec2` per `/healthz`. Public pages checked at 390, 768, 1024, 1440. Sign-in flows were not exercised on the live site |
-| Old demo address | https://tieout-iuz6.onrender.com, service renamed `tieout-site`, still running. Retire it once nobody uses the old link |
-| Third service | `tieout` (https://tieout-j02q.onrender.com): latest deploy failed because its `DATABASE_URL` is invalid. It looks like an old duplicate; a person decides whether to delete it |
+| Old demo address | https://tieout-iuz6.onrender.com, service `tieout-site`: suspended by Andrew on 2026-11-05. It can be resumed from Render |
+| Third service | `tieout`: deleted by Andrew on 2026-11-05 |
 | Runtime data | Demo data: temporary and rebuilt at each start, by design. Inquiries: Neon Postgres, through `DATABASE_URL` on `tieout-app`. A marked test inquiry was accepted; reading it back from Neon needs the admin password, so a person must confirm it |
-| Persistent disk, off-site backups, mail provider | **None exist.** They need spending and provider decisions |
+| Persistent disk, off-site backup store, mail provider | **None exist yet.** Andrew approved the spending on 2026-11-05. The backup code is built and tested against a stand-in store (`tools/intake/offsite.py`), and has not run against a real provider |
 | AI coding agents in the cloud | **None verified.** GitHub shows no Copilot cloud access on this account. GitHub Actions and Render run tests and hosting, not an AI agent |
 
 **How this release happened, plainly:** `2d14735` went to `main` and to the live demo before GitHub's tests ran on it, and those tests then failed
@@ -22,7 +22,7 @@ The layout problems were fixed through PR #4 before anything else merged.
 
 **Render's deploy gate can't be relied on.** `tieout-site` is set to "After CI Checks Pass", but Render's history shows Auto-Deploy on `3ba61a2`
 and `8573116`, whose GitHub runs failed, and on `2d14735` while its run was still going. A Blueprint-triggered deploy also ran for `2d14735`. Why isn't
-established. `tieout-app` is set to "On Commit" and isn't Blueprint-managed, so `render.yaml` doesn't configure it. `main` has no branch protection.
+established. `tieout-app` is set to "On Commit" and isn't Blueprint-managed, so `render.yaml` doesn't configure it. A branch rule exists on `main`, but GitHub shows it as not enforced: that needs a paid plan on a private repository. Until then, pull requests and passing tests are a habit, not a guarantee.
 
 **Phone failures on Linux, cause established:** a button that wouldn't wrap on Templates pages, and a long file name in the owner's activity table on `/portal`.
 Linux's fallback font is wider, so the laptop didn't show either until the test forced a wide font. Earlier failures below stay as recorded.

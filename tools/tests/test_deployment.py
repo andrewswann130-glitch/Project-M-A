@@ -202,7 +202,8 @@ def test_the_real_client_blueprint_is_separate_from_the_demo():
 
 def _opened(tmp_path):
     return dataclasses.replace(_good(tmp_path), accounts_enabled=True, mail_provider="smtp", smtp_host="smtp.example",
-                               mail_from="SYNTHETIC <noreply@tieout.example>")
+                               mail_from="SYNTHETIC <noreply@tieout.example>",
+                               backup_bucket="synthetic", backup_access_key="a", backup_secret_key="b", backup_key="z" * 40)
 
 
 def _ready(tmp_path, monkeypatch, cfg):
@@ -213,6 +214,7 @@ def _ready(tmp_path, monkeypatch, cfg):
     store.connect(tmp_path / "intake.db").close()
     backup.init_storage(tmp_path, cfg.deployment)
     assert backup.prove_restore(tmp_path)["ok"]
+    (tmp_path / ".offsite-status.json").write_text(json.dumps({"ok": True, "at": datetime.now(timezone.utc).isoformat(), "last_success_at": datetime.now(timezone.utc).isoformat()}))
 
 
 def test_turning_off_demo_mode_opens_nothing(tmp_path):
