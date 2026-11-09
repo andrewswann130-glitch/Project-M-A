@@ -188,11 +188,11 @@ It responds to the independent Codex review's consent-integrity
 recommendation by not relying on application code alone.
 
 Triggers (SQLite `BEFORE INSERT`/`BEFORE UPDATE`, `RAISE(ABORT)`):
-- Seller approval insert: `users.role = 'owner'` and
+- Seller approval insert: `users.active = 1`, `users.role = 'owner'` and
   `users.client_id = listings.client_id`; the revision belongs to the
   listing, is its `current_revision`, and `content_hash` equals that
   revision's hash.
-- Staff approval insert: `users.role = 'staff'` and `user_id` differs from
+- Staff approval insert: `users.active = 1`, `users.role = 'staff'` and `user_id` differs from
   `listing_revisions.created_by` for the exact revision, with the same
   revision/hash match.
 - `listings` update to `status = 'published'` / `published_revision = N`:
@@ -200,23 +200,25 @@ Triggers (SQLite `BEFORE INSERT`/`BEFORE UPDATE`, `RAISE(ABORT)`):
   `approve`) and a staff approval both exist for `(listing_id, N)` with
   `revoked_at IS NULL` and hash equal to the revision's hash, the seller
   approver is still an owner of `listings.client_id`, the staff approver is
-  still a staff user and not the revision author, and the listing is not
+  still a staff user and not the revision author, both approvers have
+  `users.active = 1`, and the listing is not
   `withdrawn`.
 - Approval rows: no DELETE; UPDATE only to set `revoked_*`.
 
 Limits: SQLite triggers enforce at write time and cannot re-run on read, so
 a user removed or deactivated after publishing is caught by the read-time
-predicate below, not by a trigger. Whether `users` has an account-active
-column to test must be checked against `portal_db.py:20-46` in the
-implementation PR (open decision 11). Trigger behavior is unverified until
-tested then.
+predicate below, not by a trigger. The existing `users.active` column is
+defined at `portal_db.py:20-46`; both approvers must have `active = 1`.
+No account-column or authentication-policy change is required. Trigger
+behavior remains unverified until implementation and tests.
 
 Publication/read predicate. One shared function is used by `publish` (inside
 a `BEGIN IMMEDIATE` write transaction) and by every public read. It returns
 the listing only if, in a single query: status is `published`;
 `published_revision = current_revision`; both approvals exist for that exact
 revision and hash, not revoked; approver roles and room ownership are valid
-as above; the staff approver is not that revision's author; and the revision
+as above; both approvers have `users.active = 1`; the staff approver is not
+that revision's author; and the revision
 satisfies the provenance predicates. If any term fails the listing is not
 served (404) and a `listing_events` row records `invalidate`.
 
@@ -482,6 +484,10 @@ Financial
 Consent integrity (direct SQL and app level)
 - Seller approval by an owner of a different room, by a staff user, or on a
   stale revision/hash is rejected.
+- After approval and publication, disable either approver using the existing
+  `users.active` field while leaving role and room ownership unchanged: the
+  next public read returns 404. Approval/publication with an already inactive
+  seller or staff reviewer is rejected.
 - A creates listing, B authors revision 2: B's staff approval of revision 2
   is rejected; A's is accepted if A did not author it.
 - Publish rejected when the seller approver no longer owns the room or the
@@ -523,10 +529,7 @@ operation of the approval controls; report if the browser test skips.
 9. Whether to attach off-platform consent (see 5) and how to label it.
 10. Whether any real (non-SYNTHETIC) listing is permitted before PR #7's
     audit findings and PR #10 are merged.
-11. Whether `users` can express an inactive/removed account for the
-    trigger and read predicate, and whether adding that is in scope (it
-    would touch account behavior and needs explicit approval).
-12. Whether a later immediate-invalidation public cache is ever wanted
+11. Whether a later immediate-invalidation public cache is ever wanted
     (default: `no-store` only).
 
 ## 13. Out of scope
