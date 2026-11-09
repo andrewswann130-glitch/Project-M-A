@@ -45,7 +45,7 @@ design neither duplicates nor assumes them.
 - PR #7: `docs/marketplace-functionality-audit.md`. Source of the P0/P1/P2
   requirements used here. Warns not to repurpose `clients`, `profiles` or
   `releases` as listings.
-- PR #10: exhibit built only from the checked-in sample. Closes the
+- PR #10: exhibit built only from the checked-in sample. Resolves the
   exact-name exhibit risk. A listing must never be sourced the way the
   exhibit is today.
 - PR #11: `pct=None` for zero revenue and bank multi-month exclusion.
@@ -118,7 +118,10 @@ Index on `(status)` and `(client_id)`.
 | `sde_amount` | REAL NULL |
 | `sde_year` | INTEGER NULL |
 | `sde_basis` | TEXT NULL CHECK in (`actual`,`ESTIMATE`) |
-| `financial_provenance` | TEXT NULL. Internal only (never public): which analysis run, document ids and receipts the figures were copied from |
+| `revenue_source_doc_id`, `sde_source_doc_id` | INTEGER NULL REFERENCES documents(id). Internal only (never public). Supporting document for that metric |
+| `revenue_source_ref`, `sde_source_ref` | TEXT NULL. Internal only. Receipt (document name and source line from `figures.Figure`, `figures.py:15-27`) and retrieval date |
+| `revenue_verbatim`, `sde_verbatim` | TEXT NULL. Internal only. Verbatim supporting excerpt |
+| `revenue_derivation`, `sde_derivation` | TEXT NULL. Internal only. Required written derivation for an `ESTIMATE` |
 | `is_synthetic` | INTEGER NOT NULL CHECK in (0,1) |
 | `content_hash` | TEXT NOT NULL. SHA-256 over the canonical serialization of every field above that is public, plus the hash algorithm version |
 | `created_by` | INTEGER NOT NULL REFERENCES users(id) |
@@ -127,7 +130,28 @@ Index on `(status)` and `(client_id)`.
 Constraints: each amount and its basis are paired:
 `CHECK ((revenue_amount IS NULL) = (revenue_basis IS NULL))`, same for SDE.
 A revenue amount of `0` is a real zero and is only valid with an explicit
-basis; it can never be produced by a missing value. Revisions are never
+basis; it can never be produced by a missing value.
+
+Per-metric provenance predicates (revenue shown; SDE is identical with its
+own columns). Every one is a table `CHECK`, so it holds regardless of
+application code:
+- `revenue_amount IS NULL` implies `revenue_basis`, `revenue_year`,
+  `revenue_source_doc_id`, `revenue_source_ref`, `revenue_verbatim` and
+  `revenue_derivation` are all NULL (unknown carries no claimed support).
+- `revenue_basis = 'actual'` requires `revenue_year`, `revenue_source_doc_id`,
+  `revenue_source_ref` and `revenue_verbatim` NOT NULL and non-empty
+  (`length(trim(x)) > 0`).
+- `revenue_basis = 'ESTIMATE'` requires `revenue_derivation` NOT NULL and
+  non-empty; it may not claim `actual` support.
+- `is_synthetic = 1` is a label; it does not waive provenance.
+
+Application and trigger checks (a CHECK cannot read other tables): on insert,
+a `BEFORE INSERT` trigger verifies the `*_source_doc_id` document belongs to
+the listing's own `client_id`, and the data layer verifies the verbatim
+excerpt appears in that document's extracted text and that the amount equals
+the derived figure. Provenance is per metric: revenue support never
+satisfies SDE. Provenance columns are immutable with the rest of the row.
+Revisions are never
 UPDATEd or DELETEd; an implementation adds `BEFORE UPDATE`/`BEFORE DELETE`
 triggers raising an error.
 
@@ -149,8 +173,52 @@ triggers raising an error.
 Same shape as seller approvals, with `user_id` a `staff` user,
 `checklist_json` (what was checked: blind check clean, figures match
 provenance, SYNTHETIC mark, no confidential field), and
-`CHECK (user_id <> <listing creator>)` enforced in the data layer so the
-reviewer is not the author of that revision (`created_by` on the revision).
+a non-author rule: the reviewer must differ from `created_by` of **the
+exact approved revision** (`listing_revisions.created_by` for
+`(listing_id, revision)`), not from the listing creator. Example: A creates
+the listing, B authors revision 2; B must not approve revision 2 (A may,
+as long as A did not author that revision). Enforced by a `BEFORE INSERT`
+trigger on this table (see "Integrity hardening").
+
+### Integrity hardening (proposed defense in depth)
+
+This is a proposed improvement. It is **not** a claim that an exploit exists
+today: no listing code exists on main, so there is nothing to exploit yet.
+It responds to the independent Codex review's consent-integrity
+recommendation by not relying on application code alone.
+
+Triggers (SQLite `BEFORE INSERT`/`BEFORE UPDATE`, `RAISE(ABORT)`):
+- Seller approval insert: `users.role = 'owner'` and
+  `users.client_id = listings.client_id`; the revision belongs to the
+  listing, is its `current_revision`, and `content_hash` equals that
+  revision's hash.
+- Staff approval insert: `users.role = 'staff'` and `user_id` differs from
+  `listing_revisions.created_by` for the exact revision, with the same
+  revision/hash match.
+- `listings` update to `status = 'published'` / `published_revision = N`:
+  abort unless N equals `current_revision`, a seller approval (decision
+  `approve`) and a staff approval both exist for `(listing_id, N)` with
+  `revoked_at IS NULL` and hash equal to the revision's hash, the seller
+  approver is still an owner of `listings.client_id`, the staff approver is
+  still a staff user and not the revision author, and the listing is not
+  `withdrawn`.
+- Approval rows: no DELETE; UPDATE only to set `revoked_*`.
+
+Limits: SQLite triggers enforce at write time and cannot re-run on read, so
+a user removed or deactivated after publishing is caught by the read-time
+predicate below, not by a trigger. Whether `users` has an account-active
+column to test must be checked against `portal_db.py:20-46` in the
+implementation PR (open decision 11). Trigger behavior is unverified until
+tested then.
+
+Publication/read predicate. One shared function is used by `publish` (inside
+a `BEGIN IMMEDIATE` write transaction) and by every public read. It returns
+the listing only if, in a single query: status is `published`;
+`published_revision = current_revision`; both approvals exist for that exact
+revision and hash, not revoked; approver roles and room ownership are valid
+as above; the staff approver is not that revision's author; and the revision
+satisfies the provenance predicates. If any term fails the listing is not
+served (404) and a `listing_events` row records `invalidate`.
 
 ### `listing_events` (append-only audit trail)
 
@@ -211,7 +279,8 @@ Every transition runs in one transaction that also inserts a
   `publish` re-checks the gate at read time as defense in depth: if either
   approval row is revoked or its hash differs, the listing is not served.
 - Seller withdrawal or decline revokes the seller approval, which also
-  unpublishes.
+  unpublishes. Public removal applies to future server responses only
+  (see section 8); copies a visitor already received cannot be recalled.
 - Changes to the source room (documents, profile, add-backs) never alter a
   listing. They may set an internal "source changed since snapshot" flag
   for staff, but do not unpublish or alter public text on their own. Whether
@@ -240,17 +309,29 @@ be a distinct, clearly labeled record, not a `listing_seller_approvals` row.
 ## 6. Financial fields
 
 - Revenue and SDE enter a revision only through a staff "pull from
-  analysis" action that reads the existing derived results, and records
-  `financial_provenance` (internal).
-- Only values the room already treats as supported are pulled. For SDE this
-  means the `counts` flags from `adjust.annotate` (`adjust.py:140-177`) and
-  the "reviewed" rule at `briefing.py:71`. If SDE is "Not final", the
-  revision stores `sde_amount = NULL`, `sde_basis = NULL`.
-- The code must not call `adjust.sde_by_year`'s `or 0` result as a figure
-  without that gate (`adjust.py:217-218`). A test pins this.
+  analysis" action that reads the existing derived results (no change to
+  existing calculation code) and records per-metric provenance (section 3).
+- **Listing SDE finalization predicate.** `briefing.py:71` treats a year as
+  reviewed when *any* adjustment for it is not `proposed`; that is weaker
+  than "every relevant adjustment is settled" and is not used as the gate.
+  A listing may store a non-NULL `sde_amount` for year Y only if, over all
+  adjustments of that year (`adjust.annotate`, `adjust.py:140-177`):
+  1. none has `status = 'proposed'` (no pending);
+  2. none is `accepted` with `counts = False` (no held or unsupported:
+     missing amount, document or basis, or an unresolved overlap/duplicate);
+  3. none has `amount IS NULL` and a non-rejected status (no unpriced);
+  4. the year's `adjust.sde_by_year` row exists, i.e. a full-year net income
+     figure with receipt exists (`adjust.py:212`).
+  Otherwise `sde_amount`, `sde_basis` and its provenance are NULL
+  ("not available"). Rejected adjustments do not block. Staff may still
+  publish revenue with SDE unknown. The stored SDE is the derived
+  `sde` value from the same run, never recomputed by listing code.
+- The code must not use `adjust.sde_by_year`'s `or 0` result
+  (`adjust.py:217-218`) as a figure without that predicate. A test pins this.
 - `revenue_basis`/`sde_basis` is `actual` only for figures that tie to
-  source documents; anything modeled or valuation-derived is `ESTIMATE`
-  and displayed with that word. Synthetic listings also display SYNTHETIC.
+  source documents and carry validated provenance; anything modeled or
+  valuation-derived is `ESTIMATE` with a written derivation and is displayed
+  with that word. Synthetic listings also display SYNTHETIC.
 - No price, valuation range or multiple is public in v1. The internal
   flat-fee figure is never shown. Public pricing text stays as in
   `docs/PRODUCT_VISION.md`.
@@ -283,16 +364,24 @@ estimates labeled).
 Never output: `client_id`, `clients.name`, `uid`, document or owner file
 names, ids or text, profile free text not copied into the revision,
 internal notes and messages, owner/employee/customer names, exact
-address, add-back lines, `financial_provenance`, approver identities,
+address, add-back lines, any `*_source_doc_id`, `*_source_ref`, `*_verbatim`
+or `*_derivation` provenance column, approver identities,
 `content_hash`, event details, `created_by`, `status` other than
 "published" (non-published listings return 404, not a "withdrawn" page).
 
 Also: no confidential fields in logs. `listing_events.detail` and the
 application logger record ids and hashes only. Query strings are not
-logged for listing routes. Responses send `Cache-Control: no-store` for
-staff and owner routes and short-lived caching for public routes only if
-unpublish is reflected within the cache window (the exhibit uses a 5 minute
-cache at `web.py:787-806`; listings should not use a longer one).
+logged for listing routes. Staff and owner routes send
+`Cache-Control: no-store`. **All public listing responses initially also send
+`Cache-Control: no-store`** (list and detail), and no server-side cache holds
+listing content. The exhibit's 5 minute cache (`web.py:787-806`) is not
+reused for listings. Reason: edit, withdraw and unpublish must remove
+visibility for the next server response, which a TTL cache would contradict.
+A cache may be introduced only by a later approved design with immediate
+invalidation in the same transaction as the state change. This governs
+responses the server sends after the change; it cannot erase copies a
+visitor, browser or third party already received, and the document makes no
+such claim.
 
 ## 9. SYNTHETIC examples (illustrative only)
 
@@ -303,7 +392,7 @@ All names, figures and text below are invented for this document.
    revenue with "SYNTHETIC" and "SDE: not available". Not zero.
 2. **SYNTHETIC HVAC, region Southeast.** revenue NULL, SDE 180,000
    `ESTIMATE`, with its derivation recorded in the internal
-   `financial_provenance`. Public output shows revenue as unknown and SDE
+   `sde_derivation`. Public output shows revenue as unknown and SDE
    with the word ESTIMATE.
 3. **SYNTHETIC listing edited after approval.** revision 2 voids both
    approvals; listing leaves `published`; public URL returns 404 until
@@ -375,10 +464,35 @@ Financial
 - NULL revenue/SDE renders as unknown ("not available"), never 0 and never
   "$0".
 - NULL amount with a basis, or amount without a basis, is rejected.
-- SDE for a year with unreviewed add-backs is stored as NULL, not as
-  `net_income + 0` (guards `adjust.py:217-218`).
+- SDE for a year with any pending, unpriced, or held/unsupported
+  adjustment is stored as NULL, not as `net_income + 0`
+  (guards `adjust.py:217-218`). Case: one accepted supported adjustment
+  plus one proposed adjustment with unknown amount must give NULL SDE even
+  though `briefing.py:71` would call the year reviewed. A held accepted
+  adjustment (e.g. missing document) alone also gives NULL. All adjustments
+  settled and supported gives a stored SDE equal to the derived value.
+- Per-metric provenance: an `actual` revenue or SDE without source doc,
+  ref and verbatim is rejected by the table CHECK (direct SQL insert, not
+  only the app); `ESTIMATE` without derivation is rejected; amount NULL
+  with any provenance column set is rejected; a source document from
+  another client's room is rejected; revenue provenance cannot satisfy SDE.
 - `ESTIMATE` figures render with the word ESTIMATE; SYNTHETIC listings
-  render SYNTHETIC; an `actual` basis cannot be set when provenance is empty.
+  render SYNTHETIC.
+
+Consent integrity (direct SQL and app level)
+- Seller approval by an owner of a different room, by a staff user, or on a
+  stale revision/hash is rejected.
+- A creates listing, B authors revision 2: B's staff approval of revision 2
+  is rejected; A's is accepted if A did not author it.
+- Publish rejected when the seller approver no longer owns the room or the
+  approver role changed after approval; a published listing then stops
+  being served at read time.
+
+Caching
+- Warm-cache scenario: request the public detail and list (response has
+  `Cache-Control: no-store`), then edit, withdraw and unpublish in turn;
+  the next public request returns 404 or the new content each time, with
+  no stale body.
 
 Data and migration
 - v6 to v7 upgrade creates empty tables, passes `foreign_key_check`, and
@@ -409,6 +523,11 @@ operation of the approval controls; report if the browser test skips.
 9. Whether to attach off-platform consent (see 5) and how to label it.
 10. Whether any real (non-SYNTHETIC) listing is permitted before PR #7's
     audit findings and PR #10 are merged.
+11. Whether `users` can express an inactive/removed account for the
+    trigger and read predicate, and whether adding that is in scope (it
+    would touch account behavior and needs explicit approval).
+12. Whether a later immediate-invalidation public cache is ever wanted
+    (default: `no-store` only).
 
 ## 13. Out of scope
 
