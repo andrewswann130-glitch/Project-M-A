@@ -38,7 +38,7 @@
   <span class="spacer"></span>
   <a class="hbtn icon" href="{{ url_for('landing') }}#how" title="How Tieout works" aria-label="How Tieout works">{{ icon('help') }}</a>
   {% if me and me.is_authenticated %}
-  {% if me.is_staff %}<a class="hbtn" href="{{ url_for('staff_marketplace') }}">Marketplace</a><a class="hbtn" href="{{ url_for('ops') }}">Staff hub</a>{% endif %}
+  {% if me.is_staff %}<a class="hbtn" href="{{ url_for('ops') }}">Staff hub</a>{% endif %}
   <a class="who" title="Account settings for {{ me.email }}" href="{{ url_for('account') }}">{{ me.name }}</a>
   <form method="post" action="{{ url_for('logout') }}" style="margin:0"><button class="hbtn" title="Sign out to switch to another account">Sign out</button></form>
   {% else %}<a class="hbtn" href="{{ url_for('login') }}">Sign in</a>{% endif %}

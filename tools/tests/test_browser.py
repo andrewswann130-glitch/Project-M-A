@@ -313,6 +313,20 @@ def test_staff_drawer_works_from_the_keyboard(new_page, site):
     assert p.locator("#gq").is_visible()
 
 
+def test_marketplace_is_reachable_from_staff_navigation_on_a_phone(new_page, site):
+    p = _staff(new_page, site, viewport={"width": 390, "height": 844})
+    room = _room(p, site)
+    p.goto(site["base"] + room + "/overview")
+    p.click("#nav-open")
+    p.locator("#nav a", has_text="Marketplace").click()
+    p.wait_for_url("**/staff/marketplace")
+    assert p.locator("h1").inner_text() == "Marketplace listings"
+    p.goto(site["base"] + "/ops")
+    assert p.evaluate(OVERFLOW) == 0
+    p.locator(".page-head .actions a", has_text="Marketplace listings").click()
+    p.wait_for_url("**/staff/marketplace")
+
+
 def test_add_back_needs_support_and_overlaps_are_resolved_in_the_page(new_page, site):
     p = _staff(new_page, site)
     room = _room(p, site)
