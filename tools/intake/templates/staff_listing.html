@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% from "_marketplace_figures.html" import figures %}
+{% block title %}{{ 'Listing' if lst else 'New listing' }} · Marketplace · Tieout data room{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ asset_url('marketplace.css') }}">{% endblock %}
+{% block body %}
+<div class="mkt">
+  <p><a href="{{ url_for('staff_marketplace') }}">&larr; All listings</a></p>
+  <h1>{{ 'Listing for ' ~ room.name if room else 'Listing' }}</h1>
+  <div class="mkt-banner" role="note"><strong>SYNTHETIC.</strong> This business is invented practice material. The text below is what the public would see; the figures' sources are shown only to staff.</div>
+  {% if error %}<div class="mkt-error err" role="alert">{{ error }}</div>{% endif %}
+
+  {% if lst %}
+  <p>Status: <span class="mkt-status {{ lst.status }}">{{ lst.status|replace('_', ' ') }}</span> · Revision {{ lst.current_revision }}
+    {% if lst.status == 'published' %}· <a href="{{ url_for('marketplace_listing', pid=lst.public_id) }}">public page</a> · re-check due {{ lst.recheck_due_at }}{% endif %}</p>
+  {% if preview %}
+  <h2>What the public sees</h2>
+  <article class="mkt-detail">
+    <h3>{{ preview.headline }}</h3>
+    <p class="mkt-meta">{{ preview.industry }} · {{ preview.region }}{% if preview.established %} · Founded {{ preview.established }}{% endif %}</p>
+    <p class="summary">{{ preview.summary }}</p>
+    {{ figures(preview, metrics) }}
+  </article>
+  <p class="mkt-meta">Content hash: <code>{{ rev.content_hash }}</code></p>
+  <table class="mkt-table">
+    <thead><tr><th>Figure</th><th>Source (staff only)</th></tr></thead>
+    <tbody>{% for key, label in metrics.items() %}<tr><td>{{ label }}</td>
+      <td>{% if rev[key ~ '_source_kind'] == 'derived' %}Derived from the room's tie-out: {{ '${:,.0f}'.format(rev[key ~ '_source_amount']) }}
+        {% elif rev[key ~ '_source_kind'] %}Entered by staff (SYNTHETIC){% else %}Hidden{% endif %}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% endif %}
+
+  <h2>Approvals</h2>
+  <ul>
+    <li>Seller: {% if ap.seller %}approved by {{ ap.seller.user_name }}, {{ ap.seller.approved_at }}{% else %}not yet{% endif %}</li>
+    <li>Staff: {% if ap.staff %}approved by {{ ap.staff.user_name }}, {{ ap.staff.approved_at }}{% if ap.staff.self_approval %} (self-approval, allowed only because the room is certified SYNTHETIC){% endif %}{% else %}not yet{% endif %}</li>
+    {% for f in ap.flags %}<li class="mkt-error">Open flag: {{ f.metric }}, {{ f.reason|replace('_', ' ') }}</li>{% endfor %}
+  </ul>
+
+  <div class="mkt-actions mkt-form">
+    {% if lst.status == 'draft' %}
+    <form method="post" action="{{ url_for('staff_listing_submit', pid=lst.public_id) }}"><button>Send to the seller for approval</button></form>
+    {% elif lst.status == 'awaiting_staff' %}
+    <form method="post" action="{{ url_for('staff_listing_approve', pid=lst.public_id) }}">
+      <label class="check"><input type="checkbox" name="confirm" value="yes"> I approve exactly the text and figures shown above.</label><button>Approve as staff</button></form>
+    {% elif lst.status == 'approved' %}
+    <form method="post" action="{{ url_for('staff_listing_publish', pid=lst.public_id) }}">
+      <label class="check"><input type="checkbox" name="confirm" value="yes"> Publish this approved, SYNTHETIC listing on the public marketplace.</label><button>Publish</button></form>
+    {% endif %}
+    {% if lst.status in ('published', 'review_required', 'awaiting_staff', 'approved') %}
+    <form method="post" action="{{ url_for('staff_listing_recheck', pid=lst.public_id) }}"><button class="secondary">Recheck sources</button></form>
+    {% endif %}
+  </div>
+  {% if lst.status in ('published', 'approved', 'awaiting_staff') %}
+  <form method="post" class="mkt-form" action="{{ url_for('staff_listing_flag', pid=lst.public_id) }}">
+    <div class="row"><div><label for="fm">Flag a figure</label><select id="fm" name="metric">{% for key, label in metrics.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}<option value="documents">Documents</option></select></div>
+      <div><label for="fr">Why</label><input id="fr" name="reason" maxlength="200"></div></div><button class="small secondary">Flag and take down</button></form>
+  {% endif %}
+  {% if lst.status != 'withdrawn' %}
+  <form method="post" class="mkt-form" action="{{ url_for('staff_listing_withdraw', pid=lst.public_id) }}">
+    <label class="check"><input type="checkbox" name="confirm" value="yes"> Withdraw this listing. It can't be brought back.</label>
+    <div class="row"><div><label for="wr">Reason (optional)</label><input id="wr" name="reason" maxlength="200"></div></div><button class="small secondary">Withdraw</button></form>
+  {% endif %}
+  {% endif %}
+
+  {% if not lst or lst.status != 'withdrawn' %}
+  <h2>{{ 'Edit (saves a new revision and unpublishes)' if lst else 'Write the listing' }}</h2>
+  <form class="mkt-form" method="post" action="{{ url_for('staff_listing_save', pid=lst.public_id) if lst else url_for('staff_listing_create', cid=room.id) }}">
+    <fieldset><legend>Blind text (no names, contact details or web addresses)</legend>
+      <div><label for="headline">Headline</label><input id="headline" name="headline" maxlength="120" value="{{ form.get('headline', '') }}"></div>
+      <div><label for="summary">Description</label><textarea id="summary" name="summary" maxlength="1500">{{ form.get('summary', '') }}</textarea></div>
+      <div class="row">
+        <div><label for="industry">Industry</label><input id="industry" name="industry" maxlength="60" value="{{ form.get('industry', '') }}"></div>
+        <div><label for="region">Region</label><input id="region" name="region" maxlength="60" value="{{ form.get('region', '') }}"></div>
+        <div><label for="established">Year founded</label><input id="established" name="established" inputmode="numeric" maxlength="4" value="{{ form.get('established', '') }}"></div>
+      </div></fieldset>
+    {% for key, label in metrics.items() %}
+    <fieldset><legend>{{ label }}</legend>
+      <div class="row">
+        <div><label for="{{ key }}_mode">Show as</label><select id="{{ key }}_mode" name="{{ key }}_mode">
+          {% for m in modes %}<option value="{{ m }}" {{ 'selected' if form.get(key ~ '_mode', 'hidden') == m }}>{{ m }}</option>{% endfor %}</select></div>
+        <div><label for="{{ key }}_source">Figure comes from</label><select id="{{ key }}_source" name="{{ key }}_source">
+          <option value="entry" {{ 'selected' if form.get(key ~ '_source', 'entry') == 'entry' }}>A SYNTHETIC example I type in</option>
+          <option value="derived" {{ 'selected' if form.get(key ~ '_source') == 'derived' }}>The room's tie-out</option></select></div>
+        <div><label for="{{ key }}_entry">Example amount ($)</label><input id="{{ key }}_entry" name="{{ key }}_entry" inputmode="decimal" value="{{ form.get(key ~ '_entry', '') }}"></div>
+        <div><label for="{{ key }}_year">Year</label><input id="{{ key }}_year" name="{{ key }}_year" inputmode="numeric" maxlength="4" value="{{ form.get(key ~ '_year', '') }}"></div>
+        <div><label for="{{ key }}_band">Range width</label><select id="{{ key }}_band" name="{{ key }}_band"><option value="">n/a</option>
+          {% for b in bands %}<option value="{{ b }}" {{ 'selected' if form.get(key ~ '_band', '')|string == b|string }}>${{ '{:,}'.format(b) }}</option>{% endfor %}</select></div>
+      </div></fieldset>
+    {% endfor %}
+    <button>{{ 'Save new revision' if lst else 'Save draft' }}</button>
+  </form>
+  {% endif %}
+
+  {% if lst %}
+  <h2>History</h2>
+  <ul class="mkt-log">{% for e in events %}<li>{{ e.at }} · {{ e.action }}{% if e.actor %} · {{ e.actor }}{% endif %}{% if e.detail %} · {{ e.detail }}{% endif %}</li>{% endfor %}</ul>
+  {% endif %}
+</div>
+{% endblock %}

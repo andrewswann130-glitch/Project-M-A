@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Marketplace listings · Tieout data room{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ asset_url('marketplace.css') }}">{% endblock %}
+{% block body %}
+<div class="mkt">
+  <h1>Marketplace listings</h1>
+  <p class="lede">Only rooms certified as SYNTHETIC can have a listing. A listing is shown publicly only after the seller and a staff member have both approved the exact text, and it leaves the marketplace after 7 days unless rechecked. <a href="{{ url_for('marketplace') }}">See the public page</a>.</p>
+
+  <h2>Listings</h2>
+  {% if listings %}
+  <table class="mkt-table">
+    <thead><tr><th>Headline</th><th>Room</th><th>Status</th><th>Revision</th><th>Re-check due</th></tr></thead>
+    <tbody>
+    {% for l in listings %}
+    <tr><td><a href="{{ url_for('staff_listing', pid=l.public_id) }}">{{ l.headline }}</a></td><td>{{ l.room_name }}</td>
+      <td><span class="mkt-status {{ l.status }}">{{ l.status|replace('_', ' ') }}</span></td><td>{{ l.current_revision }}</td>
+      <td>{{ l.recheck_due_at or '' }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<div class="mkt-empty">No listings yet.</div>{% endif %}
+
+  <h2>Synthetic rooms</h2>
+  <p class="mkt-meta">A room's name containing SYNTHETIC is required but is not enough: a staff member must also certify it, which is recorded with their name.</p>
+  <table class="mkt-table">
+    <thead><tr><th>Room</th><th>Certification</th><th>Listing</th></tr></thead>
+    <tbody>
+    {% for r in rooms %}
+    <tr><td>{{ r.name }}</td>
+      <td>{% if r.cert %}Certified {{ r.cert.certified_at[:10] }}
+          <form method="post" action="{{ url_for('staff_listing_revoke', cid=r.id) }}" class="mkt-form">
+            <label class="check"><input type="checkbox" name="confirm" value="yes"> Revoke (takes its listing down)</label><button class="small secondary">Revoke</button></form>
+        {% else %}
+          <form method="post" action="{{ url_for('staff_listing_certify', cid=r.id) }}" class="mkt-form">
+            <label class="check"><input type="checkbox" name="confirm" value="yes"> {{ cert_statement }}</label><button class="small">Certify as SYNTHETIC</button></form>
+        {% endif %}</td>
+      <td>{% if r.listing %}<a href="{{ url_for('staff_listing', pid=r.listing.public_id) }}">{{ r.listing.status|replace('_', ' ') }}</a>
+        {% elif r.cert %}<a class="btn small" href="{{ url_for('staff_listing_new', cid=r.id) }}">Write a listing</a>{% else %}Certify first{% endif %}</td></tr>
+    {% else %}<tr><td colspan="3">No synthetic rooms.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
