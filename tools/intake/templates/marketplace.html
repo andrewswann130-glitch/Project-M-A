@@ -1,0 +1,46 @@
+{% extends "site.html" %}
+{% from "_marketplace_figures.html" import figures %}
+{% block title %}Marketplace · Tieout{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ asset_url('marketplace.css') }}">{% endblock %}
+{% block body %}
+<div class="mkt">
+  <h1>Marketplace</h1>
+  <p class="lede">Blind summaries of businesses whose owners approved exactly what appears here. No names, no contact details, no documents.</p>
+  <div class="mkt-banner" role="note"><strong>SYNTHETIC practice listings.</strong> Every business on this page is invented for testing. Nothing here is a real company, an offer to sell, or an appraisal. Tieout is not a CPA firm and gives no assurance on any figure.</div>
+
+  <form class="mkt-filters" method="get" action="{{ url_for('marketplace') }}" role="search" aria-label="Search listings">
+    <div><label for="q">Search</label><input id="q" name="q" type="search" maxlength="80" value="{{ f.q }}"></div>
+    <div><label for="industry">Industry</label>
+      <select id="industry" name="industry"><option value="">Any</option>
+        {% for i in facets.industry %}<option value="{{ i }}" {{ 'selected' if i|lower == f.industry|lower }}>{{ i }}</option>{% endfor %}</select></div>
+    <div><label for="region">Region</label>
+      <select id="region" name="region"><option value="">Any</option>
+        {% for r in facets.region %}<option value="{{ r }}" {{ 'selected' if r|lower == f.region|lower }}>{{ r }}</option>{% endfor %}</select></div>
+    {% for key, label in metrics.items() %}
+    <div><label for="{{ key }}_min">{{ label }}, at least ($)</label><input id="{{ key }}_min" name="{{ key }}_min" inputmode="decimal" maxlength="20" value="{{ f[key ~ '_min'] }}"></div>
+    <div><label for="{{ key }}_max">{{ label }}, at most ($)</label><input id="{{ key }}_max" name="{{ key }}_max" inputmode="decimal" maxlength="20" value="{{ f[key ~ '_max'] }}"></div>
+    {% endfor %}
+    <div><label for="sort">Sort by</label>
+      <select id="sort" name="sort">{% for k, (label, _) in sorts.items() %}<option value="{{ k }}" {{ 'selected' if k == f.sort }}>{{ label }}</option>{% endfor %}</select></div>
+    <div class="actions"><button type="submit">Search</button><a class="btn secondary" href="{{ url_for('marketplace') }}">Clear</a></div>
+  </form>
+
+  {% for n in notes %}<p class="mkt-notes" role="alert">{{ n }}</p>{% endfor %}
+  <p class="mkt-count" aria-live="polite">{{ results|length }} listing{{ '' if results|length == 1 else 's' }}{% if capped %} (showing the first {{ results|length }}){% endif %}. A listing that hides a figure isn't matched by a filter on that figure.</p>
+
+  {% if results %}
+  <ul class="mkt-grid">
+    {% for r in results %}
+    <li class="mkt-card">
+      <span class="mkt-badge">Synthetic</span>
+      <h2><a href="{{ url_for('marketplace_listing', pid=r.public_id) }}">{{ r.headline }}</a></h2>
+      <p class="mkt-meta">{{ r.industry }} · {{ r.region }}{% if r.established %} · Founded {{ r.established }}{% endif %}</p>
+      {{ figures(r, metrics) }}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <div class="mkt-empty"><p><strong>No listings match.</strong></p><p>Try fewer filters. Listings appear only after the seller and Tieout have both approved them.</p></div>
+  {% endif %}
+</div>
+{% endblock %}

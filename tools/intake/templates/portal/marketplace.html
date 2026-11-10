@@ -1,0 +1,39 @@
+{% extends "portal/base.html" %}
+{% from "_marketplace_figures.html" import figures %}
+{% block title %}Marketplace listing{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ asset_url('marketplace.css') }}">{% endblock %}
+{% block body %}
+<div class="mkt">
+  <h1>Your marketplace listing</h1>
+  {% if not lst %}
+  <div class="mkt-empty"><p><strong>There is no listing for your business.</strong></p><p>Nothing about your business is shown publicly. If Tieout proposes a listing, it will appear here for your approval first.</p></div>
+  {% else %}
+  <div class="mkt-banner" role="note"><strong>SYNTHETIC test listing.</strong> This is practice material. It describes an invented business.</div>
+  <p>Status: <span class="mkt-status {{ lst.status }}">{{ lst.status|replace('_', ' ') }}</span></p>
+  <p>This is exactly what a visitor would see, and nothing else: no name, contact details, documents or private notes.</p>
+  <article class="mkt-detail">
+    <h2>{{ preview.headline }}</h2>
+    <p class="mkt-meta">{{ preview.industry }} · {{ preview.region }}{% if preview.established %} · Founded {{ preview.established }}{% endif %}</p>
+    <p class="summary">{{ preview.summary }}</p>
+    {{ figures(preview, metrics) }}
+  </article>
+
+  {% if lst.status == 'awaiting_seller' %}
+  <form class="mkt-form" method="post" action="{{ url_for('portal_marketplace_approve') }}">
+    <input type="hidden" name="shown_hash" value="{{ rev.content_hash }}">
+    <label class="check"><input type="checkbox" name="consent" value="yes"> {{ consent }}</label>
+    <button>Approve this listing</button>
+  </form>
+  {% elif ap and ap.seller %}
+  <p>You approved this exact text on {{ ap.seller.approved_at[:10] }}.</p>
+  {% endif %}
+
+  {% if lst.status != 'withdrawn' %}
+  <form class="mkt-form" method="post" action="{{ url_for('portal_marketplace_withdraw') }}">
+    <label class="check"><input type="checkbox" name="confirm" value="yes"> Withdraw this listing and stop showing it. This can't be undone.</label>
+    <button class="secondary small">Withdraw</button>
+  </form>
+  {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

@@ -934,6 +934,8 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
         return render_template("privacy.html", contact=portal.contact())
     portal.register(app, conn, cfg)
     staff_portal.register(app, conn, cfg, {"load": load, "as_of_date": as_of_date})
+    from . import listings_web
+    listings_web.register(app, conn, cfg, {"as_of_date": as_of_date})
 
     @app.cli.command("create-staff")
     @click.option("--email", prompt=True)
