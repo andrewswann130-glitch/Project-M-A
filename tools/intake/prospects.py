@@ -16,7 +16,7 @@ from datetime import date
 from flask import Response, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user
 
-from . import config, inquiries, portal_db, store
+from . import config, inquiries, ledger, portal_db, store
 from .auth import access
 
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -58,6 +58,7 @@ def results(conn, real: list[dict], today: date) -> dict:
         "by_stage": [(label, sum(r["stage"] == k for r in real)) for k, label in inquiries.STAGES.items()],
         "total": len(real),
         "awaiting": sum(inquiries.needs_action(r, today) for r in real),
+        "unanswered": sum(r["stage"] == "new" and not r.get("last_contact_on") for r in real),
         "started": len(started),
         "released": sum(len(portal_db.releases(conn, c["id"], active_only=True)) for c in started),
         "hours": sum(e["minutes"] for c in started for e in store.time_entries(conn, c["id"])) / 60,
@@ -116,7 +117,8 @@ def register(app, conn, cfg, leads, admin_ok):
         if not isinstance(me, dict):
             return me
         real = leads.list(is_test=False) if me["real"] else []
-        return render_template("pipeline_results.html", me_view=me, r=results(conn, real, date.today()), n_test=len(leads.list(is_test=True)))
+        return render_template("pipeline_results.html", me_view=me, r=results(conn, real, date.today()), n_test=len(leads.list(is_test=True)),
+                               money=ledger.load(), conversations=ledger.conversations_logged())
 
     @app.get("/pipeline/<int:iid>")
     @access("staff_or_admin")

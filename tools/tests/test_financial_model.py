@@ -93,3 +93,9 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
+
+
+def test_spreadsheet_matches_python_recompute():
+    """Runs the check above under pytest. Until 2026-11-10 this file had no test_ function, so
+    `pytest tools/tests` collected nothing here and CI never checked the model."""
+    assert main() == 0
