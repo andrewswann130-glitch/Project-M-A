@@ -119,6 +119,18 @@ def test_conversation_count_reads_the_evidence_store_read_only():
     assert ledger.conversations_logged(db) == 2
 
 
+def test_conversation_count_handles_uri_characters_without_writing(tmp_path):
+    folder = tmp_path / "SYNTHETIC # percent% records"
+    folder.mkdir()
+    db = folder / "evidence.db"
+    with sqlite3.connect(db) as conn:
+        conn.execute("CREATE TABLE conversations (id INTEGER PRIMARY KEY, contact TEXT)")
+        conn.execute("INSERT INTO conversations(contact) VALUES ('SYNTHETIC only')")
+    original = db.read_bytes()
+    assert ledger.conversations_logged(db) == 1
+    assert db.read_bytes() == original
+
+
 # ---------------------------------------------------------------- the page
 
 

@@ -19,6 +19,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
+import os
 import secrets
 import shutil
 import struct
@@ -41,6 +43,7 @@ STATUS_FILE = ".offsite-status.json"
 SUFFIX = ".tar.gz.enc"
 MAX_AGE_HOURS = 48          # older than this and a real-client server closes
 EVERY_SECONDS = 24 * 3600
+log = logging.getLogger(__name__)
 
 
 class OffsiteError(Exception):
@@ -174,7 +177,8 @@ def store_for(cfg):
 
 def status(data_dir) -> dict:
     try:
-        return json.loads((Path(data_dir) / STATUS_FILE).read_text())
+        result = json.loads((Path(data_dir) / STATUS_FILE).read_text(encoding="utf-8"))
+        return result if isinstance(result, dict) else {}
     except (OSError, ValueError):
         return {}
 
@@ -182,15 +186,24 @@ def status(data_dir) -> dict:
 def _record(data_dir, **result):
     previous = status(data_dir)
     result["last_success_at"] = result["at"] if result.get("ok") else previous.get("last_success_at")
-    (Path(data_dir) / STATUS_FILE).write_text(json.dumps(result, indent=1))
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=data_dir,
+                                         prefix=".offsite-status-", suffix=".tmp", delete=False) as output:
+            temporary = Path(output.name)
+            json.dump(result, output, indent=1)
+            output.flush()
+            os.fsync(output.fileno())
+        temporary.replace(Path(data_dir) / STATUS_FILE)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
     return result
 
 
 def recent(data_dir, now: datetime | None = None) -> bool:
     last = status(data_dir).get("last_success_at")
-    if not last:
-        return False
-    return datetime.fromisoformat(last) > (now or datetime.now(timezone.utc)) - timedelta(hours=MAX_AGE_HOURS)
+    return config._recent_timestamp(last, timedelta(hours=MAX_AGE_HOURS), now=now)
 
 
 def _public_error(exc: BaseException) -> str:
@@ -253,12 +266,16 @@ def start_worker(cfg, every: int = EVERY_SECONDS, store=None) -> threading.Threa
     def loop():
         while not stop.is_set():
             last = status(cfg.data_dir).get("at")
-            due = not last or datetime.fromisoformat(last) < datetime.now(timezone.utc) - timedelta(seconds=every)
+            due = not config._recent_timestamp(last, timedelta(seconds=every), now=datetime.now(timezone.utc))
             if due:
                 try:
                     run_once(cfg.data_dir, store or store_for(cfg), cfg.backup_key, cfg.backup_keep)
                 except Exception as exc:  # noqa: BLE001
-                    _record(cfg.data_dir, ok=False, at=datetime.now(timezone.utc).isoformat(timespec="seconds"), error=_public_error(exc))
+                    try:
+                        _record(cfg.data_dir, ok=False, at=datetime.now(timezone.utc).isoformat(timespec="seconds"), error=_public_error(exc))
+                    except OSError:
+                        # A full or unavailable disk must not permanently stop later attempts.
+                        log.error("Off-site backup status could not be written; the worker will retry.")
             stop.wait(min(every, 3600))
     t = threading.Thread(target=loop, name="tieout-offsite", daemon=True)
     t.stop = stop

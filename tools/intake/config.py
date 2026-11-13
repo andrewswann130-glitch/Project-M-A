@@ -205,15 +205,29 @@ def real_uploads_open(cfg: Settings) -> bool:
 
 def storage_marker_ok(cfg: Settings) -> bool:
     try:
-        return json.loads((Path(cfg.data_dir) / STORAGE_MARKER).read_text())["deployment"] == cfg.deployment
+        marker = json.loads((Path(cfg.data_dir) / STORAGE_MARKER).read_text(encoding="utf-8"))
+        return isinstance(marker, dict) and marker.get("deployment") == cfg.deployment
     except (OSError, ValueError, KeyError):
+        return False
+
+
+def _recent_timestamp(value, max_age: timedelta, now: datetime | None = None) -> bool:
+    """Only an aware timestamp in the elapsed evidence window is valid."""
+    if not isinstance(value, str):
+        return False
+    try:
+        at = datetime.fromisoformat(value)
+        now = now or datetime.now(timezone.utc)
+        return at.tzinfo is not None and now - max_age < at <= now
+    except (TypeError, ValueError):
         return False
 
 
 def restore_proof_ok(cfg: Settings) -> bool:
     try:
-        proof = json.loads((Path(cfg.data_dir) / RESTORE_PROOF).read_text())
-        return proof["ok"] and datetime.fromisoformat(proof["at"]) > datetime.now(timezone.utc) - timedelta(days=RESTORE_PROOF_MAX_DAYS)
+        proof = json.loads((Path(cfg.data_dir) / RESTORE_PROOF).read_text(encoding="utf-8"))
+        return (isinstance(proof, dict) and proof.get("ok") is True
+                and _recent_timestamp(proof.get("at"), timedelta(days=RESTORE_PROOF_MAX_DAYS)))
     except (OSError, ValueError, KeyError):
         return False
 
