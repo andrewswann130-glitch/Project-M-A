@@ -39,6 +39,8 @@ services:
         sync: false
       - key: BACKUP_S3_ENDPOINT
         sync: false                  # the provider's S3 address; leave unset for AWS
+      - key: BACKUP_S3_REGION
+        sync: false                  # Backblaze: the region in the endpoint, e.g. us-east-005
       - key: BACKUP_S3_ACCESS_KEY
         sync: false                  # a key limited to this one bucket
       - key: BACKUP_S3_SECRET_KEY
@@ -48,12 +50,18 @@ services:
       - key: MAIL_PROVIDER
         value: smtp
       - key: SMTP_HOST
-        sync: false
+        value: smtp.gmail.com        # the company Gmail account; swap for a mail provider if volume grows
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_SECURITY
+        value: starttls
       - key: SMTP_USERNAME
-        sync: false
+        value: tieoutai@gmail.com
       - key: SMTP_PASSWORD
-        sync: false
+        sync: false                  # a Gmail app password (needs 2-Step Verification), never the account password
       - key: MAIL_FROM
-        sync: false
+        value: tieoutai@gmail.com
+      - key: TIEOUT_CONTACT_EMAIL
+        value: tieoutai@gmail.com    # the monitored support address; the server won't open accounts without it
       - key: DATABASE_URL
         sync: false                  # a separate Neon database, or leave unset for DATA_DIR/inquiries.db
