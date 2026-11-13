@@ -1,0 +1,2 @@
+date,vendor,item,amount_usd,billing,paid_by,approved_by,reference,note
+2026-11-05,Render,Web service tieout-app (public demo),0.00,free,,,"docs/client-ready-handoff.md:12 (service tieout-app, free plan)","Free plan, no persistent disk. A paid disk is recurring spend and needs every member's written approval (Team Agreement 6.3)."

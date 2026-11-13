@@ -47,6 +47,7 @@
     </ul>
     <h2 id="nav-tools">Room tools</h2>
     <ul class="tools" aria-labelledby="nav-tools">
+      {% if me.is_staff %}<li><a href="{{ url_for('staff_marketplace') }}"><span class="ix" aria-hidden="true"></span><span class="lbl">Marketplace</span></a></li>{% endif %}
       {% for ep, label in room_pages if ep != 'score' or c.is_synthetic %}
       <li><a href="{{ url_for(ep, cid=c.id) }}" {{ 'aria-current="page"'|safe if ep == active }}><span class="ix" aria-hidden="true"></span><span class="lbl">{{ label }}</span>
         {%- if ep == 'time' and a and a.time %}<span class="n">{{ '%.1f'|format(a.time.hours) }}h</span>{% endif %}</a></li>

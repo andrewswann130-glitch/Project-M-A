@@ -2,7 +2,7 @@
 {% block title %}Staff hub · Tieout{% endblock %}
 {% block body %}
 <div class="page-head"><h1>Staff hub</h1>
-  <div class="actions"><a class="btn secondary small" href="{{ url_for('pipeline') }}">Inquiries</a><a class="btn secondary small" href="{{ url_for('account') }}">My account</a></div></div>
+  <div class="actions"><a class="btn secondary small" href="{{ url_for('staff_marketplace') }}">Marketplace listings</a><a class="btn secondary small" href="{{ url_for('pipeline') }}">Inquiries</a><a class="btn secondary small" href="{{ url_for('account') }}">My account</a></div></div>
 {% if demo %}<p class="notice" role="note"><span>This is the public demo: real inquiries are hidden and account actions are off.</span></p>{% endif %}
 {% if problems %}<section class="notice warn" role="note"><span><b>Not open for accounts or real records:</b>
   <ul style="margin:var(--s1) 0 0;padding-left:18px">{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul></span></section>{% endif %}

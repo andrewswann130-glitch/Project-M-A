@@ -27,7 +27,7 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
-SCHEMA_VERSION = 6   # v6 (Nov 4): accounts (pending role, tokens, MFA, recovery codes), mail queue, durable throttling.
+SCHEMA_VERSION = 7   # v7: marketplace listings (additive tables/triggers). v6 (Nov 4): accounts (pending role, tokens, MFA, recovery codes), mail queue, durable throttling.
                      # v2 (Sept 29): adjustments + profiles. v3: engagements, time_entries, issue_status, requests.
                      # v4 (Oct 1): client portal (portal_db.py), room uids, withdrawn documents
 
@@ -193,6 +193,8 @@ def connect(path: str | Path | None = None) -> sqlite3.Connection:
     conn.executescript(SCHEMA)
     from . import portal_db           # client portal tables + added columns (v4)
     portal_db.migrate(conn)
+    from . import listings            # marketplace listings (v7), additive and unpublished by default
+    listings.migrate(conn)
     conn.execute("INSERT OR REPLACE INTO meta VALUES ('schema_version', ?)", (str(SCHEMA_VERSION),))
     conn.commit()
     return conn

@@ -30,7 +30,7 @@ location for each type of record."
 | Competitor/price comparison | derived from `evidence` | generated Markdown | report generator | `docs/market-comparison.md` |
 | Opportunity definitions | `docs/opportunities.md` | Markdown, git-versioned | humans | — |
 | Financial assumptions | `docs/financial-assumptions.md` → later `finance/model.xlsx` | Markdown → spreadsheet | humans + review | model outputs |
-| Financial actuals | `finance/actuals.csv` | CSV, append-only | operations | dashboard |
+| Financial actuals: money received (revenue, refunds), each row with a payment reference; the counterparty is an inquiry or room id, never a name | `finance/actuals.csv` | CSV, append-only, committed | operations | Operating results (`/pipeline/results`) via `tools/intake/ledger.py`; rows that break a rule show as exceptions and aren't counted |
 | Product specs | `docs/specs/` | Markdown, git-versioned | humans | — |
 | Source code | this git repo | git | everyone, own commits | — |
 | Prices / offers (ours) | `docs/pricing.md` | Markdown, git-versioned | humans | site, proposals |
@@ -38,11 +38,12 @@ location for each type of record."
 | Logins (staff and owners), one-time invitations | `intake/intake.db` (tables `users`, `invites`; passwords scrypt-hashed, invitation tokens stored only as SHA-256) | SQLite, gitignored | `flask create-staff`; invitations from the room's Client portal page | — |
 | Owner portal records: checklist, questions and threads, questionnaire, releases, outbox | `intake/intake.db` (tables `checklist_items`, `messages`, `questionnaire`, `releases`, `outbox`, `staff_seen`) | SQLite, gitignored | `tools/intake/portal.py` (owner side), `staff_portal.py` (staff side) | owner portal pages, built only from owner-safe serializers |
 | Owner template drafts (rows typed into a Templates-tab table, or read from its Excel version, not yet sent) | `intake/intake.db` (table `template_drafts`) | SQLite, gitignored | `tools/intake/portal.py` Templates tab (`owner_templates.py` defines the tables) | **a draft, not a record.** On Send, revenue by customer, payroll and debts/equipment become a CSV document (`owner_files` + `documents`, the authoritative copy); personal expenses become owner-proposed rows in `adjustments` and are cleared from the draft |
+| Marketplace listings: staff SYNTHETIC certifications, immutable listing revisions, seller and staff approvals, source flags, event log | `intake/intake.db` (tables `synthetic_certifications`, `listings`, `listing_revisions`, `listing_seller_approvals`, `listing_staff_approvals`, `listing_source_flags`, `listing_events`; schema v7, additive) | SQLite, gitignored | `tools/intake/listings.py` (data), `listings_web.py` (routes); see `docs/marketplace.md` | public `/marketplace` pages, built only from `listings.public_view`. A listing's figures are **derived** from the room's tie-out or typed in as SYNTHETIC examples; a range stores only its public bounds |
 | Original files owners upload through the portal | `DATA_DIR/uploads/<room uid>/` (bytes) + table `owner_files` (metadata, versions, withdraw/purge) | files on disk, **unencrypted for now**, never served statically | portal upload only | redacted copy in `documents` |
 | Inquiry follow-up: stage, responsible person, last contact, next action, what the prospect reported, closed reason, linked room | Same `inquiries` row (added columns), written by `tools/intake/prospects.py` | Postgres / SQLite, never committed | Staff inquiry queue (`/pipeline`) | Operating results. Onboarding milestones aren't stored here; they're read from the room's records |
 | Website inquiries (readiness-check requests; first step toward customers) | Hosted: Neon Postgres via `DATABASE_URL` (table `inquiries`). Local: `DATA_DIR/inquiries.db` | Postgres / SQLite, never committed | landing-page form only (`tools/intake/inquiries.py`) | `/admin/inquiries`, test and real shown apart |
 | Customers & orders | TBD (Oct 29 milestone) | — | — | — |
-| Costs & subscriptions | `finance/costs.csv` | CSV, append-only | whoever buys it | dashboard |
+| Costs & subscriptions: each charge paid (with receipt, payer and approver) and each free service in use. Course subscriptions are personal (Team Agreement §6.1) and stay out | `finance/costs.csv` | CSV, append-only, committed | whoever buys it | Operating results via `tools/intake/ledger.py` |
 | Feedback | TBD (Oct 15 milestone) — will be a `feedback` table, not a flag on `conversations` | — | — | — |
 
 ## Rules

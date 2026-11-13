@@ -1,20 +1,67 @@
 {% extends "base.html" %}
+{% macro usd(x) %}{{ '−' if x < 0 else '' }}${{ '{:,.2f}'.format(x|abs) }}{% endmacro %}
 {% block title %}Operating results · Tieout{% endblock %}
 {% block body %}
 <nav class="crumbs" aria-label="Breadcrumb"><a href="{{ url_for('pipeline') }}">Inquiries</a><span class="sep" aria-hidden="true">/</span><span aria-current="page">Operating results</span></nav>
 <div class="page-head"><h1>Operating results</h1></div>
-<p class="caption" style="margin:0 0 var(--s4)">Actual counts from records, real inquiries only. These are small numbers, so no percentages. A quoted fee isn't revenue, a released report isn't a customer's success, and a sale fee hasn't been earned until a sale closes. Estimates live on each room's Time &amp; economics page.</p>
+<p class="caption" style="margin:0 0 var(--s4)">Actuals only, read from the records each time this page loads. Nothing here is typed in twice or estimated. A quoted fee isn't revenue, and a sale fee hasn't been earned until a sale closes. The forecast lives in finance/build_model.py; estimates for one engagement live on its Time &amp; economics page.</p>
 {% if not me_view.real %}<p class="notice" role="note"><span>This deployment's staff login is public, so real inquiries aren't counted in this view.</span></p>{% endif %}
-<section class="panel flush"><header><h2 style="margin:0">What has happened</h2></header>
-  <table class="schedule">
+
+{% set exceptions = money.problems + ([r.unanswered ~ ' real inquir' ~ ('y has' if r.unanswered == 1 else 'ies have') ~ ' no reply recorded. The website promises one.'] if r.unanswered else []) %}
+<section class="panel flush" id="exceptions"><header><h2 style="margin:0">Exceptions</h2></header>
+  {% if exceptions %}
+  <ul class="warn" style="padding:0 var(--s4) var(--s3) calc(var(--s4) + 18px)">{% for e in exceptions %}<li>{{ e }}</li>{% endfor %}</ul>
+  {% else %}
+  <p class="muted" style="padding:0 var(--s4) var(--s3)">None. Every ledger row has a date, an amount and a reference, and every real inquiry has a reply recorded.</p>
+  {% endif %}
+</section>
+
+<section class="panel flush" id="money"><header><h2 style="margin:0">Money</h2></header>
+  <table class="schedule stacked">
+    <thead><tr><th scope="col">Measure</th><th scope="col" class="num">Amount</th><th scope="col">Where it comes from</th></tr></thead>
+    <tr><td>Revenue received</td><td class="num">{{ usd(money.revenue) }}</td><td class="muted">Revenue rows in finance/actuals.csv, each with a payment reference.</td></tr>
+    <tr><td>Refunds paid</td><td class="num">{{ usd(money.refunds) }}</td><td class="muted">Refund rows in finance/actuals.csv.</td></tr>
+    <tr><td>Costs paid</td><td class="num">{{ usd(money.costs) }}</td><td class="muted">Every charge in finance/costs.csv, each with a receipt. Course subscriptions are personal (Team Agreement §6.1).</td></tr>
+    <tr><td>Net</td><td class="num">{{ usd(money.net) }}</td><td class="muted">Revenue, less refunds and costs.</td></tr>
+    <tr><td>Recurring commitments</td><td class="num">{{ usd(money.monthly) }} a month</td><td class="muted">The newest row for each monthly service in finance/costs.csv.</td></tr>
+  </table>
+</section>
+
+<section class="panel flush" id="activity"><header><h2 style="margin:0">What has happened</h2></header>
+  <table class="schedule stacked">
     <thead><tr><th scope="col">Measure</th><th scope="col" class="num">Count</th><th scope="col">How it's defined</th></tr></thead>
+    <tr><td>Customer conversations logged</td><td class="num">{{ conversations if conversations is not none else '—' }}</td><td class="muted">{% if conversations is none %}Kept in evidence/evidence.db on a team laptop, which isn't on this server.{% else %}Rows in the conversations table of evidence/evidence.db.{% endif %}</td></tr>
     <tr><td>Real inquiries</td><td class="num">{{ r.total }}</td><td class="muted">Rows in the inquiry record not marked as a test.</td></tr>
+    <tr><td>No reply recorded</td><td class="num">{{ r.unanswered }}</td><td class="muted">Still New, with no contact date recorded.</td></tr>
     <tr><td>Awaiting an action</td><td class="num">{{ r.awaiting }}</td><td class="muted">Open, and new, with no next action set, or with a follow-up date that has arrived.</td></tr>
     <tr><td>Engagements started</td><td class="num">{{ r.started }}</td><td class="muted">Real inquiries linked to a room whose engagement letter is recorded as signed.</td></tr>
     <tr><td>Reports released</td><td class="num">{{ r.released }}</td><td class="muted">Active releases to owners in those rooms.</td></tr>
     <tr><td>Logged delivery time</td><td class="num">{{ '%.1f'|format(r.hours) }} h</td><td class="muted">Time entries in those rooms.</td></tr>
   </table>
 </section>
+
+<section class="panel flush" id="services"><header><h2 style="margin:0">Services in use</h2></header>
+  {% if money.services %}
+  <table class="schedule stacked flat">
+    <thead><tr><th scope="col">Service</th><th scope="col">Plan</th><th scope="col" class="num">Cost</th><th scope="col">Checked</th><th scope="col">Reference</th></tr></thead>
+    {% for s in money.services %}<tr><td>{{ s.vendor }}: {{ s.item }}</td><td data-label="Plan">{{ s.billing }}</td><td class="num" data-label="Cost">{{ usd(s.amount) }}</td><td class="tnum" data-label="Checked">{{ s.date }}</td><td class="muted">{{ s.reference }}</td></tr>{% endfor %}
+  </table>
+  {% else %}
+  <p class="muted" style="padding:0 var(--s4) var(--s3)">No services are recorded in finance/costs.csv.</p>
+  {% endif %}
+</section>
+
+<section class="panel flush" id="money-in"><header><h2 style="margin:0">Money received</h2></header>
+  {% if money.money_in %}
+  <table class="schedule stacked flat">
+    <thead><tr><th scope="col">Date</th><th scope="col">Kind</th><th scope="col">For</th><th scope="col" class="num">Amount</th><th scope="col">Reference</th></tr></thead>
+    {% for m in money.money_in %}<tr><td class="tnum">{{ m.date }}</td><td data-label="Kind">{{ m.kind }}</td><td data-label="For">{{ m.counterparty }}</td><td class="num" data-label="Amount">{{ usd(m.amount) }}</td><td class="muted">{{ m.reference }}</td></tr>{% endfor %}
+  </table>
+  {% else %}
+  <p class="muted" style="padding:0 var(--s4) var(--s3)">No money received is recorded in finance/actuals.csv.</p>
+  {% endif %}
+</section>
+
 <section class="panel flush"><header><h2 style="margin:0">Real inquiries by stage</h2></header>
   <table class="schedule"><thead><tr><th scope="col">Stage</th><th scope="col" class="num">Count</th></tr></thead>
     {% for label, n in r.by_stage %}<tr><td>{{ label }}</td><td class="num">{{ n }}</td></tr>{% endfor %}</table>
