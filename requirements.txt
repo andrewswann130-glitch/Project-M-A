@@ -14,6 +14,9 @@ pyotp==2.9.0
 cryptography==50.0.2
 segno==1.6.6
 
+# Off-site backups to any S3-compatible store (tools/intake/offsite.py)
+boto3==1.43.124
+
 # Optional Claude calls (intake ai_assist, evidence importer --extractor llm)
 anthropic==1.4.0
 

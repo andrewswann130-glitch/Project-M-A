@@ -10,7 +10,7 @@ from datetime import date
 from flask import flash, redirect, render_template, request, url_for
 from flask_login import current_user
 
-from . import accounts, auth, config, inquiries, notify, portal_db, store
+from . import accounts, auth, config, inquiries, notify, offsite, portal_db, store
 from .auth import access
 from .staff_portal import owner_threads
 
@@ -91,7 +91,8 @@ def register(app, conn, cfg, leads):
             failed_mail=notify.failed(conn), releases=sorted(releases, key=lambda r: r["released_at"], reverse=True)[:8],
             inquiries_due=[r for r in real if inquiries.needs_action(r, today)],
             tests_due=[r for r in test if inquiries.needs_action(r, today)], real_visible=real_visible, demo=cfg.demo_mode,
-            problems=[] if cfg.demo_mode else config.opening_problems(cfg), me_id=current_user.id)
+            problems=[] if cfg.demo_mode else config.opening_problems(cfg), me_id=current_user.id,
+            backups=offsite.status(cfg.data_dir), show_backups=not cfg.demo_mode)
 
     @app.post("/ops/accounts/<int:uid>/approve")
     @access("staff")

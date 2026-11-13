@@ -5,7 +5,7 @@
 Settings come from environment variables; see config.py. A real-client server refuses to start
 when a critical setting is missing or its storage is temporary (docs/runbook-real-client.md).
 """
-from . import config, notify
+from . import config, notify, offsite
 from .web import create_app
 
 _cfg = config.load()
@@ -16,3 +16,4 @@ if config.must_be_strict(_cfg):
 
 app = create_app(settings=_cfg)
 notify.start_worker(app.config["DB_PATH"], _cfg)
+offsite.start_worker(_cfg)
