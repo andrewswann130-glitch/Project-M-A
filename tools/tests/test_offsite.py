@@ -255,6 +255,7 @@ def _opened(d):
 
 
 def test_a_real_client_server_stays_closed_without_a_recent_offsite_backup(live, box, monkeypatch):
+    monkeypatch.setattr(config, "TEMP_ROOTS", ("/definitely-temporary",))
     monkeypatch.setattr(config, "_system_temp", lambda: "/definitely-temporary")
     monkeypatch.setenv("TIEOUT_CONTACT_EMAIL", "team@tieout.example")
     cfg = _opened(live)
@@ -269,6 +270,7 @@ def test_a_real_client_server_stays_closed_without_a_recent_offsite_backup(live,
 
 
 def test_staging_does_not_need_offsite_backups(live, monkeypatch):
+    monkeypatch.setattr(config, "TEMP_ROOTS", ("/definitely-temporary",))
     monkeypatch.setattr(config, "_system_temp", lambda: "/definitely-temporary")
     monkeypatch.setenv("TIEOUT_CONTACT_EMAIL", "team@tieout.example")
     cfg = dataclasses.replace(_opened(live), deployment="staging", backup_bucket=None)
