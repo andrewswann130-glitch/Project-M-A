@@ -82,8 +82,12 @@ def build(a: dict, client: dict, show_issues: bool = True, show_price: bool = Fa
     for r in tie["years"]:
         b = r["bank"]
         if b and b["ok"]:
-            verified.append(f"{len(b['months'])} months of {r['year']} bank deposits line up with reported revenue "
-                            f"(within {abs(b['pct']):.0%}).")
+            if b["pct"] is None:
+                verified.append(f"Bank deposits and reported revenue for {len(b['months'])} months of {r['year']} "
+                                "are both $0; a percentage comparison is not available.")
+            else:
+                verified.append(f"{len(b['months'])} months of {r['year']} bank deposits line up with reported revenue "
+                                f"(within {abs(b['pct']):.0%}).")
     if addbacks:
         verified.append(f"{len(addbacks)} add-back(s) to earnings checked one by one against source documents.")
     verified.append("Financial figures here come from documents provided by the owner.")

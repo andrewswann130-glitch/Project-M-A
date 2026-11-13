@@ -16,12 +16,13 @@ location for each type of record."
 | Team hours per business | `intake/intake.db` (table `time_entries`) | SQLite, gitignored | Time & economics page | CSV export → model Actuals tab |
 | Status of each diligence issue | `intake/intake.db` (table `issue_status`) | SQLite, gitignored | 5 Diligence issues | value, buyer summary, owner report |
 | Requests to the owner and their status | `intake/intake.db` (table `requests`) | SQLite, gitignored | 8 Requests to owner | email text, owner report |
-| Accounts, roles, approvals, session version, MFA state, notification choices | `intake/intake.db` (table `users`; secrets encrypted) | SQLite, gitignored | `accounts.py` | staff hub, onboarding |
+| Accounts, roles, approvals, session version, MFA state, notification choices; one-time invitations | `intake/intake.db` (tables `users`, `invites`; passwords scrypt-hashed, invitation tokens hashed, MFA secrets encrypted) | SQLite, gitignored | `accounts.py` | staff hub, onboarding |
 | Single-use account links and recovery codes | `intake/intake.db` (tables `account_tokens`, `recovery_codes`; hashes only) | SQLite, gitignored | `accounts.py` | none |
 | Every email and how far it got | `intake/intake.db` (table `outbox`; secure links encrypted, erased once accepted) | SQLite, gitignored | `notify.py` | staff hub, Client page |
 | Sign-in throttling | `intake/intake.db` (table `rate_events`; hashed keys, kept a day) | SQLite, gitignored | `auth.RateLimiter` | none |
 | Who has read which question | `intake/intake.db` (table `message_reads`) | SQLite, gitignored | owner portal | unread marks |
 | Onboarding progress | **not stored**: read from the records above each time | derived | `onboarding.py` | owner home, status page |
+| Encrypted backups of the database and stored files | The off-site S3-compatible bucket; never GitHub. Latest result: `DATA_DIR/.offsite-status.json` | Encrypted archives | `offsite.py` | staff hub |
 | Fee, AI cost, hourly value used on the Time page | **read from** `finance/build_model.py` INPUTS | derived | `tools/intake/economics.py` | Time & economics |
 | Market & competitor evidence | `evidence/evidence.db` (table `evidence`) | SQLite | `tools/evidence_importer` only | `evidence/evidence.csv` |
 | Raw source snapshots | `evidence/sources/` | HTML/PDF/TXT as captured | importer | — |
@@ -34,8 +35,7 @@ location for each type of record."
 | Source code | this git repo | git | everyone, own commits | — |
 | Prices / offers (ours) | `docs/pricing.md` | Markdown, git-versioned | humans | site, proposals |
 | Campaigns | TBD (Oct 20 milestone) | — | — | — |
-| Logins (staff and owners), one-time invitations | `intake/intake.db` (tables `users`, `invites`; passwords scrypt-hashed, invitation tokens stored only as SHA-256) | SQLite, gitignored | `flask create-staff`; invitations from the room's Client portal page | — |
-| Owner portal records: checklist, questions and threads, questionnaire, releases, outbox | `intake/intake.db` (tables `checklist_items`, `messages`, `questionnaire`, `releases`, `outbox`, `staff_seen`) | SQLite, gitignored | `tools/intake/portal.py` (owner side), `staff_portal.py` (staff side) | owner portal pages, built only from owner-safe serializers |
+| Owner portal records: checklist, questions and threads, questionnaire, releases | `intake/intake.db` (tables `checklist_items`, `messages`, `questionnaire`, `releases`, `staff_seen`) | SQLite, gitignored | `tools/intake/portal.py` (owner side), `staff_portal.py` (staff side) | owner portal pages, built only from owner-safe serializers |
 | Owner template drafts (rows typed into a Templates-tab table, or read from its Excel version, not yet sent) | `intake/intake.db` (table `template_drafts`) | SQLite, gitignored | `tools/intake/portal.py` Templates tab (`owner_templates.py` defines the tables) | **a draft, not a record.** On Send, revenue by customer, payroll and debts/equipment become a CSV document (`owner_files` + `documents`, the authoritative copy); personal expenses become owner-proposed rows in `adjustments` and are cleared from the draft |
 | Marketplace listings: staff SYNTHETIC certifications, immutable listing revisions, seller and staff approvals, source flags, event log | `intake/intake.db` (tables `synthetic_certifications`, `listings`, `listing_revisions`, `listing_seller_approvals`, `listing_staff_approvals`, `listing_source_flags`, `listing_events`; schema v7, additive) | SQLite, gitignored | `tools/intake/listings.py` (data), `listings_web.py` (routes); see `docs/marketplace.md` | public `/marketplace` pages, built only from `listings.public_view`. A listing's figures are **derived** from the room's tie-out or typed in as SYNTHETIC examples; a range stores only its public bounds |
 | Original files owners upload through the portal | `DATA_DIR/uploads/<room uid>/` (bytes) + table `owner_files` (metadata, versions, withdraw/purge) | files on disk, **unencrypted for now**, never served statically | portal upload only | redacted copy in `documents` |
@@ -54,7 +54,9 @@ location for each type of record."
    - `measured` — we observed it (a time log, a real invoice count)
    - `stated` — a source asserts it (a vendor's pricing page, a customer's claim)
    - `estimate` — we derived it; `derivation` must be filled in
-   - `synthetic` — fabricated test data; never appears in a customer-facing artifact
+   - `synthetic` — fabricated test data. Keep it separate from actual client records. A public
+     example may use it only when explicitly labeled SYNTHETIC and built from an isolated
+     practice source; never present it as a real client's records or results.
 3. **No re-keying.** Nothing in a derived view is typed by hand. If you need a number in a deck, it
    comes out of the store via an export, not out of your memory.
 4. **Append, don't overwrite.** Evidence rows are immutable once written. Corrections add a new row
@@ -66,7 +68,9 @@ location for each type of record."
    replaced first). Every upload, view and relabel is written to `access_log` with the person's name.
    `intake/` must never be committed.
 6. **Access.** The git repo is the team's; API keys live in each member's local `.env` and are never
-   committed. Before launch we add customer-data handling rules here (Oct 29 launch-readiness).
+   committed. Current handling limits and real-client launch gates are in
+   `docs/runbook-real-client.md`. Owner template-draft privacy/retention remains a decision in
+   issue #8; storing a draft does not make it a reviewed or sent financial record.
 
 ## Why SQLite and not a spreadsheet
 

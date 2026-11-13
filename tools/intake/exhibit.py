@@ -1,12 +1,9 @@
 """Exhibit A on the landing page: the revenue tie-out of the SYNTHETIC practice company.
 
-Every figure comes out of analysis.run() on the demo room, the same numbers the data room shows
-and the tests check. Nothing here is typed in (CLAUDE.md: records are connected, not re-keyed).
+Every figure comes from the isolated public sample's analysis.run(), using the checked-in
+practice files. Runtime data rooms are never a source for this public example.
 """
 from __future__ import annotations
-
-from . import analysis, demo, store
-
 
 def _v(fig):
     return getattr(fig, "value", None) if fig is not None else None
@@ -41,11 +38,13 @@ def bank_lines(a: dict) -> list[dict]:
             for r in a["tie"]["years"] if r.get("bank")]
 
 
-def build(conn) -> dict | None:
-    """Exhibit for the practice room, or None when it isn't in this database."""
-    room = next((c for c in store.clients(conn) if c["name"] == demo.ROOM_NAME and c["n_docs"]), None)
-    if not room:
-        return None
-    a = analysis.run(conn, room["id"], demo.as_of())
-    return dict(room=room, rows=rows(a), bank=bank_lines(a), as_of=a["as_of"], n_docs=room["n_docs"],
-                issues=len(a["issues"]), redactions=sum(sum(d["redactions"].values()) for d in a["docs"]))
+def build() -> dict:
+    """Use only the immutable practice sample; fail if that source cannot be built.
+
+    Import locally because sample uses the pure row serializers above while building its
+    own throwaway database. No application connection or caller-selected room is accepted.
+    """
+    from . import sample
+
+    public = sample.get()
+    return {key: public[key] for key in ("rows", "bank", "as_of", "n_docs")}

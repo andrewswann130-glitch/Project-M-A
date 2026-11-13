@@ -6,7 +6,7 @@ services:
     name: tieout-staging
     runtime: python
     plan: starter                    # disks need a paid plan; check Render's current pricing before creating this
-    branch: client-ready             # point at the branch being rehearsed
+    branch: main                     # rehearse the approved release; deployments remain manual
     autoDeployTrigger: "off"
     buildCommand: pip install -r requirements.txt
     startCommand: gunicorn --chdir tools intake.wsgi:app --bind 0.0.0.0:$PORT --workers 1 --threads 1 --timeout 120

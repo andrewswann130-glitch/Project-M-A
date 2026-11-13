@@ -1,27 +1,33 @@
 # GitHub agent workflow: setup and verification
 
-## Initial state
-This runbook is configuration guidance, not proof that cloud agents or billing
-are enabled. The initial flow is task -> agent PR -> tests -> AI review ->
-human approval -> merge. Production follows main through Render, so merging
-requires a deliberate human release decision.
+## Verified state (2026-11-05)
+GitHub Copilot's cloud agent produced the report-only [marketplace audit PR #7](https://github.com/andrewswann130-glitch/Project-M-A/pull/7).
+Its [Actions run](https://github.com/andrewswann130-glitch/Project-M-A/actions/runs/42091477023) succeeded.
+The agent run succeeded; PR application CI was awaiting human workflow approval (`action_required`) at the setup check.
+The PR still needs human review; its existence is not approval to implement a marketplace or publish rooms.
 
-The setup PR changed instructions/templates only. It installed no GitHub App,
-enabled no paid plan, changed no collaborator permission, and created no cloud
-automation. GitHub Actions runs tests; it isn't an AI agent. The existing Codex desktop heartbeat has been restricted to
-review/issue creation with no merges or deployments; it is a separate system.
+The native review-only cloud automation was also manually verified: successful run
+`bbb3f247-5fee-411f-ba48-95f65bc6a5d9` created [issue #8](https://github.com/andrewswann130-glitch/Project-M-A/issues/8),
+with [successful Actions](https://github.com/andrewswann130-glitch/Project-M-A/actions/runs/42094022152).
+The earlier test `d3ad1f1e-390e-451d-b06a-ccd9ef27fb42` stopped when Issues were disabled; Issues were restored and the retry succeeded.
+The overlapping Codex desktop heartbeat was retired. No independent automatic AI code review has been verified.
+
+The original instructions PR itself installed no cloud agent or automation; the observed sessions above establish
+the later setup. GitHub Actions runs tests, Render hosts the site, and the native Copilot automation runs the AI review task.
+These are separate systems. No Claude or Codex partner-agent entitlement is established by a successful Copilot run.
+
+The release flow remains task -> agent PR -> tests -> independent review -> human approval -> merge.
+The live demo can update from `main` before CI finishes, so merge and deployment require a deliberate human release decision.
 
 ## Account setup
-Open GitHub Education benefits and check the account's actual verified status.
-Complete any university email/proof/location steps personally; do not fabricate
-eligibility or upload another person's proof. Check a student plan's actual
-entitlements rather than assuming it includes every paid cloud feature.
+Copilot Pro was verified active after Andrew chose the paid plan; a student-benefits application is not a remaining
+setup requirement. The included allowance was 1,500 AI credits, extra usage was off and the additional-usage budget
+was $0 at setup. Repository access for the cloud agent was restricted to Project-M-A. Partner-agent toggles and
+automatic Agent Merge were off. Do not infer collaborator access or independent automatic review from this.
+For future plan changes, verify actual entitlements and obtain authorization before buying services or expanding access.
 
-If paid access is needed, the user's initial authorization is Copilot Pro
-within the stated monthly price, not GitHub Pro or a more expensive plan.
-Read the actual checkout before purchase; leave paid overages off. Current
-official pricing and third-party-agent descriptions disagree on some plan
-details, so confirm the account entitlement instead of upgrading automatically.
+Stay within the authorized account allowance. Do not upgrade a plan or enable paid overages to fill a missing feature.
+The verified automation limits below are AI-credit limits, not elapsed-time limits.
 
 Verify owner and partner access in repository Settings > Collaborators. Add
 no unknown identity. Enable cloud/partner agents only through the actual
@@ -29,14 +35,10 @@ available controls and with the required access confirmation. Never assume
 connecting the Codex GitHub tool installed a cloud agent.
 
 ## First cloud task
-Use issue #1: `Audit Tieout's Business Marketplace Functionality`. Assign an
-actually available cloud agent, preserve the report-only scope, and observe
-the session. A successful test produces a report PR with references to real
-code and actual test limitations. No app feature changes, merge, or deployment.
-
-Only after the audit succeeds and a human evaluates it should a dynamic-
-listings implementation issue be prepared and assigned. The business rooms
-and demo company must not become public listings by accident.
+Issue #1's report-only cloud task produced PR #7. Review that existing report rather than assigning a duplicate audit.
+No application functionality was changed by the report, and no marketplace implementation is approved by it.
+Private rooms and the demo company must never become public listings by accident. Marketplace expansion remains outside
+client-readiness work until a human approves its specification and scope.
 
 ## Tests and review
 Existing `.github/workflows/python-package.yml` provides blocking lint and
@@ -56,34 +58,38 @@ supports enforcement. Do not make this private repo public to obtain a feature.
 If enforcement is unavailable, report the limitation; instructions are not an
 equivalent technical protection.
 
-## First cloud automation
-Name: `Tieout Daily Development Review`.
+## Verified native cloud automation
+Name: `Tieout nightly development review`.
 Purpose: inspect roadmap/code/CI and create issues only.
-Prompt: `.github/prompts/tieout-daily-development-review.md` (canonical).
-Schedule: weekdays; choose the time with the account owner in the UI.
-Model: account default; do not select a paid premium model without need.
-Tools: repository/code/issue/PR/check reads and issue creation only; no code
+Native configuration: [automation `0a0885cc-577d-4f36-aaad-6fe04c5e1ad2`](https://github.com/andrewswann130-glitch/Project-M-A/agents/automations/0a0885cc-577d-4f36-aaad-6fe04c5e1ad2), version 2.
+Repository prompt: `.github/prompts/tieout-daily-development-review.md`.
+Schedule verified in the native configuration: daily at 10:00 UTC (02:00 Pacific Standard Time).
+Maximum new issues: one per run, only when justified and not duplicated by open, completed or ongoing work.
+Model: preserve the saved native choice; this documentation does not verify or change a model entitlement.
+Task scope: repository/code/issue/PR/check reads and issue creation only; no code
 push, merge, deployment, account/permission changes or unrelated MCP tools.
-Usage: remain inside the authorized allowance; configure per-run and period
-limits before enabling recurrence and do not authorize overage.
+This states the review task's restrictions, not a claim that every underlying platform permission is technically narrowed to them.
+Usage verified in the UI: 30 AI credits per run, 30 daily, 180 weekly and 600 monthly, within the included
+1,500-credit plan allowance. Extra paid usage is off. The per-run limit is a hard stop; period caps prevent new starts,
+but an in-flight run can exceed a period cap by at most its 30-credit run allowance. Do not describe these as minutes
+or as an unconditional total-spend ceiling.
 
-First configure a manual test, run it once, inspect created issues and their
-sources, verify no duplicates/production edits, then enable the weekday
-trigger. Keep bot-originated events from triggering recursive runs. Record
-the actual automation URL, run URL, and observed outcome in the handoff.
-If the account lacks the feature, leave it explicitly blocked; do not silently
-substitute the desktop heartbeat and call cloud setup complete.
+Repository instructions and the saved native automation are separate configuration. Editing the repository prompt
+does not itself update the native schedule, prompt, tools or usage limits. Compare the saved version when changing
+instructions; do not create a second automation or restore the retired desktop monitor by default.
+Keep bot-originated events from triggering recursive runs. The manual success proves that run worked; check actual
+scheduled outcomes before claiming a continuing daily history. This setup does not permit automatic implementation or release.
 
 ## Definition of setup complete
 - Both partners' access verified.
 - Applicable Copilot/cloud entitlement verified.
 - Requested partner agents enabled if actually supported.
-- A cloud agent demonstrably creates a PR for the first scoped task.
+- A cloud agent demonstrably creates a PR for the first scoped task (observed: PR #7).
 - Required tests produce real results.
-- Independent automatic AI review demonstrably runs.
+- Independent automatic AI review demonstrably runs (still unverified).
 - Persistent instructions are merged after human approval.
-- Review-only cloud automation passes its manual test and weekday schedule is
-  enabled with bounded usage.
+- Review-only cloud automation passes its manual test and its daily schedule is enabled with bounded usage
+  (native version 2 observed; future scheduled results still need observation).
 - Human approval remains necessary for merges and production releases.
 
 ## Official references (retrieved 2026-11-04)

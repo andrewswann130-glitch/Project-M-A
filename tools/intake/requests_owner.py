@@ -29,6 +29,9 @@ def auto(a: dict) -> list[dict]:
         if i.kind.startswith("pnl_versions:"):
             add(i.kind, f"Written confirmation of the final {i.kind.split(':')[1]} P&L (two versions received).",
                 i.detail)
+        elif i.kind.startswith("bank_periods:"):
+            add(i.kind, f"Separate monthly bank statements for {i.kind.split(':')[1]} to support the deposit comparison.",
+                i.detail)
         elif i.kind == "lease":
             add("lease", "Status of lease extension and landlord consent to assignment.",
                 i.detail)

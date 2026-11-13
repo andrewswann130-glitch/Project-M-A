@@ -146,16 +146,35 @@ def build(docs: list[dict], tie: dict, items: list, adjustments: list[dict], as_
                 "Difference between books and filed return.",
                 "CPA to reconcile in writing (timing, cash vs. accrual, or error).",
                 f"{v['revenue'].source}; {row['tax']['revenue'].source}", kind=f"tie_off:{row['year']}"))
+        excluded = row.get("bank_excluded", [])
+        if excluded:
+            out.append(Issue(
+                "medium", f"{row['year']} bank totals need monthly detail",
+                "One deposit total covers multiple months in each listed statement. These totals were excluded "
+                "from the monthly comparison; no monthly amounts were assumed.",
+                "Support for revenue in the individual months.",
+                "Provide separate monthly bank statements, then reconcile their deposits to revenue.",
+                "; ".join(item["figure"].source for item in excluded), kind=f"bank_periods:{row['year']}"))
         if row["bank"] and not row["bank"]["ok"]:
             b = row["bank"]
-            out.append(Issue(
-                "high" if b["pct"] < 0 else "low",
-                f"{row['year']} deposits {'below' if b['pct'] < 0 else 'above'} reported revenue",
-                f"{len(b['months'])} months of deposits total {_money(b['deposits'])} against about "
-                f"{_money(b['expected'])} of revenue for the same months ({b['pct']:+.0%}).",
-                "Support for reported revenue." if b["pct"] < 0 else "Non-sales deposits (loans, transfers).",
-                "Reconcile deposits to invoices for the affected months.",
-                ", ".join(f.doc_name for f in b["sources"]), kind=f"bank:{row['year']}"))
+            if b["pct"] is None:
+                out.append(Issue(
+                    "high" if b["deposits"] < b["expected"] else "low",
+                    f"{row['year']} deposits with zero reported revenue",
+                    f"{len(b['months'])} months of deposits total {_money(b['deposits'])} against "
+                    "$0 of reported revenue for the same months. A percentage comparison is not available.",
+                    "Source of deposits when the financial statements report no revenue.",
+                    "Reconcile deposits to invoices, loans and transfers for the affected months.",
+                    ", ".join(f.doc_name for f in b["sources"]), kind=f"bank:{row['year']}"))
+            else:
+                out.append(Issue(
+                    "high" if b["pct"] < 0 else "low",
+                    f"{row['year']} deposits {'below' if b['pct'] < 0 else 'above'} reported revenue",
+                    f"{len(b['months'])} months of deposits total {_money(b['deposits'])} against about "
+                    f"{_money(b['expected'])} of revenue for the same months ({b['pct']:+.0%}).",
+                    "Support for reported revenue." if b["pct"] < 0 else "Non-sales deposits (loans, transfers).",
+                    "Reconcile deposits to invoices for the affected months.",
+                    ", ".join(f.doc_name for f in b["sources"]), kind=f"bank:{row['year']}"))
 
     # 6. Personal expenses in the books
     latest = max((a["year"] for a in adjustments), default=None)

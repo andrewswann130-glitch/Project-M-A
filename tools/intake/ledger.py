@@ -156,7 +156,8 @@ def conversations_logged(db: Path | None = None) -> int | None:
     if not db.exists():
         return None
     try:
-        conn = sqlite3.connect(f"file:{db.as_posix()}?mode=ro", uri=True)
+        # URI punctuation in a real folder name must not become a query or fragment.
+        conn = sqlite3.connect(db.resolve().as_uri() + "?mode=ro", uri=True)
         try:
             return conn.execute("SELECT COUNT(*) FROM conversations").fetchone()[0]
         finally:

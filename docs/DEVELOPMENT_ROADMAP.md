@@ -11,22 +11,26 @@ approval -> merge. No agent may merge or deploy on its own. Authentication,
 data access, migrations, financial calculations, secrets and infrastructure
 changes need explicit scope approval. Existing contributor work is preserved.
 
-## First: establish a working GitHub agent loop
-- [ ] Account owner completes student eligibility/benefit verification or an
-  authorized Copilot subscription. Confirm actual cloud/partner entitlements
-  in the account; do not buy a higher plan from conflicting marketing text.
+## Agent loop: observed state on 2026-11-05
+- [x] Demonstrate supported Copilot cloud-agent access: the report-only task produced
+  [PR #7](https://github.com/andrewswann130-glitch/Project-M-A/pull/7).
 - [ ] Verify both partners' repository access. Do not grant unknown accounts.
 - [x] Merge the shared-instructions PR after human approval and CI checks.
-- [ ] Run issue #1, `Audit Tieout's Business Marketplace Functionality`, with an
-  enabled cloud agent. It produces a report-only PR with code references and
-  honest execution results; no application functionality changes.
+- [x] Run issue #1's analysis-only cloud task. PR #7 contains the report and its actual execution limitations;
+  its [Actions run](https://github.com/andrewswann130-glitch/Project-M-A/actions/runs/42091477023) succeeded.
 - [ ] Confirm an independent AI code review actually appears on a PR and that
   new pushes receive the configured follow-up review.
 - [ ] Human checks and approves the resulting report. Do not treat a prepared
   issue, an unassigned issue, or a local report as a successful cloud session.
-- [ ] Manually test the review-only daily cloud automation, then enable the
-  weekday schedule. Its canonical prompt is
-  `.github/prompts/tieout-daily-development-review.md`.
+- [x] Manually test the review-only native cloud automation: the successful retry created
+  [issue #8](https://github.com/andrewswann130-glitch/Project-M-A/issues/8).
+- [x] Enable native automation version 2 daily at 10:00 UTC, with at most one new issue per run and
+  bounded AI-credit usage. The overlapping desktop heartbeat was retired.
+
+Native configuration, observed run links and exact limits are in `AGENT_WORKFLOW.md`. The repository prompt is
+`.github/prompts/tieout-daily-development-review.md`; editing it does not itself update the saved native configuration.
+The manual run and enabled schedule do not prove that future scheduled runs succeeded. Independent automatic code review
+is still unverified. Copilot execution does not establish student benefits or Claude/Codex partner-agent access.
 
 The browser subscription, agent settings, review setting and schedule are
 external account configuration. Checking these boxes requires observed state,
@@ -70,17 +74,21 @@ paid hosting and a disk, an off-site backup location, a support address, approve
 retention schedule. Code work that remains:
 - Older Templates defects listed in the handoff.
 - Delivery reports from a chosen provider, once there is one.
-- Resolve stale README pricing and records-architecture retention/example conflicts without changing approved prices or
-  destroying records.
+- Preserve the clarified README, pricing record and records architecture: quoted engagement plus the approved percentage,
+  explicit portal-original storage, and isolated labeled synthetic examples. This wording does not approve retention policy.
+
+The current authorized review is preparing fixes for bank-period overcounting, zero-revenue comparisons,
+spreadsheet example-row handling and public synthetic-example isolation. These are review-branch work, not claims
+of merged or deployed fixes. Inspect the pending work and its actual checks before opening duplicate implementation tasks.
+Issue #8 separately tracks the unresolved privacy/retention boundary for owner drafts; preserve that scope and avoid duplicates.
 
 Definition of done for each issue: documented behavior, appropriate regression
 coverage, actual test results, meaningful browser checks for UI, and a human-
 reviewable PR. A configured staging service is not proof of client readiness.
 
 ## Marketplace implementation gate
-After issue #1 succeeds, prepare `Implement Dynamic Business Listings` as the
-next marketplace task. Do not start it automatically. It depends on a human-
-approved specification for canonical listing records, permitted blind fields,
+PR #7 supplies an analysis report, not approval to build a marketplace. Public listings are not a prerequisite
+for client readiness. Any implementation requires human approval of a specification for canonical listing records, permitted blind fields,
 owner consent, staff publication approval, withdrawal, and search/filter rules.
 Creating a private business or uploading records must never publish it.
 
@@ -96,8 +104,8 @@ Only after the initial agent/test/review loop and review-only automation work:
 - Bound implementation/review repair attempts, run time and usage.
 - Prevent duplicate tasks, competing branches and bot-trigger loops.
 - Preserve human approval for merge, production release, and sensitive scope.
-- Replace or deliberately retire overlapping desktop review schedules once a
-  real GitHub-hosted schedule is verified. Do not call them the same system.
+- The overlapping desktop review was retired after the native cloud review's successful manual run.
+  Keep one review schedule; do not recreate competing monitors by default.
 
 ## Launch gate
 Client launch needs verified live account flows and email, durable storage,
