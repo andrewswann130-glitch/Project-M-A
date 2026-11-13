@@ -196,11 +196,25 @@ def _lease_end(text: str) -> str | None:
 
 
 def _from_template(text: str) -> Classified | None:
-    m = TEMPLATE_RE.search(text)        # whole text: in an Excel file the marker sheet comes last
+    from datetime import date
+    from . import owner_templates
+
+    m = TEMPLATE_RE.search(text)
     if not m or m.group(1) not in TEMPLATE_TYPES:
         return None
     years = sorted(int(y) for y in (m.group(2) or "").split())
-    return Classified(TEMPLATE_TYPES[m.group(1)], "high", "Filled in from the Tieout portal template", years)
+    prefix = text[:m.start()].strip()
+    if prefix not in ("", "SYNTHETIC PRACTICE DATA - NOT REAL"):
+        return None
+    t = owner_templates.get(m.group(1), date(max(years) + 1, 1, 1) if years else None)
+    if not t or owner_templates.marker(t) != m.group(0).strip():
+        return None
+    headers = {tuple(cell.strip().lower() for cell in line.split("|"))
+               for line in text.splitlines() if "|" in line}
+    if any(tuple(c.label.lower() for c in section.cols) not in headers for section in t.sections):
+        return None
+    # A matching format is a classification hint, not proof of who created or approved a file.
+    return Classified(TEMPLATE_TYPES[m.group(1)], "high", "Matches the Tieout template format and columns", years)
 
 
 def classify(name: str, text: str) -> Classified:
