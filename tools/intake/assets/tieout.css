@@ -1,7 +1,7 @@
 /* ==========================================================================================
    Tieout design system: one foundation for the public site, staff workspace and client portal.
-   A financial workspace with the clarity of a transaction document: white surfaces, graphite
-   text, cool neutrals and one cobalt accent. Each surface adds only its layout (site.css, app.css,
+   A financial workspace with the clarity of a transaction document: paper surfaces, ink
+   text and one vermilion accent. Each surface adds only its layout (site.css, app.css,
    portal.css) and sets --text-size on <body>. Fonts are self-hosted: docs/image-sources.md.
    ========================================================================================== */
 
@@ -12,34 +12,34 @@
 
 :root {
   /* graphite */
-  --ink: #171b22;            /* headings, table rules, dark surfaces */
-  --ink-2: #2a303b;
-  --ink-3: #3e4653;
-  --on-ink: #f5f6f8;
-  --on-ink-2: #b4bbc6;
+  --ink: #242722;            /* headings, table rules, dark surfaces */
+  --ink-2: #343930;
+  --ink-3: #4b5147;
+  --on-ink: #f8f7f2;
+  --on-ink-2: #c5c8bd;
 
   /* the one accent */
-  --accent: #1f4fd8;
-  --accent-2: #173fb2;       /* hover */
-  --accent-bg: #edf1fd;
-  --accent-line: #c3d0f5;
+  --accent: #b53625;
+  --accent-2: #902a1e;       /* hover */
+  --accent-bg: #fff0eb;
+  --accent-line: #e8beb1;
 
   /* surfaces */
-  --bg: #f4f6f9;
+  --bg: #f4f2ec;
   --surface: #ffffff;
-  --surface-2: #f8f9fb;
-  --border: #d9dee6;
-  --border-2: #e9ecf1;
-  --control-line: #8c95a3;
+  --surface-2: #f8f7f2;
+  --border: #d6d8ce;
+  --border-2: #e7e8df;
+  --control-line: #858b7e;
 
   /* text */
-  --text: #171b22;
-  --text-2: #4a5361;
-  --text-3: #5f6978;
+  --text: #242722;
+  --text-2: #51594d;
+  --text-3: #62695f;
 
   /* meaning */
-  --link: #1f4fd8;
-  --focus: #1f4fd8;
+  --link: #b53625;
+  --focus: #b53625;
   --ok: #1c6b45;     --ok-bg: #e8f4ee;     --ok-line: #b9dcc9;
   --warn: #84580a;   --warn-bg: #fbf3e2;   --warn-line: #ead8ab;   --warn-dot: #c98a12;
   --bad: #a4262c;    --bad-bg: #fbecec;    --bad-line: #efc4c6;
@@ -53,7 +53,7 @@
 
   /* one spacing scale */
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px; --s8: 72px;
-  --radius: 6px;
+  --radius: 3px;
   --control-h: 38px;
   --touch-h: 44px;
 }
@@ -84,19 +84,19 @@ code, kbd, .mono { font-family: var(--mono); font-size: .92em; }
              padding: var(--s2) var(--s3); border: 2px solid var(--focus); border-radius: var(--radius); }
 .skip-link:focus { top: var(--s2); }
 
-/* ---------- the wordmark: two records, offset, tied by one cobalt line ---------- */
+/* ---------- the wordmark: two records, offset, tied by one vermilion line ---------- */
 .tie-brand { display: inline-flex; align-items: center; gap: 9px; color: var(--ink); text-decoration: none; white-space: nowrap; }
 .tie-brand:hover { color: var(--ink); }
 .tie-mark { width: 24px; height: 24px; flex: none; display: block; }
 .tie-mark .rec { fill: currentColor; }
 .tie-mark .tie { fill: var(--accent); }
-.tie-word { font: 600 20px/1 var(--head); letter-spacing: -.028em; }
+.tie-word { font: 700 22px/1 var(--head); letter-spacing: -.045em; }
 
 /* ---------- icons ---------- */
 svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7;
         stroke-linecap: round; stroke-linejoin: round; vertical-align: -3px; }
 
-/* ---------- buttons: cobalt is the action; everything else is outlined ---------- */
+/* ---------- buttons: vermilion is the action; everything else is outlined ---------- */
 .btn, button { display: inline-flex; align-items: center; justify-content: center; gap: var(--s2);
   min-height: var(--control-h); padding: 0 var(--s4); border-radius: var(--radius); border: 1px solid var(--accent);
   background: var(--accent); color: #fff; font: 600 14px/1.2 var(--sans); text-decoration: none; cursor: pointer;

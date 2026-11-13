@@ -4,16 +4,21 @@
 {% block head %}<link rel="stylesheet" href="{{ asset_url('marketplace.css') }}">{% endblock %}
 {% block body %}
 <div class="mkt">
-  <p><a href="{{ url_for('marketplace') }}">&larr; All listings</a></p>
+  <p class="mkt-back"><a href="{{ url_for('marketplace') }}">&larr; All listings</a></p>
   <div class="mkt-banner" role="note"><strong>SYNTHETIC practice listing.</strong> This business is invented for testing and is not for sale. Tieout is not a CPA firm and gives no assurance on any figure.</div>
   <article class="mkt-detail">
-    <span class="mkt-badge">Synthetic</span>
-    <h1>{{ item.headline }}</h1>
-    <p class="mkt-meta">{{ item.industry }} · {{ item.region }}{% if item.established %} · Founded {{ item.established }}{% endif %}</p>
-    <p class="summary">{{ item.summary }}</p>
-    <h2>Financial summary</h2>
-    {{ figures(item, metrics) }}
-    <p class="mkt-meta">The seller approved exactly this text and these figures. Figures the seller chose not to disclose are shown as "Not disclosed".</p>
+    <header class="mkt-detail-heading">
+      <p class="eyebrow">Business summary / <span class="mkt-badge">Synthetic</span></p>
+      <h1>{{ item.headline }}</h1>
+      <p class="mkt-meta">{{ item.industry }} · {{ item.region }}{% if item.established %} · Founded {{ item.established }}{% endif %}</p>
+    </header>
+    <div class="mkt-detail-body">
+      <div><h2>About the business</h2><p class="summary">{{ item.summary }}</p></div>
+      <div class="mkt-financials"><h2>Financial summary</h2>
+        {{ figures(item, metrics) }}
+        <p class="mkt-meta">The seller approved exactly this text and these figures. Figures the seller chose not to disclose are shown as "Not disclosed".</p>
+      </div>
+    </div>
   </article>
 </div>
 {% endblock %}

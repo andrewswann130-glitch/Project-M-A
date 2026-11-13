@@ -23,9 +23,6 @@
     {% if selling %}
     <a href="{{ home }}#deliverables">What you receive</a>
     <a href="{{ home }}#how">How it works</a>
-    {% if ex is defined and ex %}<a href="{{ home }}#exa">Exhibit A</a>{% endif %}
-    <a href="{{ home }}#pricing">Fees</a>
-    <a href="{{ url_for('sample_report') }}">Sample report</a>
     <a href="{{ url_for('marketplace') }}">Marketplace</a>
     {% endif %}
     {% if me and me.is_authenticated %}
@@ -44,7 +41,8 @@
 <footer class="site-footer"><div class="wrap footer-grid">
   <div>
     <a class="tie-brand on-ink" href="{{ url_for('landing') }}" aria-label="Tieout home">{% include "_brand.html" %}</a>
-    <p class="foot-links"><a href="{{ url_for('help_page') }}">Help</a> <a href="{{ url_for('privacy') }}">How we handle information</a></p>
+    <p class="footer-line">Records, ready for the next chapter.</p>
+    <p class="foot-links"><a href="{{ url_for('sample_report') }}">Sample report</a> <a href="{{ url_for('landing') }}#pricing">Fees</a> <a href="{{ url_for('help_page') }}">Help</a> <a href="{{ url_for('privacy') }}">How we handle information</a></p>
   </div>
   <div>
     <h2>Disclosures</h2>

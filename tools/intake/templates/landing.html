@@ -10,8 +10,9 @@
 {# 1. What does Tieout do? #}
 <section class="hero" aria-labelledby="hero-h">
   <div class="wrap hero-grid">
-    <h1 id="hero-h">Get your business records ready for a buyer.</h1>
-    <div class="hero-side">
+    <div class="hero-copy">
+      <p class="eyebrow"><span class="index-tick" aria-hidden="true"></span>Business sale preparation</p>
+      <h1 id="hero-h">Get your business records ready <span>for a buyer.</span></h1>
       <p class="lede">A buyer's lender will check your earnings against your tax returns and bank deposits.
         We do that check first, while there's still time to fix what it finds.</p>
       <div class="cta">
@@ -19,8 +20,37 @@
         <a class="text-link" href="{{ url_for('sample_report') }}">See a sample report<span aria-hidden="true">&nbsp;→</span></a>
       </div>
     </div>
+    <aside class="record-folio" aria-label="A synthetic example of the work">
+      <div class="folio-tab">The work, on paper <span aria-hidden="true">↗</span></div>
+      <div class="folio-page">
+        <p class="folio-top"><span>Revenue tie-out</span><span class="synthetic-mark">Synthetic</span></p>
+        <p class="folio-company">Hollins Creek<br>Lawn &amp; Landscape</p>
+        {% if bad and good %}
+        <p class="folio-caption">FY{{ bad.year }} · An invented practice business</p>
+        <dl class="folio-ledger">
+          <div><dt>P&amp;L marked “FINAL”</dt><dd>${{ whole(bad.pnl) }}</dd></div>
+          <div><dt>Filed tax return</dt><dd>${{ whole(bad.tax) }}</dd></div>
+        </dl>
+        <div class="folio-difference"><span>Difference to resolve</span><strong class="tnum">{{ signed(bad.diff) }}</strong></div>
+        <p class="folio-annotation">Two versions of the P&amp;L.<br>One question to settle before a buyer asks.</p>
+        {% else %}
+        <p class="folio-caption">An invented practice business</p>
+        <ol class="folio-outline"><li>Records and source files</li><li>Differences to resolve</li><li>Supported earnings</li><li>A buyer-ready package</li></ol>
+        {% endif %}
+        <a class="folio-link" href="{{ '#exa' if ex else url_for('sample_report') }}">{{ 'Follow the tie-out' if ex else 'See the sample report' }} <span aria-hidden="true">→</span></a>
+      </div>
+      <p class="folio-note">A working example. Never a real client's records.</p>
+    </aside>
   </div>
 </section>
+
+<nav class="page-index" aria-label="On this page"><div class="wrap">
+  {% if ex %}<a href="#exa"><span>01</span> The work</a>{% endif %}
+  <a href="#deliverables"><span>02</span> Your package</a>
+  <a href="#how"><span>03</span> The process</a>
+  <a href="#pricing"><span>04</span> Fees</a>
+  <a href="#request"><span>05</span> Get in touch <span aria-hidden="true">↗</span></a>
+</div></nav>
 
 {% if ex %}
 {# The product, shown on the real synthetic example: two source files, one difference, its resolution. #}
@@ -89,6 +119,7 @@
 <section class="sec" id="deliverables" aria-labelledby="del-h">
   <div class="wrap receive">
     <div>
+      <p class="eyebrow">02 / Your package</p>
       <h2 id="del-h">What you receive</h2>
       <p class="lede">A clear account of your records, in five parts, handed to you before anyone else sees it.</p>
       <ol class="contents-list">
@@ -123,6 +154,7 @@
 {# 3. What happens to their records? #}
 <section class="sec records" id="how" aria-labelledby="how-h">
   <div class="wrap">
+    <p class="eyebrow">03 / The process</p>
     <h2 id="how-h">How it works</h2>
     <ol class="flow">
       <li><h3>NDA and request list</h3><p>We sign an NDA, then ask for P&amp;Ls, tax returns, bank statements and a few key records.</p></li>
@@ -138,6 +170,7 @@
 <section class="sec" id="pricing" aria-labelledby="pr-h">
   <div class="wrap pricing">
     <div>
+      <p class="eyebrow">04 / Fees</p>
       <h2 id="pr-h">Fees</h2>
       <p class="note">For owners of businesses with roughly $1M to $10M in revenue, and the brokers and CPAs taking them to market. We don't negotiate on your behalf or give legal or tax advice.</p>
     </div>
@@ -165,6 +198,7 @@
 <section class="sec request-sec" id="request" aria-labelledby="req-h">
   <div class="wrap request">
     <div class="request-copy">
+      <p class="eyebrow">05 / Get in touch</p>
       <h2 id="req-h">Request a readiness check</h2>
       <p>Tell us about the business. A member of the Tieout team will read it and reply by email.</p>
       <p class="note">Please don't attach documents or financial details here; records only change hands after an NDA.</p>
