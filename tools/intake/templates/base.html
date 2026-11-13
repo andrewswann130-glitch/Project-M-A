@@ -8,6 +8,7 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="{{ asset_url('tieout.css') }}">
 <link rel="stylesheet" href="{{ asset_url('app.css') }}">
+{% block head %}{% endblock %}
 </head>
 {# Staff data room shell. Room pages (room.html) add the left navigation; the rooms list uses this alone. #}
 {% set in_room = c is defined and c %}

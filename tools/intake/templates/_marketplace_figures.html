@@ -1,0 +1,10 @@
+{# One listing's disclosed figures, exactly as the seller approved them. `view` is listings.public_view(). #}
+{% macro figures(view, labels) %}
+<dl class="mkt-figures">
+  {% for key, label in labels.items() %}
+  {% set m = view.metrics[key] %}
+  <div><dt>{{ label }}</dt>
+    <dd>{{ m.display }}{% if m.mode != 'hidden' and m.year %}<small>{{ m.year }} · {{ 'exact' if m.mode == 'exact' else 'range' }}{% if m.basis %} · {{ m.basis }}{% endif %}</small>{% endif %}</dd></div>
+  {% endfor %}
+</dl>
+{% endmacro %}

@@ -8,6 +8,7 @@
 <meta name="description" content="Tieout prepares owner-run businesses for sale: financials tied to the tax returns and bank deposits, add-backs with support, and a blind buyer summary.">
 <link rel="stylesheet" href="{{ asset_url('tieout.css') }}">
 <link rel="stylesheet" href="{{ asset_url('site.css') }}">
+{% block head %}{% endblock %}
 <script>document.documentElement.classList.add("js")</script>
 </head>
 <body class="site">
@@ -25,6 +26,7 @@
     {% if ex is defined and ex %}<a href="{{ home }}#exa">Exhibit A</a>{% endif %}
     <a href="{{ home }}#pricing">Fees</a>
     <a href="{{ url_for('sample_report') }}">Sample report</a>
+    <a href="{{ url_for('marketplace') }}">Marketplace</a>
     {% endif %}
     {% if me and me.is_authenticated %}
       <a class="push" href="{{ url_for('portal_home') if me.is_owner else (url_for('account_status') if me.is_pending else url_for('home')) }}">{{ 'Your portal' if me.is_owner else 'Your account' if me.is_pending else 'Data room' }}</a>

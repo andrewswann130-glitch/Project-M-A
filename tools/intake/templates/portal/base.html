@@ -7,6 +7,7 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="{{ asset_url('tieout.css') }}">
 <link rel="stylesheet" href="{{ asset_url('portal.css') }}">
+{% block head %}{% endblock %}
 </head>
 <body class="portal">
 <a class="skip-link" href="#main">Skip to content</a>
@@ -26,6 +27,7 @@
   <a href="{{ url_for(ep) }}" {{ 'aria-current="page"'|safe if active in key }}>{{ label }}
     {%- if ep == 'portal_questions' and questions_waiting %}<span class="n" aria-label="{{ questions_waiting }} waiting for your answer">{{ questions_waiting }}</span>{% endif %}</a>
   {% endfor %}
+  {% if owner_has_listing or active == 'marketplace' %}<a href="{{ url_for('portal_marketplace') }}" {{ 'aria-current="page"'|safe if active == 'marketplace' }}>Marketplace listing</a>{% endif %}
 </div></nav>
 <main class="portal-main" id="main">
   {% for m in get_flashed_messages() %}<div class="flash" role="status">{{ m }}</div>{% endfor %}

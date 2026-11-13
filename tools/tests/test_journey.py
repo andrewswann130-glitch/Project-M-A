@@ -174,6 +174,9 @@ def _make_v5(path: Path):
     keep = {"owner_hash": auth.hash_password(PW), "cid": cid}
     conn.commit()
     conn.execute("PRAGMA foreign_keys=OFF")
+    # A real v5 database predates the marketplace tables (v7), whose triggers reference users.
+    conn.executescript("""DROP TABLE listing_events; DROP TABLE listing_source_flags; DROP TABLE listing_staff_approvals;
+        DROP TABLE listing_seller_approvals; DROP TABLE listing_revisions; DROP TABLE listings; DROP TABLE synthetic_certifications;""")
     conn.executescript(f"""DROP TABLE message_reads; DROP TABLE recovery_codes; DROP TABLE account_tokens; DROP TABLE rate_events;
         DROP TABLE staff_seen; DROP TABLE users; DROP TABLE outbox; {V5_USERS}; {V5_OUTBOX};
         CREATE TABLE staff_seen (user_id INTEGER NOT NULL REFERENCES users(id), client_id INTEGER NOT NULL REFERENCES clients(id), at TEXT NOT NULL, PRIMARY KEY (user_id, client_id));""")
