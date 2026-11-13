@@ -408,3 +408,16 @@ pre.email { white-space: pre-wrap; margin: 0; padding: var(--s3); background: va
   .page { box-shadow: none; padding: 0; }
   .panel, .box { break-inside: avoid; }
 }
+
+/* Operating results on a phone: each row stacks, so long file names and definitions don't run past the panel. */
+@media (max-width: 640px) {
+  table.stacked thead { display: none; }
+  table.stacked tr { display: grid; grid-template-columns: 1fr auto; column-gap: var(--s3); row-gap: 2px; padding: var(--s2) var(--s4); border-top: 1px solid var(--border-2); }
+  table.stacked tr:first-of-type { border-top: 0; }
+  table.stacked td, .panel.flush table.stacked td:first-child { display: block; padding: 0; border: 0; text-align: left; }
+  table.stacked td.num { text-align: right; }
+  table.stacked td.muted { grid-column: 1 / -1; overflow-wrap: anywhere; font-size: 12.5px; }
+  table.stacked.flat tr { grid-template-columns: 1fr; }
+  table.stacked.flat td.num { text-align: left; }
+  table.stacked.flat td[data-label]::before { content: attr(data-label) ": "; color: var(--text-2); }
+}
