@@ -238,7 +238,7 @@ def test_exhibit_a_on_a_fresh_start_and_public_navigation(new_page, site):
     p.goto(site["base"] + "/")
     text = " ".join(p.inner_text("body").split())
     assert "Get your business records ready for a buyer." in text and "(12,650)" in text and "$12,650" in text
-    assert "sign-in required" in text and "3,500" not in text and "of the sale price" in text
+    assert "sign-in required" in text and "3,500" not in text and "of the sale price, through a licensed partner" in text
     assert not re.findall(r"(?i)\b(audit\w*|review\w*|compilation\w*)", text)
     for word in ("not a CPA firm", "no assurance", "legal, tax or investment advice"):
         assert word in text
@@ -686,7 +686,9 @@ def test_the_client_journey_in_a_real_browser(new_page, open_site, tmp_path):
     p.set_input_files("#files", str(good2))
     p.locator("#go").click()
     p.wait_for_url("**/portal/documents")
-    assert "missing a month" in p.inner_text("main") and "version 2" in p.inner_text("main")
+    replacement = p.locator(".file-register tr", has_text="second.csv")
+    assert "missing a month" in replacement.inner_text()
+    assert replacement.locator('[data-label="Version"]').inner_text() == "2"
 
     # A released report arrives under Reports.
     room_uid = store.client(conn, open_site["room"])["uid"]

@@ -1,0 +1,22 @@
+{% macro file_list(files, replacements=true) %}
+<div class="file-register-wrap">
+<table class="file-register">
+  <caption class="sr-only">Files you sent, with processing state, year, version and sent date</caption>
+  <thead><tr><th scope="col">File and processing</th><th scope="col">Year</th><th scope="col">Version</th><th scope="col">Sent</th><th scope="col">Actions</th></tr></thead>
+  <tbody>{% for f in files %}<tr>
+    <td class="file-name-cell"><div class="file-title"><svg class="i file-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2h6l4 4v12H5zM11 2v5h4M8 10h4M8 13h4"/></svg>
+      <span class="file-kind">{{ f.name.rsplit('.', 1)[-1].upper()[:8] if '.' in f.name else 'FILE' }}</span><b class="nm">{{ f.name }}</b></div>
+      <p class="file-state muted">{{ f.processing }}</p>
+      {% if f.replace_reason %}<p class="muted file-replacement">Why it was replaced: {{ f.replace_reason }}</p>{% endif %}</td>
+    <td data-label="Year">{{ f.year or 'Not specified' }}</td>
+    <td data-label="Version">{{ f.version }}</td>
+    <td class="file-date muted" data-label="Sent">{{ f.uploaded }}</td>
+    <td class="file-actions"><a class="btn small quiet" href="{{ url_for('portal_file', fid=f.id) }}">Download original<span class="sr-only">: {{ f.name }}</span></a>
+      {% if replacements %}<a href="{{ url_for('portal_upload', replace=f.id) }}">Replace<span class="sr-only"> {{ f.name }}</span></a>{% endif %}
+      {% if f.version > 1 %}<a href="{{ url_for('portal_file_history', fid=f.id) }}">Earlier versions<span class="sr-only"> of {{ f.name }}</span></a>{% endif %}
+      <form method="post" action="{{ url_for('portal_withdraw', fid=f.id) }}" onsubmit="return confirm('Withdraw this file? We will stop using it.')"><button class="small quiet">Withdraw<span class="sr-only"> {{ f.name }}</span></button></form>
+    </td>
+  </tr>{% endfor %}</tbody>
+</table>
+</div>
+{% endmacro %}

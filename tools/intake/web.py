@@ -471,9 +471,22 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
         of = portal_db.file(conn, d["owner_file_id"]) if d.get("owner_file_id") else None
         original = {"kept": bool(of and of["stored_path"]), "owner_upload": bool(of),
                     "fid": of["id"] if of else None}
+        # Keep the document register's place using a small, local-only parameter contract.
+        # Folder classification and previous/next still come from this room's actual records.
+        index = request.args.get("index", fx[0])
+        if index not in {"all", *(f[0] for f in FOLDERS)}:
+            index = fx[0]
+        viewer_params = {"index": index}
+        if q := request.args.get("q", "").strip():
+            viewer_params["q"] = q
+        if request.args.get("status") in ("filed", "review", "duplicate"):
+            viewer_params["status"] = request.args["status"]
+        index_url = url_for("client_page", cid=cid, folder=index if index != "all" else None,
+                            **{k: v for k, v in viewer_params.items() if k != "index"})
         return render_template("doc.html", c=c, d=d, a=a, active="client_page", as_of=a["as_of"],
                                fx=fx, index=f"{fx[0]}.{pos}", pos=pos, total=len(live),
-                               prev_doc=prev_doc, next_doc=next_doc, doc_log=doc_log, original=original)
+                               prev_doc=prev_doc, next_doc=next_doc, doc_log=doc_log, original=original,
+                               index_url=index_url, viewer_params=viewer_params)
 
     @app.post("/demo/c/<room:cid>/doc/<int:doc_id>/label")
     @access("staff")

@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Tieout · Interface redesign review</title>
+<style>
+:root{color-scheme:light;--ink:#172b4d;--muted:#52647c;--line:#d7dfe9;--bg:#f5f7fa;--blue:#245cba}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}a{color:var(--blue);text-underline-offset:3px}a:hover{text-decoration-thickness:2px}:focus-visible{outline:3px solid var(--blue);outline-offset:3px}button,input,select{font:inherit}button,select{min-height:42px;border:1px solid #9bacc2;border-radius:4px;background:#fff;color:var(--ink)}button{cursor:pointer;padding:8px 14px}button:hover{background:#edf3fd}select{padding:8px 36px 8px 12px;max-width:100%}h1,h2,h3,p{margin:0}h1{font-size:30px;line-height:1.25;font-weight:650;letter-spacing:-.025em}h2{font-size:21px;line-height:1.3;font-weight:600}h3{font-size:16px;font-weight:600}.skip{position:absolute;left:16px;top:-100px;padding:10px;background:#fff;z-index:2}.skip:focus{top:10px}.topbar{background:#fff;border-bottom:1px solid var(--line)}.topbar-inner{max-width:1500px;margin:auto;padding:18px 28px;display:flex;justify-content:space-between;gap:16px;align-items:center}.wordmark{font-size:20px;font-weight:700;letter-spacing:-.035em}.topbar p{color:var(--muted);font-size:13px}.local-label{font-size:13px;border:1px solid var(--line);padding:5px 9px;border-radius:4px;white-space:nowrap}.wrap{max-width:1500px;margin:auto;padding:32px 28px 40px}.intro{display:flex;justify-content:space-between;align-items:start;gap:24px;margin-bottom:24px}.intro-copy{max-width:850px}.intro p{margin-top:10px;color:var(--muted);max-width:78ch}.capture-count{font-size:13px;color:var(--muted);text-align:right;max-width:185px}.controls{display:flex;align-items:end;gap:18px 24px;flex-wrap:wrap;padding:18px 20px;background:#fff;border:1px solid var(--line);border-radius:4px}.screen-field{display:grid;gap:6px;flex:1 1 310px;max-width:520px}.controls label,.controls legend{font-weight:600;font-size:13px}.controls select{width:100%}.device-field{border:0;padding:0;margin:0;min-width:0}.device-field legend{padding:0;margin-bottom:7px}.devices{display:flex;gap:8px}.devices label{display:flex;align-items:center;gap:7px;min-height:42px;padding:8px 12px;border:1px solid var(--line);border-radius:4px;font-weight:500;cursor:pointer}.devices label:has(input:checked){background:#edf3fd;border-color:var(--blue);color:#184780}.devices input{accent-color:var(--blue);margin:0}.step-buttons{display:flex;gap:8px;margin-left:auto}.selection{display:flex;justify-content:space-between;align-items:start;gap:20px;padding:24px 0 18px}.selection p{max-width:95ch;margin-top:7px;color:var(--muted);font-size:14px}.position{font-size:13px;color:var(--muted);white-space:nowrap}.comparison{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}.shot{margin:0;background:#fff;border:1px solid var(--line);border-radius:4px;min-width:0;overflow:hidden}.shot-head{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid var(--line);padding:13px 16px}.shot-head h3{font-size:14px}.shot-head a{font-size:13px}.after .shot-head{border-top:3px solid var(--blue);padding-top:10px}.image-stage{height:min(74vh,850px);min-height:360px;overflow:auto;background:#e8edf3;overscroll-behavior:contain;position:relative;scrollbar-gutter:stable}.image-stage:focus-visible{outline-offset:-3px}.image-stage img{display:block;width:100%;height:auto;margin:0 auto;background:#fff}.phone .image-stage img{max-width:390px}.image-stage>a{display:block;min-height:100%;text-decoration:none}.missing{display:grid;place-content:center;text-align:center;padding:36px;min-height:100%;color:var(--muted);background:#f7f9fc}.missing strong{display:block;color:var(--ink);font-size:18px;margin-bottom:8px;font-weight:600}.missing p{max-width:34ch;font-size:14px}.shot figcaption{padding:11px 16px;font-size:12px;color:var(--muted);border-top:1px solid var(--line)}.status-line{font-size:13px;color:var(--muted);margin-top:14px}.references{margin-top:32px;padding-top:24px;border-top:1px solid var(--line)}.references>p{color:var(--muted);font-size:14px;margin-top:6px}.reference-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin-top:20px}.reference-grid section{padding-left:14px;border-left:2px solid var(--line)}.reference-grid p{font-size:14px;color:var(--muted);margin:8px 0}.reference-grid a{font-size:13px}.reference-grid .refs{display:flex;gap:14px;flex-wrap:wrap}.footnote{margin-top:28px;padding-top:16px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}[hidden]{display:none!important}
+@media(max-width:850px){.intro{display:block}.capture-count{max-width:none;text-align:left;margin-top:14px}.comparison{gap:12px}.topbar-inner,.wrap{padding-left:18px;padding-right:18px}.reference-grid{grid-template-columns:1fr;gap:20px}.image-stage{min-height:300px}}
+@media(max-width:620px){h1{font-size:26px}.topbar-inner{flex-wrap:wrap;gap:8px}.local-label{font-size:12px}.wrap{padding-top:24px}.controls{padding:14px;gap:16px}.screen-field{flex-basis:100%;max-width:none}.devices{flex-wrap:wrap}.step-buttons{margin-left:0}.comparison{grid-template-columns:1fr;gap:20px}.image-stage{height:65vh;min-height:320px}.selection{display:block}.position{display:block;margin-top:8px}.shot-head{padding-left:12px;padding-right:12px}.shot-head a{font-size:12px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+@media print{body{background:#fff;color:#000}.topbar p,.controls,.step-buttons,.status-line{display:none}.wrap{padding:20px 0}.image-stage{height:auto;overflow:visible;min-height:0}.comparison{gap:10px}.shot{break-inside:avoid}.references{break-before:page}a{color:#000}}
+</style>
+</head>
+<body>
+<a class="skip" href="#review">Skip to screenshots</a>
+<header class="topbar"><div class="topbar-inner"><div><span class="wordmark">Tieout</span><p>Interface redesign review · November 13, 2026</p></div><span class="local-label">SYNTHETIC · Local proposal</span></div></header>
+<main class="wrap" id="review">
+<div class="intro"><div class="intro-copy"><h1>A workspace built around the records</h1><p>Compare the existing interface with the proposed design. These are actual local application screenshots using SYNTHETIC data. The proposed redesign is not deployed, and these captures do not establish real-client readiness.</p></div><div class="capture-count">14 screens · 2 widths<br>9 before/after pairs<br>5 additional after-only screens</div></div>
+<div class="controls" aria-label="Screenshot selection">
+<label class="screen-field" for="screen">Screen<select id="screen" name="screen"></select></label>
+<fieldset class="device-field"><legend>Screen size</legend><div class="devices"><label><input type="radio" name="device" value="1440" checked>Desktop · 1440 px</label><label><input type="radio" name="device" value="390">Phone · 390 px</label></div></fieldset>
+<div class="step-buttons"><button id="previous" type="button" aria-label="Previous screen">← Previous</button><button id="next" type="button" aria-label="Next screen">Next →</button></div>
+</div>
+<section aria-labelledby="screen-title"><div class="selection"><div><h2 id="screen-title">Public home</h2><p id="screen-note">A moderate introduction followed by the working product.</p></div><span class="position" id="position">1 of 14</span></div>
+<div class="comparison" id="comparison">
+<figure class="shot"><div class="shot-head"><h3>Before</h3><a id="before-link" href="screens/vdr-before/before-home-1440.png" target="_blank" rel="noopener">Open full before image ↗</a></div><div class="image-stage" id="before-stage" tabindex="0" role="region" aria-label="Before screenshot; scroll to inspect"><a id="before-image-link" href="screens/vdr-before/before-home-1440.png" target="_blank" rel="noopener"><img id="before-image" src="screens/vdr-before/before-home-1440.png" alt="Before: public home, captured at 1440 pixels, using SYNTHETIC data"></a><div class="missing" id="missing" hidden><div><strong>Before not captured</strong><p>No baseline screenshot was taken for this screen. The proposed view beside it is a real application capture.</p></div></div></div><figcaption id="before-caption">Existing interface · local SYNTHETIC capture · 1440 px</figcaption></figure>
+<figure class="shot after"><div class="shot-head"><h3>Proposed design</h3><a id="after-link" href="screens/vdr-after/after-home-1440.png" target="_blank" rel="noopener">Open full after image ↗</a></div><div class="image-stage" id="after-stage" tabindex="0" role="region" aria-label="Proposed screenshot; scroll to inspect"><a id="after-image-link" href="screens/vdr-after/after-home-1440.png" target="_blank" rel="noopener"><img id="after-image" src="screens/vdr-after/after-home-1440.png" alt="Proposed design: public home, captured at 1440 pixels, using SYNTHETIC data"></a></div><figcaption id="after-caption">Proposed interface · local SYNTHETIC capture · 1440 px</figcaption></figure>
+</div><p class="status-line" id="selection-status" role="status" aria-live="polite">Public home · Desktop, 1440 px. Before and after available.</p>
+</section>
+<section class="references" aria-labelledby="references-title"><h2 id="references-title">What informed the structure</h2><p>Official product references supplied with the brief. Principles only: no vendor branding, document contents or screenshots were added to the application.</p>
+<div class="reference-grid">
+<section><h3>Firmex document index</h3><p>The screenshot separates project navigation, category context, a compact toolbar and the document register. Tieout uses its existing categories and record fields; it does not add pretend folders, selection boxes or bulk actions.</p><div class="refs"><a href="https://support.firmex.com/hc/article_attachments/28523252179099" target="_blank" rel="noopener">Official picture ↗</a><a href="https://support.firmex.com/hc/en-us/articles/204467578-Reviewing-documents-efficiently" target="_blank" rel="noopener">Official guide ↗</a></div></section>
+<section><h3>Firmex document viewer</h3><p>The document gets the largest area, while provenance and version context sit in a secondary panel. Tieout applies that hierarchy to authorized extracted text; native PDF/spreadsheet viewing is not implied. Orange numbers in the reference are help annotations.</p><div class="refs"><a href="https://support.firmex.com/hc/article_attachments/35027193332379" target="_blank" rel="noopener">Official picture ↗</a><a href="https://support.firmex.com/hc/en-us/articles/6952961410331-Firmex-Viewer-View-Documents-Online" target="_blank" rel="noopener">Official guide ↗</a></div></section>
+<section><h3>Acquire.com listing filters</h3><p>Browsing remains visible, summaries use comparable fields, and deeper filters open progressively. The small picture establishes structure; its guide supplies context. Tieout keeps its actual revenue/SDE filters and omits unsupported prices, offers and seller contact actions.</p><div class="refs"><a href="https://help.acquire.com/hs-fs/hubfs/search-filters.png?height=350&amp;name=search-filters.png&amp;width=670" target="_blank" rel="noopener">Official picture ↗</a><a href="https://help.acquire.com/how-do-i-use-the-search-filters" target="_blank" rel="noopener">Official guide ↗</a></div></section>
+</div></section>
+<p class="footnote">This gallery reads only the PNGs beside this file. There are no external libraries, generated mockups, analytics or network requests. Reference links open only when selected. Keep this HTML file together with the <code>vdr-baseline-before</code> and <code>vdr-redesign-after</code> folders.</p>
+<noscript><p class="footnote">JavaScript is off. The default public-home pair remains available above; the screen and size selectors require JavaScript.</p></noscript>
+</main>
+<script>
+const screens = [{"key":"home","label":"Public home","area":"Public website","before":true,"note":"A moderate introduction followed by a real, clearly SYNTHETIC product view. Existing headline, inquiry flow, fee disclosures and source-derived example remain."},{"key":"marketplace-search","label":"Marketplace search","area":"Public website","before":true,"note":"Browse approved blind listings with visible search, industry, region and sorting. Financial bounds sit behind a disclosure; the existing shareable GET filters remain."},{"key":"marketplace-detail","label":"Listing detail","area":"Public website","before":true,"note":"Approved description and permitted figures receive a clear hierarchy. The page preserves disclosure modes, SYNTHETIC labels and the actual supported next actions."},{"key":"marketplace-unpublished","label":"Marketplace with no published listings","area":"Public website","before":false,"note":"A distinct empty state explains that no approved public listings are available. This is a real local application state, not a fabricated populated catalog."},{"key":"staff-documents","label":"Staff document index","area":"Staff data room","before":true,"note":"A stable workspace frame, category context, compact toolbar and broad document index. File details and actions are backed by existing records and protected routes."},{"key":"staff-viewer","label":"Authorized document detail","area":"Staff data room","before":true,"note":"Authorized extracted text gets the working area, with document details alongside it. This does not introduce a native spreadsheet or PDF viewer."},{"key":"staff-numbers","label":"Financial tie-out","area":"Staff data room","before":true,"note":"Aligned financial tables, visible periods, provenance and meaningful unknown/difference states. The financial calculation pipeline is unchanged."},{"key":"staff-requests","label":"Requests and questions","area":"Staff data room","before":true,"note":"Existing owner requests and their workflow states stay reachable within the same room frame. Internal and owner-facing information retain their existing separation."},{"key":"staff-releases","label":"Staff release controls","area":"Staff data room","before":false,"note":"A real capture of the existing release workflow in the new frame. A matching baseline screenshot was not taken; this does not indicate a newly invented backend feature."},{"key":"owner-home","label":"Owner home","area":"Owner workspace","before":true,"note":"One next-action queue shows outstanding requests and questions, with actual progress and explicitly released reports. Onboarding is read from the existing records."},{"key":"owner-documents","label":"Owner document list","area":"Owner workspace","before":false,"note":"Checklist-derived category navigation and a file register show actual processing, year, version and sent date. Original downloads, replacement and withdrawal keep their existing protected paths."},{"key":"owner-upload","label":"Owner upload","area":"Owner workspace","before":true,"note":"A focused upload form with plain next-step guidance. File/year choices, progress, errors, replacement reasons and no-JavaScript submission are preserved."},{"key":"owner-questions","label":"Owner questions","area":"Owner workspace","before":false,"note":"Questions and reply status appear as a coherent work list. Thread access and replies still use the owner's authorized room."},{"key":"owner-reports","label":"Owner reports","area":"Owner workspace","before":false,"note":"The owner sees released material only, with an honest empty state when nothing has been released. A missing before image is disclosed below."}];
+const select = document.getElementById('screen');
+let group;
+for (const area of [...new Set(screens.map(x => x.area))]) {
+  group = document.createElement('optgroup'); group.label = area;
+  for (const screen of screens.filter(x => x.area === area)) {
+    const option = document.createElement('option'); option.value = screen.key; option.textContent = screen.label;
+    group.appendChild(option);
+  }
+  select.appendChild(group);
+}
+const params = new URLSearchParams(location.hash.slice(1));
+select.value = screens.some(x => x.key === params.get('screen')) ? params.get('screen') : screens[0].key;
+document.querySelector('input[name="device"][value="' + (params.get('size') === '390' ? '390' : '1440') + '"]').checked = true;
+function render() {
+  const item = screens.find(x => x.key === select.value);
+  const size = document.querySelector('input[name="device"]:checked').value;
+  const device = size === '390' ? 'Phone' : 'Desktop';
+  const before = 'screens/vdr-before/before-' + item.key + '-' + size + '.png';
+  const after = 'screens/vdr-after/after-' + item.key + '-' + size + '.png';
+  document.getElementById('screen-title').textContent = item.label;
+  document.getElementById('screen-note').textContent = item.note;
+  document.getElementById('position').textContent = (screens.indexOf(item) + 1) + ' of ' + screens.length;
+  document.getElementById('comparison').classList.toggle('phone', size === '390');
+  for (const side of ['before','after']) {
+    const exists = side === 'after' || item.before;
+    const link = document.getElementById(side + '-link');
+    const imageLink = document.getElementById(side + '-image-link');
+    const img = document.getElementById(side + '-image');
+    link.hidden = !exists; imageLink.hidden = !exists;
+    if (exists) {
+      const src = side === 'before' ? before : after;
+      link.href = src; imageLink.href = src; img.src = src;
+      img.alt = (side === 'before' ? 'Before: ' : 'Proposed design: ') + item.label + ', captured at ' + size + ' pixels, using SYNTHETIC data';
+    } else { img.removeAttribute('src'); }
+    document.getElementById(side + '-stage').scrollTop = 0;
+    document.getElementById(side + '-caption').textContent = exists ?
+      (side === 'before' ? 'Existing interface' : 'Proposed interface') + ' · local SYNTHETIC capture · ' + size + ' px' : 'No matching baseline screenshot exists for this screen.';
+  }
+  document.getElementById('missing').hidden = !!item.before;
+  document.getElementById('selection-status').textContent = item.label + ' · ' + device + ', ' + size + ' px. ' + (item.before ? 'Before and after available.' : 'Before not captured; proposed view available.');
+  history.replaceState(null, '', '#' + new URLSearchParams({screen:item.key,size}).toString());
+}
+select.addEventListener('change',render);
+document.querySelectorAll('input[name="device"]').forEach(input => input.addEventListener('change',render));
+for (const [id,direction] of [['previous',-1],['next',1]]) {
+  document.getElementById(id).addEventListener('click',() => {
+    const index = screens.findIndex(x => x.key === select.value);
+    select.value = screens[(index + direction + screens.length) % screens.length].key; render();
+  });
+}
+render();
+</script>
+</body>
+</html>

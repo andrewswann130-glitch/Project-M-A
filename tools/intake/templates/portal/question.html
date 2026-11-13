@@ -2,6 +2,7 @@
 {% block title %}Question{% endblock %}
 {% block body %}
 <p><a href="{{ url_for('portal_questions') }}">All questions</a></p>
+<h1>Question from Tieout</h1>
 <div class="card top">
   <span class="status {{ 'todo' if q.waiting else 'ok' }}">{{ q.status_words }}</span>
   <p style="margin:8px 0 0;font-size:19px">{{ q.text }}</p>

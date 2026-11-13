@@ -2,13 +2,13 @@
 {% from "_icons.html" import icon with context %}
 {% set st = 'review' if d.needs_human else ('duplicate' if d.duplicate_of else 'filed') %}
 {% set no_asof = true %}
-{% set back = url_for('client_page', cid=c.id, folder=fx[0]) %}
+{% set back = index_url %}
 {% block title %}{{ d.original_name }} · {{ c.name }}{% endblock %}
 {% block crumbtail %}<a href="{{ url_for('client_page', cid=c.id) }}">Documents</a><span class="sep" aria-hidden="true">/</span>
-  <a href="{{ back }}">{{ fx[1] }}</a><span class="sep" aria-hidden="true">/</span><span aria-current="page">{{ d.original_name }}</span>{% endblock %}
+  <a href="{{ url_for('client_page', cid=c.id, folder=fx[0]) }}">{{ fx[1] }}</a><span class="sep" aria-hidden="true">/</span><span aria-current="page">{{ d.original_name }}</span>{% endblock %}
 {% block heading %}<span class="ix">{{ index }}</span>{{ d.original_name }}{% endblock %}
 {% block actions %}
-  <a class="btn secondary" href="{{ back }}" data-back-to-index>{{ icon('back') }}Back to {{ fx[1] }}</a>
+  <a class="btn secondary" href="{{ back }}" data-back-to-index>{{ icon('back') }}Back to index</a>
   {% if original.kept %}<a class="btn secondary" href="{{ url_for('staff_file', cid=c.id, fid=original.fid) }}">{{ icon('download') }}Original file</a>{% endif %}
 {% endblock %}
 {% block room %}
@@ -22,19 +22,21 @@
 </p>
 
 <div class="viewer-layout">
-  <section aria-label="Document text">
+  <section class="document-reader" aria-label="Document text">
+    <div class="reader-heading"><span>{{ icon('file') }}Redacted text</span><span class="muted">{{ doc_types[d.doc_type] }}</span></div>
     <div class="doc-bar">
-      {% if prev_doc %}<a class="btn secondary small" href="{{ url_for('doc_page', cid=c.id, doc_id=prev_doc.id) }}" rel="prev" data-nav="prev"
+      {% if prev_doc %}<a class="btn secondary small" href="{{ url_for('doc_page', cid=c.id, doc_id=prev_doc.id, **viewer_params) }}" rel="prev" data-nav="prev"
          title="Previous in {{ fx[1] }}: {{ prev_doc.original_name }}">{{ icon('left') }}<span class="sr-only">Previous document</span></a>
       {% else %}<button type="button" class="secondary small" disabled aria-label="No previous document in this folder">{{ icon('left') }}</button>{% endif %}
       <span class="pos">{{ pos }} of {{ total }} in {{ fx[1] }}</span>
-      {% if next_doc %}<a class="btn secondary small" href="{{ url_for('doc_page', cid=c.id, doc_id=next_doc.id) }}" rel="next" data-nav="next"
+      {% if next_doc %}<a class="btn secondary small" href="{{ url_for('doc_page', cid=c.id, doc_id=next_doc.id, **viewer_params) }}" rel="next" data-nav="next"
          title="Next in {{ fx[1] }}: {{ next_doc.original_name }}">{{ icon('right') }}<span class="sr-only">Next document</span></a>
       {% else %}<button type="button" class="secondary small" disabled aria-label="No next document in this folder">{{ icon('right') }}</button>{% endif %}
       <span class="grow"></span>
       {% if d.redacted_text %}
       <span class="muted" id="zoom-label">Text size</span>
       <button type="button" class="secondary small" data-zoom="-1" aria-describedby="zoom-label" aria-label="Smaller text">{{ icon('zout') }}</button>
+      <output id="text-size" aria-live="polite">13 px</output>
       <button type="button" class="secondary small" data-zoom="1" aria-describedby="zoom-label" aria-label="Larger text">{{ icon('zin') }}</button>
       {% endif %}
     </div>
@@ -60,7 +62,7 @@
       <summary>Details</summary>
       <dl class="kv" style="margin-top:var(--s3)">
         <dt>Index</dt><dd class="mono">{{ index }}</dd>
-        <dt>Folder</dt><dd><a href="{{ back }}">{{ fx[0] }} {{ fx[1] }}</a></dd>
+        <dt>Folder</dt><dd><a href="{{ url_for('client_page', cid=c.id, folder=fx[0]) }}">{{ fx[0] }} {{ fx[1] }}</a></dd>
         <dt>Type</dt><dd>{{ doc_types[d.doc_type] }}</dd>
         <dt>Period</dt><dd>{{ d|period }}</dd>
         <dt>Added</dt><dd>{{ d.uploaded_at[:16].replace('T', ' ') }} UTC<br><span class="muted">by {{ d.uploaded_by }}</span></dd>
@@ -88,7 +90,7 @@
     <details class="panel">
       <summary>Re-file this document</summary>
       <form method="post" action="{{ url_for('relabel', cid=c.id, doc_id=d.id) }}" style="margin-top:var(--s3)">
-        <input type="hidden" name="next" value="{{ url_for('doc_page', cid=c.id, doc_id=d.id) }}">
+        <input type="hidden" name="next" value="{{ url_for('doc_page', cid=c.id, doc_id=d.id, **viewer_params) }}">
         <div class="field"><label for="dt">Document type</label>
           <select id="dt" name="doc_type">{% for k, v in doc_types.items() %}<option value="{{ k }}" {{ 'selected' if k == d.doc_type }}>{{ v }}</option>{% endfor %}</select></div>
         <div class="field"><label for="yrs">Year(s)</label><input type="text" id="yrs" name="years" value="{{ d.years|join(', ') }}" placeholder="e.g. 2024"></div>

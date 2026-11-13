@@ -1,98 +1,82 @@
 {% extends "portal/base.html" %}
 {% block title %}Home{% endblock %}
 {% block body %}
-{#- First screen answers "what do I need to do next?": the one next action, with where things stand beside it. -#}
 {% set first = me.split(' (')[0].split()[0] if me and not viewing_as else '' %}
 {% set owner_steps = onboard|rejectattr('done')|selectattr('waiting_on', 'equalto', 'you')|list %}
 {% set owner_action = questions_waiting or next_items or owner_steps %}
-<p class="muted" style="margin:0 0 var(--s1)">{{ 'Hello, ' ~ first ~ '.' if first else 'Owner home' }}</p>
-<h1>{% if agreement_needed %}We're getting your workspace ready{% elif owner_action %}What we need from you next{% else %}You're all caught up{% endif %}</h1>
-<p class="stage"><span class="muted">Where things stand:</span> <b>{{ stage }}</b></p>
-<p class="lead">{% if agreement_needed %}We're arranging your confidentiality agreement. We'll let you know when it's ready to sign.
-  {% elif owner_action %}Start at the top. Send what you have; it doesn't need to be perfect.
-  {% else %}Nothing is waiting on you right now. We'll ask here if we need anything else.{% endif %}</p>
+<div class="owner-page-head">
+  <div><p class="owner-context">{{ 'Hello, ' ~ first ~ '.' if first else 'Your workspace' }}</p>
+    <h1>{% if agreement_needed %}We're getting your workspace ready{% elif owner_action %}What we need from you next{% else %}You're all caught up{% endif %}</h1>
+    <p class="lead">{% if agreement_needed %}We'll let you know when your confidentiality agreement is ready to sign.
+      {% elif owner_action %}Send the records below and answer any open questions. You can return whenever you're ready.
+      {% else %}Nothing is waiting on you right now. New requests and released reports will appear here.{% endif %}</p></div>
+</div>
+
+<div class="owner-summary" aria-label="Workspace summary">
+  <a href="{{ url_for('portal_documents') }}"><strong>{{ progress.done }}<span> / {{ progress.total }}</span></strong><span>Documents received</span></a>
+  <a href="{{ url_for('portal_documents') }}"><strong>{{ progress.sent }}</strong><span>Sent, being checked</span></a>
+  <a href="{{ url_for('portal_questions') }}"><strong>{{ questions_waiting }}</strong><span>Questions awaiting you</span></a>
+  <a href="{{ url_for('portal_reports') }}"><strong>{{ reports|length }}</strong><span>Released reports</span></a>
+</div>
 
 <div class="home-grid">
 <div class="home-next">
-{% if agreement_needed %}<div class="card attn"><p class="next-step">Waiting on Tieout</p><h3>Confidentiality agreement</h3>
-  <p class="muted" style="margin:0">Tieout will send you the agreement to sign. It's recorded here once signed, and uploads open then. Nothing is signed on this site.</p></div>{% endif %}
-
-{% if questions_waiting %}
-<div class="card {{ 'attn' if not agreement_needed }}">
-  {% if not agreement_needed %}<p class="next-step">Your next step</p>{% endif %}
-  <h3>We have {{ questions_waiting }} question{{ '' if questions_waiting == 1 else 's' }} for you</h3>
-  <p class="muted">Short answers are fine, and you can attach a file.</p>
-  <a class="btn" href="{{ url_for('portal_questions') }}">Answer questions</a>
-</div>
-{% endif %}
-
-{% if next_items %}
-<div class="card {{ 'attn' if not questions_waiting and not agreement_needed }}">
-  {% if not questions_waiting and not agreement_needed %}<p class="next-step">Your next step</p>{% endif %}
-  <h3 style="margin-bottom:var(--s3)">Documents to send</h3>
-  {% for i in next_items %}
-  <div class="item">
-    <div><b>{{ i.label }}</b><br><span class="status {{ i.tone }}">{{ i.status_words }}</span>
-      {% if i.reason %}<div class="reason"><b>Why we need a new copy:</b> {{ i.reason }}</div>{% endif %}</div>
-    <a class="btn small {{ 'quiet' if not loop.first or questions_waiting or agreement_needed }}" href="{{ url_for('portal_upload', item=i.id) }}">{{ 'Send a new copy' if i.status == 'needs_replacement' else 'Send this' }}<span class="sr-only">: {{ i.label }}</span></a>
+<section class="card next-action {{ 'attn' if agreement_needed or owner_action }}" aria-labelledby="next-action-title">
+  <div class="section-heading"><h2 id="next-action-title">Your next action</h2><span class="stage">{{ stage }}</span></div>
+  {% if agreement_needed %}
+  <div class="owner-notice"><span class="status wait">Waiting on Tieout</span><h3>Confidentiality agreement</h3>
+    <p>Tieout will send you the agreement to sign. It's recorded here once signed, and uploads open then. Nothing is signed on this site.</p></div>
+  {% endif %}
+  {% if questions_waiting %}
+  <div class="question-action"><div><h3>{{ questions_waiting }} question{{ '' if questions_waiting == 1 else 's' }} awaiting your answer</h3>
+    <p class="muted">Short answers are fine, and you can attach a file.</p></div>
+    <a class="btn small" href="{{ url_for('portal_questions') }}">Answer questions</a></div>
+  {% endif %}
+  {% if next_items %}
+  <div class="request-list-heading"><h3>Documents to send</h3><span class="muted">{{ n_next }} outstanding</span></div>
+  <div class="owner-request-list">
+    {% for i in next_items %}
+    <div class="item">
+      <div><b>{{ i.label }}</b><br><span class="status {{ i.tone }}">{{ i.status_words }}</span>
+        {% if i.reason %}<div class="reason"><b>Why we need a new copy:</b> {{ i.reason }}</div>{% endif %}</div>
+      <a class="btn small quiet" href="{{ url_for('portal_upload', item=i.id) }}">{{ 'Send a new copy' if i.status == 'needs_replacement' else 'Send this' }}<span class="sr-only">: {{ i.label }}</span></a>
+    </div>
+    {% endfor %}
   </div>
-  {% endfor %}
-  {% if n_next > next_items|length %}<p class="muted" style="margin:var(--s3) 0 0"><a href="{{ url_for('portal_documents') }}">See all {{ n_next }} documents still to send</a></p>{% endif %}
-</div>
-{% endif %}
+  <div class="section-footer"><a href="{{ url_for('portal_documents') }}">{{ 'See all ' ~ n_next ~ ' documents still to send' if n_next > next_items|length else 'Open your document list' }}</a></div>
+  {% endif %}
+  {% if owner_steps and not questions_waiting and not next_items %}
+  {% set step = owner_steps|first %}
+  <div class="question-action"><div><h3>{{ step.label }}</h3><p class="muted">{{ step.detail }}</p></div>
+    {% if step.href %}<a class="btn small" href="{{ url_for(step.href) }}">{{ step.label }}</a>{% endif %}</div>
+  {% endif %}
+  {% if not agreement_needed and not owner_action %}<div class="owner-empty"><h3>No action needed</h3><p>We'll ask here if we need another record or answer from you.</p></div>{% endif %}
+</section>
 
-{% if owner_steps and not questions_waiting and not next_items %}
-{% set step = owner_steps|first %}
-<div class="card {{ 'attn' if not agreement_needed }}">
-  {% if not agreement_needed %}<p class="next-step">Your next step</p>{% endif %}
-  <h3>{{ step.label }}</h3>
-  <p class="muted">{{ step.detail }}</p>
-  {% if step.href %}<a class="btn" href="{{ url_for(step.href) }}">{{ step.label }}</a>{% endif %}
-</div>
-{% endif %}
-
-</div>
-
-<div class="home-more">
-{% if activity %}
-<h2>Recent activity</h2>
-<div class="card"><table class="rows">
-  <caption class="sr-only">Recent activity, newest first</caption>
-  {% for e in activity %}<tr><td class="muted when-cell">{{ e.when }}</td><td>{{ e.text }}</td></tr>{% endfor %}
-</table></div>
-{% endif %}
-
-<h2>How this works</h2>
-<div class="card">
-  <ol class="steps">
-    <li class="{{ 'now' if progress.done < progress.total }}"><div><b>You send your documents</b><br><span class="muted">Upload them here. A phone photo of a paper document is fine.</span></div></li>
-    <li><div><b>We tie out the numbers</b><br><span class="muted">We check your profit &amp; loss against your tax returns and bank statements.</span></div></li>
-    <li class="{{ 'now' if progress.done >= progress.total and questions_waiting }}"><div><b>We send you questions</b><br><span class="muted">Anything that doesn't add up, we ask about here.</span></div></li>
-    <li class="{{ 'now' if reports }}"><div><b>You get your Sell-Ready Report</b><br><span class="muted">It appears under Reports. Nothing goes to anyone else until you approve it.</span></div></li>
-  </ol>
-</div>
+<section class="card owner-releases" aria-labelledby="owner-releases-title">
+  <div class="section-heading"><h2 id="owner-releases-title">Released reports</h2><a href="{{ url_for('portal_reports') }}">All reports</a></div>
+  {% if reports %}
+  {% for r in reports[:2] %}<div class="report-row"><div><h3>{{ r.title }}</h3><p class="muted">Released {{ r.released }}</p></div>
+    {% if r.has_file %}<a class="btn small quiet" href="{{ url_for('portal_report_file', rid=r.id) }}">Download (Word)</a>
+    {% else %}<a class="btn small quiet" href="{{ url_for('portal_addbacks') }}">See the results</a>{% endif %}</div>{% endfor %}
+  {% else %}<div class="owner-empty"><p>Reports appear here only after Tieout releases them to you.</p></div>{% endif %}
+</section>
 </div>
 
 <aside class="home-side" aria-label="Where things stand">
-<div class="card">
-  <h2>Your progress</h2>
-  <div class="meter" role="img" aria-label="{{ progress.done }} of {{ progress.total }} documents received">
-    <i style="width:{{ progress.pct }}%"></i><i class="sent" style="width:{{ progress.sent_pct }}%"></i></div>
-  <p style="margin:0;font-size:14.5px">{{ progress.done }} of {{ progress.total }} documents received{% if progress.sent %}; {{ progress.sent }} sent and being checked{% endif %}{% if n_next %}; {{ n_next }} still to send{% endif %}.
-    <a href="{{ url_for('portal_documents') }}">See all documents</a></p>
-</div>
-{% if onboard %}
-<div class="card">
+<section class="card">
   <h2>Getting started</h2>
-  <ol class="onboard">{% for s in onboard %}<li class="{{ 'done' if s.done else ('now' if s.now else '') }}"><b>{% if s.href and not s.done %}<a href="{{ url_for(s.href) }}">{{ s.label }}</a>{% else %}{{ s.label }}{% endif %}</b>{% if s.done %} <span class="sr-only">(done)</span>{% elif s.now %} <span class="sr-only">(current step)</span>{% endif %}<br><span class="muted">{{ s.detail }}</span></li>{% endfor %}</ol>
-</div>
-{% endif %}
-<div class="card">
-  <h2>Your contact</h2>
-  <p style="margin:0;font-size:15px"><b>{{ contact.name }}</b><br>
-  {% if contact.email %}<a href="mailto:{{ contact.email }}">{{ contact.email }}</a>{% endif %}{% if contact.phone %}<br>{{ contact.phone }}{% endif %}</p>
-  <p class="muted" style="margin:var(--s2) 0 0;font-size:14px">Call or email any time. There are no silly questions.</p>
-</div>
+  {% if onboard %}<ol class="onboard">{% for s in onboard %}<li class="{{ 'done' if s.done else ('now' if s.now else '') }}"><b>{% if s.href and not s.done %}<a href="{{ url_for(s.href) }}">{{ s.label }}</a>{% else %}{{ s.label }}{% endif %}</b>{% if s.done %} <span class="sr-only">(done)</span>{% elif s.now %} <span class="sr-only">(current step)</span>{% endif %}<br><span class="muted">{{ s.detail }}</span></li>{% endfor %}</ol>
+  {% else %}<p class="muted">Your workspace is ready. Use the document list to see where each record stands.</p>{% endif %}
+  <div class="owner-contact"><h2>Your contact</h2><p><b>{{ contact.name }}</b>
+    {% if contact.email %}<br><a href="mailto:{{ contact.email }}">{{ contact.email }}</a>{% endif %}{% if contact.phone %}<br>{{ contact.phone }}{% endif %}</p></div>
+</section>
 </aside>
+
+{% if activity %}<section class="card home-more" aria-labelledby="recent-activity-title">
+  <div class="section-heading"><h2 id="recent-activity-title">Recent activity</h2></div>
+  <table class="rows"><caption class="sr-only">Recent activity, newest first</caption>
+  {% for e in activity %}<tr><td class="muted when-cell">{{ e.when }}</td><td>{{ e.text }}</td></tr>{% endfor %}</table>
+</section>{% endif %}
 </div>
 {% endblock %}

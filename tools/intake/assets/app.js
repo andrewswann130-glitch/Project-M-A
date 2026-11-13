@@ -109,6 +109,13 @@
       state.q.trim() ? url.searchParams.set("q", state.q.trim()) : url.searchParams.delete("q");
       state.status ? url.searchParams.set("status", state.status) : url.searchParams.delete("status");
       history.replaceState(null, "", url);
+      // A document can return to this exact filtered index, including without browser history.
+      $$("a.docname", table).forEach(a => {
+        const target = new URL(a.href);
+        state.q.trim() ? target.searchParams.set("q", state.q.trim()) : target.searchParams.delete("q");
+        state.status ? target.searchParams.set("status", state.status) : target.searchParams.delete("status");
+        a.href = target.href;
+      });
       save();
     }
 
@@ -160,8 +167,11 @@
   const page = $("#page");
   if (page) {
     let z = 2;
+    const sizes = { 1: "11.5 px", 2: "13 px", 3: "15 px", 4: "17 px" };
     $$("[data-zoom]").forEach(b => b.addEventListener("click", () => {
       z = Math.min(4, Math.max(1, z + Number(b.dataset.zoom))); page.className = "page z" + z;
+      if ($("#text-size")) $("#text-size").textContent = sizes[z];
+      $$("[data-zoom]").forEach(control => { control.disabled = (z === 1 && Number(control.dataset.zoom) < 0) || (z === 4 && Number(control.dataset.zoom) > 0); });
     }));
     // ← / → move through the folder, but never while typing or with modifier keys held.
     document.addEventListener("keydown", e => {

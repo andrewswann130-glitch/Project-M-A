@@ -5,6 +5,7 @@
 {% macro na() %}<span class="unavailable">Not found</span>{% endmacro %}
 {% macro src(doc) %}<a class="source" href="{{ url_for('doc_page', cid=c.id, doc_id=doc.id) }}">{{ doc.original_name }}</a>{% endmacro %}
 {% block room %}
+<p class="section-lead">Compare the records side by side. Open a source file to inspect the extracted text; missing figures and differences still need a person to resolve them.</p>
 {% if not a.tie.years %}
 <div class="panel empty"><strong>Nothing to tie out yet.</strong> This needs at least one P&amp;L or tax return in folders 2.1 and 2.2.</div>
 {% else %}

@@ -1,17 +1,18 @@
 {% extends "portal/base.html" %}
 {% block title %}Reports{% endblock %}
 {% block body %}
-<h1>Your reports</h1>
-<p class="lead">Everything here has been released to you by Tieout. Work still in progress stays with us until it's released, and nothing is shared with anyone else until you approve it.</p>
+<div class="owner-page-head"><div><p class="owner-context">Released documents</p><h1>Your reports</h1>
+<p class="lead">Everything here has been released to you by Tieout. Work still in progress stays with us until it's released, and nothing is shared with anyone else until you approve it.</p></div></div>
+<div class="card report-list">
 {% for r in reports %}
-<div class="card top">
-  <p class="next-step">Released by Tieout</p>
+<article class="report-row"><div>
   <h3>{{ r.title }}</h3>
-  <p class="muted" style="margin:0 0 14px">Ready {{ r.released }}</p>
+  <p class="muted">Released by Tieout · {{ r.released }}</p></div>
   {% if r.has_file %}<a class="btn" href="{{ url_for('portal_report_file', rid=r.id) }}">Download (Word)</a>
   {% else %}<a class="btn quiet" href="{{ url_for('portal_addbacks') }}">See the results</a>{% endif %}
-</div>
+</article>
 {% else %}
-<div class="card"><p style="margin:0">No reports yet. Your first report will appear here when it's ready.</p></div>
+<div class="question-row owner-empty"><h2>No reports yet</h2><p>Your first report will appear here when Tieout releases it to you.</p></div>
 {% endfor %}
+</div>
 {% endblock %}

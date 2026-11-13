@@ -1,21 +1,23 @@
 {% extends "portal/base.html" %}
 {% block title %}Send documents{% endblock %}
 {% block body %}
+<div class="owner-page-head"><div><p class="owner-context">Your documents</p>
 <h1>{% if replace %}Replace “{{ replace.name }}”{% else %}Send documents{% endif %}</h1>
 <p class="lead">PDF, photos (JPG, PNG or HEIC), Excel, CSV or Word, up to {{ max_mb }} MB each. A clear phone photo of a
-  paper page is fine. If you send the same file twice, we keep one copy.</p>
+  paper page is fine. If you send the same file twice, we keep one copy.</p></div></div>
 
 {% if blocked %}
 <div class="card attn"><b>Not quite yet.</b><p style="margin:6px 0 0">{{ blocked }}</p>
   <p class="muted" style="margin:10px 0 0">Questions? <a href="mailto:{{ contact.email }}">{{ contact.email }}</a></p></div>
 {% else %}
+<div class="upload-layout">
 <form method="post" action="{{ url_for('portal_upload_post') }}" enctype="multipart/form-data" id="up">
   {% if replace %}<input type="hidden" name="replace" value="{{ replace.id }}">
   <label for="replace_reason">Why are you replacing it? <span class="hint">(optional)</span></label>
   <input type="text" id="replace_reason" name="replace_reason" maxlength="300" placeholder="For example: the first copy was missing a page">
   <p class="muted" style="margin:var(--s1) 0 var(--s3)">We keep the earlier version in your file's history.</p>{% endif %}
   <label class="drop" id="drop" for="files">
-    <b style="font-size:19px">Tap to choose files</b><br>
+    <b>Choose files</b><br>
     <span class="muted">or drag them here from your computer</span>
     <input type="file" id="files" name="files" multiple accept="{{ accept }}" style="display:block;margin:14px auto 0;max-width:100%">
   </label>
@@ -38,12 +40,22 @@
     <progress id="bar" max="100" value="0" style="width:100%"></progress>
     <p class="muted" id="progress-words" role="status" style="margin:var(--s1) 0 0"></p></div>
   <p class="err" id="up-error" role="alert" hidden></p>
-  <p style="margin-top:var(--s5);display:flex;gap:var(--s2);flex-wrap:wrap"><button id="go">Send</button>
+  <p class="upload-actions"><button id="go">Send</button>
     <a class="btn quiet" href="{{ url_for('portal_documents') }}">Cancel</a></p>
 </form>
+<aside class="upload-help" aria-label="Sending your documents">
+  <div><h2>What happens next</h2><ol>
+    <li>Choose your files and check the requested item and year.</li>
+    <li>Send them here. You'll see upload progress and any file errors.</li>
+    <li>Tieout checks the files. Their status appears in your document list.</li>
+  </ol></div>
+  <div class="upload-help-section"><h2>Need a different copy?</h2><p>Replace a file from your document list. Earlier versions stay in the file's history.</p>
+    <a href="{{ url_for('portal_documents') }}">Back to your documents</a></div>
+</aside>
+</div>
 
 <template id="rowtpl">
-  <div class="card" style="padding:14px 16px">
+  <div class="card upload-file-row">
     <b class="fname" style="overflow-wrap:anywhere"></b>
     <div class="grid2">
       <div><label class="item-label">Which item is this?</label><select class="item"><option value="">Not sure</option>

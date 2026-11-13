@@ -4,49 +4,71 @@
 {% block head %}<link rel="stylesheet" href="{{ asset_url('marketplace.css') }}">{% endblock %}
 {% block body %}
 <div class="mkt">
-  <div class="mkt-heading">
-    <div><p class="eyebrow">The marketplace / Practice edition</p><h1>Marketplace</h1></div>
+  <header class="mkt-heading">
+    <h1>Marketplace</h1>
     <p class="lede">Blind summaries of businesses whose owners approved exactly what appears here. No names, no contact details, no documents.</p>
-  </div>
+  </header>
   <div class="mkt-banner" role="note"><strong>SYNTHETIC practice listings.</strong> Every business on this page is invented for testing. Nothing here is a real company, an offer to sell, or an appraisal. Tieout is not a CPA firm and gives no assurance on any figure.</div>
 
+  {% set financial_applied = f.revenue_min or f.revenue_max or f.sde_min or f.sde_max %}
   <form class="mkt-filters" method="get" action="{{ url_for('marketplace') }}" role="search" aria-label="Search listings">
-    <div class="mkt-query"><label for="q">Search</label><input id="q" name="q" type="search" maxlength="80" value="{{ f.q }}" placeholder="Search the approved summaries"></div>
-    <div><label for="industry">Industry</label>
-      <select id="industry" name="industry"><option value="">Any</option>
-        {% for i in facets.industry %}<option value="{{ i }}" {{ 'selected' if i|lower == f.industry|lower }}>{{ i }}</option>{% endfor %}</select></div>
-    <div><label for="region">Region</label>
-      <select id="region" name="region"><option value="">Any</option>
-        {% for r in facets.region %}<option value="{{ r }}" {{ 'selected' if r|lower == f.region|lower }}>{{ r }}</option>{% endfor %}</select></div>
-    <div class="mkt-sort"><label for="sort">Sort by</label>
-      <select id="sort" name="sort">{% for k, (label, _) in sorts.items() %}<option value="{{ k }}" {{ 'selected' if k == f.sort }}>{{ label }}</option>{% endfor %}</select></div>
-    {% for key, label in metrics.items() %}
-    <div><label for="{{ key }}_min">{{ label }}, at least ($)</label><input id="{{ key }}_min" name="{{ key }}_min" inputmode="decimal" maxlength="20" value="{{ f[key ~ '_min'] }}"></div>
-    <div><label for="{{ key }}_max">{{ label }}, at most ($)</label><input id="{{ key }}_max" name="{{ key }}_max" inputmode="decimal" maxlength="20" value="{{ f[key ~ '_max'] }}"></div>
-    {% endfor %}
-    <div class="actions"><button type="submit">Search</button><a class="btn secondary" href="{{ url_for('marketplace') }}">Clear</a></div>
+    <div class="mkt-toolbar">
+      <div class="mkt-query"><label for="q">Search</label><input id="q" name="q" type="search" maxlength="80" value="{{ f.q }}" placeholder="Search approved summaries"></div>
+      <div><label for="industry">Industry</label>
+        <select id="industry" name="industry"><option value="">Any industry</option>
+          {% for i in facets.industry %}<option value="{{ i }}" {{ 'selected' if i|lower == f.industry|lower }}>{{ i }}</option>{% endfor %}</select></div>
+      <div><label for="region">Region</label>
+        <select id="region" name="region"><option value="">Any region</option>
+          {% for r in facets.region %}<option value="{{ r }}" {{ 'selected' if r|lower == f.region|lower }}>{{ r }}</option>{% endfor %}</select></div>
+      <div><label for="sort">Sort by</label>
+        <select id="sort" name="sort">{% for k, (label, _) in sorts.items() %}<option value="{{ k }}" {{ 'selected' if k == f.sort }}>{{ label }}</option>{% endfor %}</select></div>
+      <div class="actions"><button type="submit">Search</button><a class="btn secondary" href="{{ url_for('marketplace') }}">Clear</a></div>
+    </div>
+    <details class="mkt-financial-filters" {{ 'open' if financial_applied }}>
+      <summary>Financial filters</summary>
+      <div class="mkt-financial-grid">
+        {% for key, label in metrics.items() %}
+        <fieldset><legend>{{ label }}</legend>
+          <div><label for="{{ key }}_min">{{ label }}, at least ($)</label><input id="{{ key }}_min" name="{{ key }}_min" inputmode="decimal" maxlength="20" value="{{ f[key ~ '_min'] }}"></div>
+          <div><label for="{{ key }}_max">{{ label }}, at most ($)</label><input id="{{ key }}_max" name="{{ key }}_max" inputmode="decimal" maxlength="20" value="{{ f[key ~ '_max'] }}"></div>
+        </fieldset>
+        {% endfor %}
+      </div>
+      <p class="mkt-filter-note">An undisclosed figure is not zero. Listings with a hidden figure do not match a filter on that figure.</p>
+      <button type="submit" class="small">Apply financial filters</button>
+    </details>
   </form>
 
   {% for n in notes %}<p class="mkt-notes" role="alert">{{ n }}</p>{% endfor %}
-  <p class="mkt-count" aria-live="polite">{{ results|length }} listing{{ '' if results|length == 1 else 's' }}{% if capped %} (showing the first {{ results|length }}){% endif %}. A listing that hides a figure isn't matched by a filter on that figure.</p>
+  <div class="mkt-results-head">
+    <p class="mkt-count" aria-live="polite">{% if capped %}Showing the first {{ results|length }} listings{% else %}{{ results|length }} listing{{ '' if results|length == 1 else 's' }}{% endif %}</p>
+    <p>Revenue and earnings are shown only as approved.</p>
+  </div>
 
   {% if results %}
   <ul class="mkt-grid">
     {% for r in results %}
     <li class="mkt-card">
-      <span class="mkt-index" aria-hidden="true">{{ '%02d'|format(loop.index) }}</span>
-      <div class="mkt-description">
-        <span class="mkt-badge">Synthetic</span>
-        <h2><a href="{{ url_for('marketplace_listing', pid=r.public_id) }}">{{ r.headline }}</a></h2>
-        <p class="mkt-meta">{{ r.industry }} · {{ r.region }}{% if r.established %} · Founded {{ r.established }}{% endif %}</p>
-      </div>
+      <div class="mkt-card-context"><span class="mkt-meta">{{ r.industry }} · {{ r.region }}</span><span class="mkt-badge">Synthetic</span></div>
+      <h2><a href="{{ url_for('marketplace_listing', pid=r.public_id, **f) }}">{{ r.headline }}</a></h2>
+      {% if r.established %}<p class="mkt-meta">Founded {{ r.established }}</p>{% endif %}
+      <p class="mkt-card-summary">{{ r.summary|truncate(200, false, '…') }}</p>
       {{ figures(r, metrics) }}
-      <span class="mkt-row-arrow" aria-hidden="true">↗</span>
+      <a class="mkt-open" href="{{ url_for('marketplace_listing', pid=r.public_id, **f) }}" aria-label="View listing: {{ r.headline }}">View listing <span aria-hidden="true">→</span></a>
     </li>
     {% endfor %}
   </ul>
+  {% elif has_published %}
+  <section class="mkt-empty" aria-labelledby="mkt-empty-title">
+    <h2 id="mkt-empty-title">No listings match your filters.</h2>
+    <p>Try a broader search or clear your filters to see the published listings.</p>
+    <a class="btn secondary" href="{{ url_for('marketplace') }}">Clear filters</a>
+  </section>
   {% else %}
-  <div class="mkt-empty"><span class="eyebrow">The listing index</span><p><strong>No listings match.</strong></p><p>Try fewer filters. Listings appear only after the seller and Tieout have both approved them.</p></div>
+  <section class="mkt-empty" aria-labelledby="mkt-empty-title">
+    <h2 id="mkt-empty-title">No published listings yet.</h2>
+    <p>Listings appear here only after the seller and Tieout approve the public summary. There are no published listings to browse right now.</p>
+  </section>
   {% endif %}
 </div>
 {% endblock %}

@@ -7,102 +7,52 @@
 {% macro whole(v) %}{{ '{:,.0f}'.format(v) if v is not none else '—' }}{% endmacro %}
 {% macro signed(v) %}{% if v is none %}—{% elif v < 0 %}({{ '{:,.0f}'.format(-v) }}){% else %}{{ '{:,.0f}'.format(v) }}{% endif %}{% endmacro %}
 
-{# 1. What does Tieout do? #}
-<section class="hero" aria-labelledby="hero-h">
-  <div class="wrap hero-grid">
-    <div class="hero-copy">
-      <p class="eyebrow"><span class="index-tick" aria-hidden="true"></span>Business sale preparation</p>
-      <h1 id="hero-h">Get your business records ready <span>for a buyer.</span></h1>
-      <p class="lede">A buyer's lender will check your earnings against your tax returns and bank deposits.
-        We do that check first, while there's still time to fix what it finds.</p>
-      <div class="cta">
-        <a class="btn" href="#request">Request a readiness check</a>
-        <a class="text-link" href="{{ url_for('sample_report') }}">See a sample report<span aria-hidden="true">&nbsp;→</span></a>
-      </div>
+<section class="public-intro" aria-labelledby="hero-h">
+  <div class="wrap">
+    <h1 id="hero-h">Get your business records ready for a buyer.</h1>
+    <p class="lede">A buyer's lender will check your earnings against your tax returns and bank deposits.
+      We do that check first, while there's still time to fix what it finds.</p>
+    <div class="cta">
+      <a class="btn" href="#request">Request a readiness check</a>
+      <a class="text-link" href="{{ url_for('marketplace') }}">Browse the marketplace</a>
+      <a class="text-link" href="{{ url_for('login') }}">Client sign in</a>
     </div>
-    <aside class="record-folio" aria-label="A synthetic example of the work">
-      <div class="folio-tab">The work, on paper <span aria-hidden="true">↗</span></div>
-      <div class="folio-page">
-        <p class="folio-top"><span>Revenue tie-out</span><span class="synthetic-mark">Synthetic</span></p>
-        <p class="folio-company">Hollins Creek<br>Lawn &amp; Landscape</p>
-        {% if bad and good %}
-        <p class="folio-caption">FY{{ bad.year }} · An invented practice business</p>
-        <dl class="folio-ledger">
-          <div><dt>P&amp;L marked “FINAL”</dt><dd>${{ whole(bad.pnl) }}</dd></div>
-          <div><dt>Filed tax return</dt><dd>${{ whole(bad.tax) }}</dd></div>
-        </dl>
-        <div class="folio-difference"><span>Difference to resolve</span><strong class="tnum">{{ signed(bad.diff) }}</strong></div>
-        <p class="folio-annotation">Two versions of the P&amp;L.<br>One question to settle before a buyer asks.</p>
-        {% else %}
-        <p class="folio-caption">An invented practice business</p>
-        <ol class="folio-outline"><li>Records and source files</li><li>Differences to resolve</li><li>Supported earnings</li><li>A buyer-ready package</li></ol>
-        {% endif %}
-        <a class="folio-link" href="{{ '#exa' if ex else url_for('sample_report') }}">{{ 'Follow the tie-out' if ex else 'See the sample report' }} <span aria-hidden="true">→</span></a>
-      </div>
-      <p class="folio-note">A working example. Never a real client's records.</p>
-    </aside>
   </div>
 </section>
 
-<nav class="page-index" aria-label="On this page"><div class="wrap">
-  {% if ex %}<a href="#exa"><span>01</span> The work</a>{% endif %}
-  <a href="#deliverables"><span>02</span> Your package</a>
-  <a href="#how"><span>03</span> The process</a>
-  <a href="#pricing"><span>04</span> Fees</a>
-  <a href="#request"><span>05</span> Get in touch <span aria-hidden="true">↗</span></a>
-</div></nav>
-
 {% if ex %}
-{# The product, shown on the real synthetic example: two source files, one difference, its resolution. #}
-<section class="tieout" aria-labelledby="exa">
+<section class="example-section" aria-labelledby="exa">
   <div class="wrap">
-    <div class="sheet-head">
-      <div>
-        <p class="sheet-eyebrow">Exhibit A <span class="synthetic-mark">Synthetic</span></p>
-        <h2 id="exa">The kind of problem we find</h2>
+    <div class="example-workspace">
+      <header class="example-heading">
+        <div><h2 id="exa">The kind of problem we find <span class="synthetic-mark">Synthetic example</span></h2>
+          <p>Exhibit A · Financial tie-out · SYNTHETIC Hollins Creek Lawn &amp; Landscape</p></div>
+        <div class="report-preview"><a class="btn secondary small" href="{{ url_for('sample_report') }}">See a sample report</a></div>
+      </header>
+      <p class="example-source"><span>{{ ex.n_docs }} practice documents</span><span>Records as of {{ ex.as_of.strftime('%B %d, %Y').replace(' 0', ' ') }}</span><span>Computed live from the made-up company's files</span></p>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Revenue tie-out schedule">
+        <table class="ledger">
+          <caption class="sr-only">Revenue per P&amp;L against the tax return, by fiscal year and source file</caption>
+          <thead><tr><th scope="col">Fiscal year</th><th scope="col">Source file</th><th scope="col" class="r">Revenue per P&amp;L</th>
+            <th scope="col" class="r">Per tax return</th><th scope="col" class="r">Difference</th><th scope="col">Result</th></tr></thead>
+          <tbody>
+          {% for r in ex.rows %}
+          <tr class="{{ r.cls }}"><td class="fy">FY{{ r.year }}</td><td class="file">{{ r.source }}</td>
+            <td class="r">{{ whole(r.pnl) }}</td><td class="r">{{ whole(r.tax) }}</td><td class="r">{{ signed(r.diff) }}</td>
+            <td><span class="result {{ r.cls }}">{{ r.note }}</span></td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
       </div>
-      <p class="sheet-meta">SYNTHETIC Hollins Creek Lawn &amp; Landscape, a made-up company. {{ ex.n_docs }} documents, records as of
-        {{ ex.as_of.strftime('%B %d, %Y').replace(' 0', ' ') }}. Computed live from its files.</p>
-    </div>
-
-    {% if bad and good %}
-    <ol class="recon" aria-label="How one difference was found and resolved, FY{{ bad.year }} revenue">
-      <li class="recon-col">
-        <h3><span class="recon-n">1</span>The source records</h3>
-        <p class="recon-note">Two P&amp;L files for FY{{ bad.year }}, both named “FINAL”, and the filed return.</p>
-        <dl class="recs">
-          <div><dt>{{ good.source }}</dt><dd>{{ whole(good.pnl) }}</dd></div>
-          <div class="off"><dt>{{ bad.source }}</dt><dd>{{ whole(bad.pnl) }}</dd></div>
-          <div class="anchor"><dt>Per tax return</dt><dd>{{ whole(bad.tax) }}</dd></div>
-        </dl>
-      </li>
-      <li class="recon-col">
-        <h3><span class="recon-n">2</span>The difference</h3>
-        <p class="recon-note">One file ties to the return. The other doesn't, and a buyer would question every number after it.</p>
-        <p class="recon-diff"><span class="tnum">{{ signed(bad.diff) }}</span><small>{{ bad.source }} is {{ '${:,.0f}'.format(bad.diff|abs) }} {{ 'short of' if bad.diff < 0 else 'over' }} the return.</small></p>
-      </li>
-      <li class="recon-col">
-        <h3><span class="recon-n">3</span>The resolution</h3>
-        <p class="recon-note">Keep both files visible, mark the one that agrees, and ask the owner to confirm which is final.</p>
-        <p class="recon-res"><span class="result ok">Agrees to the return</span><span class="recon-file">{{ good.source }}</span></p>
-      </li>
-    </ol>
-    {% endif %}
-
-    <div class="table-scroll sched" tabindex="0" role="region" aria-label="Revenue tie-out schedule"><table class="ledger">
-      <caption class="sr-only">Revenue per P&amp;L against the tax return, by fiscal year and source file</caption>
-      <thead><tr><th scope="col">Fiscal year</th><th scope="col">Source file</th><th scope="col" class="r">Revenue per P&amp;L</th>
-        <th scope="col" class="r">Per tax return</th><th scope="col" class="r">Difference</th><th scope="col">Result</th></tr></thead>
-      <tbody>
-      {% for r in ex.rows %}
-      <tr class="{{ r.cls }}"><td class="fy">FY{{ r.year }}</td><td class="file">{{ r.source }}</td>
-        <td class="r" data-label="Revenue per P&amp;L">{{ whole(r.pnl) }}</td>
-        <td class="r" data-label="Per tax return">{{ whole(r.tax) }}</td>
-        <td class="r" data-label="Difference">{{ signed(r.diff) }}</td>
-        <td><span class="result {{ r.cls }}">{{ r.note }}</span></td></tr>
-      {% endfor %}
-      </tbody>
-    </table></div>
+      {% if bad and good %}
+      <div class="example-resolution">
+        <div><h3>FY{{ bad.year }} difference to settle: <strong>{{ signed(bad.diff) }}</strong></h3>
+          <p><span class="source-name">{{ bad.source }}</span> is {{ '$' ~ '{:,.0f}'.format(bad.diff|abs) }} {{ 'short of' if bad.diff < 0 else 'over' }} the return.</p></div>
+        <div><h3>Keep the source and the next step together</h3>
+          <p>Two P&amp;L files are named “FINAL”. <span class="source-name">{{ good.source }}</span> agrees to the filed return.
+            Keep both files visible and ask the owner to confirm which is final.</p></div>
+      </div>
+      {% endif %}
     <details class="footnotes">
       <summary>Notes on this exhibit</summary>
       <p>Dollars. Parentheses mean the P&amp;L is lower than the return. “—” means there is no figure to compare, not zero.</p>
@@ -111,50 +61,28 @@
         {% else %}A percentage is unavailable because reported revenue is zero. {{ 'Deposits also total zero.' if b.ok else 'Deposits do not match the reported zero revenue.' }}{% endif %}</p>{% endfor %}
       <p>In the demo data room each figure links to the document it was read from.</p>
     </details>
+    </div>
   </div>
 </section>
 {% endif %}
 
-{# 2. What will an owner receive? A contents page beside the report itself. #}
 <section class="sec" id="deliverables" aria-labelledby="del-h">
   <div class="wrap receive">
-    <div>
-      <p class="eyebrow">02 / Your package</p>
-      <h2 id="del-h">What you receive</h2>
-      <p class="lede">A clear account of your records, in five parts, handed to you before anyone else sees it.</p>
-      <ol class="contents-list">
-        <li><h3>Financial tie-out</h3><p>Each year's revenue checked against the tax return and bank deposits, with every difference listed beside the documents it came from.</p></li>
-        <li><h3>Earnings and add-backs</h3><p>Adjusted earnings, counting an add-back only when a document supports it.</p></li>
-        <li><h3>Issues and missing records</h3><p>What a buyer will ask about and what's still missing, each with a next step.</p></li>
-        <li><h3>Business description</h3><p>History, people, customers and operations, from your answers and records.</p></li>
-        <li><h3>Blind buyer summary</h3><p>A short summary with names removed. Nothing goes out until you approve it.</p></li>
-      </ol>
-    </div>
-    <figure class="report-preview">
-      <div class="report-page">
-        <p class="rp-top"><span>Sell-Ready Report</span><span class="synthetic-mark">Synthetic sample</span></p>
-        {% if ex %}
-        <p class="rp-title">Hollins Creek Lawn &amp; Landscape</p>
-        <p class="rp-h">1 · Revenue against the tax return</p>
-        <table class="rp-table"><thead><tr><th scope="col">Year</th><th scope="col" class="r">P&amp;L</th><th scope="col" class="r">Return</th><th scope="col" class="r">Diff.</th></tr></thead>
-          <tbody>{% for r in ex.rows[:4] %}<tr class="{{ r.cls }}"><td>FY{{ r.year }}</td><td class="r">{{ whole(r.pnl) }}</td><td class="r">{{ whole(r.tax) }}</td><td class="r">{{ signed(r.diff) }}</td></tr>{% endfor %}</tbody></table>
-        {% else %}
-        <p class="rp-title">Your business</p>
-        {% endif %}
-        <p class="rp-h">2 · Add-backs and adjusted earnings</p>
-        <p class="rp-text">An add-back counts only with a document and a stated basis.</p>
-        <p class="rp-h">3 · What a buyer will ask about</p>
-      </div>
-      <figcaption><a class="btn secondary" href="{{ url_for('sample_report') }}">See a sample report</a>
-        <span class="note">The full report for this made-up company. No sign-in needed.</span></figcaption>
-    </figure>
+    <div><h2 id="del-h">What you receive</h2>
+      <p class="lede">A clear account of your records, in five parts, handed to you before anyone else sees it.</p></div>
+    <ol class="contents-list">
+      <li><h3>Financial tie-out</h3><p>Each year's revenue checked against the tax return and bank deposits, with every difference listed beside the documents it came from.</p></li>
+      <li><h3>Earnings and add-backs</h3><p>Adjusted earnings, counting an add-back only when a document supports it.</p></li>
+      <li><h3>Issues and missing records</h3><p>What a buyer will ask about and what's still missing, each with a next step.</p></li>
+      <li><h3>Business description</h3><p>History, people, customers and operations, from your answers and records.</p></li>
+      <li><h3>Blind buyer summary</h3><p>A short summary with names removed. Nothing goes out until you approve it.</p></li>
+    </ol>
   </div>
 </section>
 
 {# 3. What happens to their records? #}
 <section class="sec records" id="how" aria-labelledby="how-h">
   <div class="wrap">
-    <p class="eyebrow">03 / The process</p>
     <h2 id="how-h">How it works</h2>
     <ol class="flow">
       <li><h3>NDA and request list</h3><p>We sign an NDA, then ask for P&amp;Ls, tax returns, bank statements and a few key records.</p></li>
@@ -170,13 +98,12 @@
 <section class="sec" id="pricing" aria-labelledby="pr-h">
   <div class="wrap pricing">
     <div>
-      <p class="eyebrow">04 / Fees</p>
       <h2 id="pr-h">Fees</h2>
       <p class="note">For owners of businesses with roughly $1M to $10M in revenue, and the brokers and CPAs taking them to market. We don't negotiate on your behalf or give legal or tax advice.</p>
     </div>
     <dl class="fee-table">
       <div><dt>To start<small>An engagement fee, quoted before work starts, for the data room, tie-out, add-back support, Sell-Ready Report and buyer summary.</small></dt><dd>Quoted first</dd></div>
-      <div class="main"><dt>When the business sells<small>of the sale price.</small></dt><dd class="price tnum">{{ '{:g}'.format(pct * 100) }}%</dd></div>
+      <div class="main"><dt>When the business sells<small>of the sale price, through a licensed partner.</small></dt><dd class="price tnum">{{ '{:g}'.format(pct * 100) }}%</dd></div>
       <div class="compare"><dt>For comparison<small>A traditional business broker's typical commission; 8–12% on sales under $1M. Figures: Morgan &amp; Westfield and MidStreet broker-fee guides.</small></dt><dd>About 10%</dd></div>
     </dl>
   </div>
@@ -198,7 +125,6 @@
 <section class="sec request-sec" id="request" aria-labelledby="req-h">
   <div class="wrap request">
     <div class="request-copy">
-      <p class="eyebrow">05 / Get in touch</p>
       <h2 id="req-h">Request a readiness check</h2>
       <p>Tell us about the business. A member of the Tieout team will read it and reply by email.</p>
       <p class="note">Please don't attach documents or financial details here; records only change hands after an NDA.</p>
