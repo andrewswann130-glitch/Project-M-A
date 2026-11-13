@@ -52,6 +52,7 @@ def _build() -> dict:
         uncertain += [f"{len(left_out)} proposed add-back(s) are undecided and left out of earnings."] if left_out else []
         return {
             "client_name": client["name"],
+            "n_docs": len(store.documents(conn, cid)),
             "as_of": a["as_of"],
             "overview": briefing.build(a, client)["overview"],
             "rows": exhibit.rows(a),
