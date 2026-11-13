@@ -98,14 +98,13 @@ says they are not deployed.
 Verify their actual test results and behavior before claiming completion or
 opening duplicate implementation tasks.
 
-## Known documentation conflicts
-The historical README introduction describes a flat-fee-only offer, whereas
-the current model and landing page include a sale percentage. Current retention
-rules explain owner-original storage, but historical README wording still says
-originals are never stored. The synthetic-artifact rule still needs alignment
-with the deliberately labeled public exhibit. Resolve stale wording
-deliberately; do not silently change fees, delete originals, or remove the
-public SYNTHETIC exhibit.
+## Documentation alignment
+
+The README, pricing record and records architecture describe the existing
+quoted engagement plus model-derived sale percentage, portal-original
+retention, and explicitly labeled public synthetic examples. Preserve those
+distinctions. Updating documentation does not change fees, delete originals,
+verify external providers, or establish real-client launch clearance.
 
 ## Repository sources (retrieved 2026-11-04)
 | source_file | retrieved_at | verbatim excerpt | use |

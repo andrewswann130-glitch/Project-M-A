@@ -1,18 +1,25 @@
 # Real-client deployment runbook
 
-**Status: prepared, not deployed.** No paid service has been created, no real records are connected, and the
-public demo is unchanged. Passing tests does not make this production-ready: see "Before the first real record".
+**Real-client status: prepared, not verified as deployed.** The public demo is already hosted in the cloud;
+that does not establish a real-client service, persistent storage, working email or protected backups.
+Passing tests does not complete the launch checks below. See `client-ready-handoff.md` for dated observations.
 
 ## The two deployments
 
-| | Public demo (`render.yaml`) | Real clients (`render-real-client.yaml`) |
+| | Public demo (last recorded live setup) | Prepared real-client configuration (`render-real-client.yaml`) |
 |---|---|---|
 | Service | `tieout-app` (not Blueprint-managed) | `tieout-clients` |
 | `DEMO_MODE` | `true` | `false` |
 | Data | `/tmp/tieout`, rebuilt from `practice/` at every start | `/var/data/tieout` on a persistent disk |
 | Records | SYNTHETIC only | Real owners |
-| Deploys | On every push to `main`, without waiting for CI (`tieout-app` is set to On Commit) | By hand, after a backup |
+| Deploys | Last recorded as On Commit, without waiting for CI; verify the actual service setting | By hand, after approval, passing checks and a backup |
 | Secrets, inquiries | Its own | Its own; never shared |
+
+`render.yaml` separately declares a service named `tieout`; it does not configure the manually created
+`tieout-app` service. A checked-in Blueprint is configuration, not proof that Render applied it. Before
+changing a deployment, identify its service ID, actual URL, linked branch, database/disk dependencies and
+Blueprint ownership. Do not create another service to resolve a naming mismatch. Record the deployed
+commit from `/healthz` and the observed settings; preserve any unique data before retiring a duplicate.
 
 **Why SQLite stays:** the app shares one SQLite connection, and one small team uses it. One instance, one worker
 and one disk are the simplest setup that fits. The trade-offs: a restart or deploy briefly takes the site down,
@@ -109,14 +116,13 @@ To go back: stop the service, restore the pre-upgrade backup into a **new** fold
 Anything recorded since that backup isn't in it, so note what happened since first. A restored server needs the same `ACCOUNT_SECRETS_KEY` for two-step sign-in to keep working.
 
 ## Deploying
-1. `python -m intake.backup create --data-dir /var/data/tieout --out /var/data/backups`
-2. Copy that archive off the server, encrypted.
-3. Deploy the commit from the Render dashboard, then check `/healthz` and sign in.
-
-## Rolling back
-Redeploy the previous commit from Render's deploy list. Added columns are harmless to older code, so the database
-usually needs no change. If a release damaged data, restore a backup to a **new** folder, verify it, stop the site,
-then point `DATA_DIR` at the restored folder. Never restore over the live folder.
+1. Obtain human approval for the exact release and inspect its actual passing checks. Do not rely on Render
+   to wait: a deployment before CI completion was observed on the demo.
+2. `python -m intake.backup create --data-dir /var/data/tieout --out /var/data/backups`
+3. Copy that archive off the server, encrypted, and retain the compatible application commit and schema version.
+4. Deploy the approved commit from the Render dashboard, then check `/healthz` and sign in.
+5. If rollback is needed, follow the single **Rolling back** procedure above. Never pair older code with
+   the upgraded database or restore over the live folder.
 
 ## Backups
 `python -m intake.backup create` copies `intake.db` and `inquiries.db` with SQLite's backup API, so it is safe while
@@ -126,7 +132,7 @@ the site runs, plus all of `uploads/` (owner originals and released reports), wi
   before it leaves the server, for example `age -p archive.tar.gz > archive.tar.gz.age`, and keep the passphrase out
   of the repo and off the server. **Your decision: tool and where backups live.** A disk snapshot on the same provider
   doesn't replace an off-site copy.
-- **Schedule:** nothing runs on its own yet. **Your decision: how often**, plus a Render cron job or a manual habit.
+- **Schedule:** the optional off-site worker described above runs daily only when its provider and encryption settings are configured. The local archive command alone schedules nothing. Verify a successful provider upload and restore before relying on either path.
 - **Not included:** a Neon inquiry database, if used. Use Neon's own backups or `pg_dump`.
 
 ## Restoring and proving a backup works
@@ -153,9 +159,11 @@ decision: a written retention period** and how long backups are kept, since that
 Tell owners the real answer.
 
 ## Invitations and notifications
-No email provider is configured, so **nothing is emailed**. Invitations and notifications are recorded in the room's
-outbox, marked unsent. The manual process: copy the invitation link from the Client portal page and send it yourself.
-Use a channel you'd trust with a password-setup link. Links are single-use and expire.
+The SMTP adapter and queued-email worker exist, but no real provider or delivery was verified in the recorded
+deployment. Queueing an invitation is not proof that it was sent. On a prepared server, issue a fresh invitation
+through the existing account flow and verify the provider's response. Do not promise a copyable raw link after
+the encrypted link has been accepted and erased; follow the **Email** section for retry limits and replacements.
+Invitations remain single-use and expire. Real accounts remain closed until their launch requirements are met.
 
 ## Before the first real record
 Your decisions and actions; none of them can be done from the repo:
