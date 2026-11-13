@@ -3,15 +3,18 @@
 {% block body %}
 {#- First screen answers "what do I need to do next?": the one next action, with where things stand beside it. -#}
 {% set first = me.split(' (')[0].split()[0] if me and not viewing_as else '' %}
+{% set owner_steps = onboard|rejectattr('done')|selectattr('waiting_on', 'equalto', 'you')|list %}
+{% set owner_action = questions_waiting or next_items or owner_steps %}
 <p class="muted" style="margin:0 0 var(--s1)">{{ 'Hello, ' ~ first ~ '.' if first else 'Owner home' }}</p>
-<h1>{% if questions_waiting or next_items %}What we need from you next{% else %}You're all caught up{% endif %}</h1>
+<h1>{% if agreement_needed %}We're getting your workspace ready{% elif owner_action %}What we need from you next{% else %}You're all caught up{% endif %}</h1>
 <p class="stage"><span class="muted">Where things stand:</span> <b>{{ stage }}</b></p>
-<p class="lead">{% if questions_waiting or next_items %}Start at the top. Send what you have; it doesn't need to be perfect.
+<p class="lead">{% if agreement_needed %}We're arranging your confidentiality agreement. We'll let you know when it's ready to sign.
+  {% elif owner_action %}Start at the top. Send what you have; it doesn't need to be perfect.
   {% else %}Nothing is waiting on you right now. We'll ask here if we need anything else.{% endif %}</p>
 
 <div class="home-grid">
 <div class="home-next">
-{% if agreement_needed %}<div class="card attn"><p class="next-step">Your next step</p><h3>Confidentiality agreement</h3>
+{% if agreement_needed %}<div class="card attn"><p class="next-step">Waiting on Tieout</p><h3>Confidentiality agreement</h3>
   <p class="muted" style="margin:0">Tieout will send you the agreement to sign. It's recorded here once signed, and uploads open then. Nothing is signed on this site.</p></div>{% endif %}
 
 {% if questions_waiting %}
@@ -35,6 +38,16 @@
   </div>
   {% endfor %}
   {% if n_next > next_items|length %}<p class="muted" style="margin:var(--s3) 0 0"><a href="{{ url_for('portal_documents') }}">See all {{ n_next }} documents still to send</a></p>{% endif %}
+</div>
+{% endif %}
+
+{% if owner_steps and not questions_waiting and not next_items %}
+{% set step = owner_steps|first %}
+<div class="card {{ 'attn' if not agreement_needed }}">
+  {% if not agreement_needed %}<p class="next-step">Your next step</p>{% endif %}
+  <h3>{{ step.label }}</h3>
+  <p class="muted">{{ step.detail }}</p>
+  {% if step.href %}<a class="btn" href="{{ url_for(step.href) }}">{{ step.label }}</a>{% endif %}
 </div>
 {% endif %}
 

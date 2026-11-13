@@ -262,4 +262,6 @@ table.ledger.on-tint { background: var(--surface); }
   .sec, .tieout { padding: 24px 0; background: none; }
   .records { background: none; color: #000; }
   .site-footer { background: none; color: #000; }
+  .site .records h2, .site .records h3, .site .records p, .site .records a,
+  .site .flow h3::before, .site .site-footer h2, .site .site-footer a { color: #000; }
 }

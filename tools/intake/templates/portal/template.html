@@ -103,7 +103,8 @@
   const form = document.getElementById('sheet');
   const status = document.getElementById('saved');
   const autosave = {{ 'false' if viewing_as else 'true' }};
-  let timer = null, dirty = false, sending = false;
+  let timer = null, dirty = false, sending = false, submitting = false;
+  let revision = 0, inFlight = null;
 
   const amount = s => {
     let t = (s || '').toLowerCase().replace(/[$,\s]|usd/g, '');
@@ -130,34 +131,92 @@
   }
 
   function changed() {
-    dirty = true;
-    if (!autosave) return;
+    dirty = true; revision += 1;
+    if (!autosave || sending) return;
     status.className = 'saved';
     status.textContent = 'Not saved yet…';
     clearTimeout(timer);
     timer = setTimeout(save, 1200);
   }
 
-  async function save() {
+  async function save(forSubmission = false) {
+    timer = null;
+    if (!autosave || (sending && !forSubmission) || !dirty || inFlight) return false;
+    const savedRevision = revision;
     const body = new FormData(form);
     body.set('action', 'autosave');
     status.textContent = 'Saving…';
-    try {
-      // getAttribute, not form.action: the buttons are named "action", and form.action would return them.
-      const r = await fetch(form.getAttribute('action'), {method: 'POST', body, credentials: 'same-origin'});
-      if (!r.ok) throw new Error(r.status);
-      dirty = false;
-      status.className = 'saved ok';
-      status.textContent = 'Saved just now';
-    } catch (e) {
-      status.className = 'saved bad';
-      status.textContent = "Not saved. Check your internet connection, then press “Save and finish later”.";
-    }
+    // Only one snapshot may be on its way to the server. An older response cannot mark newer edits saved.
+    inFlight = (async () => {
+      try {
+        // getAttribute, not form.action: the buttons are named "action", and form.action would return them.
+        const r = await fetch(form.getAttribute('action'), {method: 'POST', body, credentials: 'same-origin'});
+        if (!r.ok || !(await r.json()).saved) throw new Error(r.status);
+        if (revision === savedRevision) {
+          dirty = false;
+          if (!sending) { status.className = 'saved ok'; status.textContent = 'Saved just now'; }
+        }
+        return true;
+      } catch (e) {
+        if (!sending) {
+          status.className = 'saved bad';
+          status.textContent = "Not saved. Check your internet connection, then press “Save and finish later”.";
+        }
+        return false;
+      } finally {
+        inFlight = null;
+        if (dirty && revision !== savedRevision && !sending) {
+          clearTimeout(timer); timer = setTimeout(save, 1200);
+        }
+      }
+    })();
+    return await inFlight;
   }
 
   form.addEventListener('input', e => { refresh(e.target.closest('table')); changed(); });
   form.addEventListener('change', changed);
-  form.addEventListener('submit', () => { sending = true; clearTimeout(timer); });
+  async function submit(e) {
+    if (submitting) return;
+    e.preventDefault();
+    if (sending) return;
+    sending = true; clearTimeout(timer);
+    // Finish an existing draft write before Send can clear it, or Excel import can replace it.
+    if (inFlight) { status.textContent = 'Finishing the current save…'; await inFlight; }
+    function ready() {
+      if (e.target.noValidate || (e.submitter && e.submitter.formNoValidate) || e.target.reportValidity()) return true;
+      sending = false; submitting = false;
+      status.className = dirty ? 'saved' : 'saved ok';
+      status.textContent = dirty ? 'Not saved yet…' : 'Saved just now';
+      if (dirty && autosave) { clearTimeout(timer); timer = setTimeout(save, 1200); }
+      return false;
+    }
+    if (!ready()) return;
+    if (e.target !== form) {
+      // An invalid or stale Excel file is rejected without replacing the server draft.
+      // Save the latest table first, including edits made while an older save was in flight.
+      while (dirty) {
+        if (!await save(true)) {
+          sending = false; submitting = false;
+          status.className = 'saved bad';
+          status.textContent = 'The table was not saved, so the Excel file has not been uploaded. Check your connection and try again.';
+          return;
+        }
+      }
+    }
+    // The file selection may have changed while the latest draft was being saved.
+    if (!ready()) return;
+    submitting = true;
+    try {
+      if (e.submitter) e.target.requestSubmit(e.submitter); else e.target.requestSubmit();
+    } catch (error) {
+      sending = false; submitting = false;
+      status.className = 'saved bad';
+      status.textContent = 'That did not submit. Your table is still here; please try again.';
+    }
+  }
+  form.addEventListener('submit', submit);
+  const excel = document.querySelector('form[enctype="multipart/form-data"]');
+  if (excel) excel.addEventListener('submit', submit);
   // Enter moves down a row instead of sending the form.
   form.addEventListener('keydown', e => {
     if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return;
@@ -194,7 +253,7 @@
       changed();
     }
   });
-  window.addEventListener('beforeunload', e => { if (dirty && !sending) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('beforeunload', e => { if (dirty && !submitting) { e.preventDefault(); e.returnValue = ''; } });
 })();
 </script>
 {% endif %}

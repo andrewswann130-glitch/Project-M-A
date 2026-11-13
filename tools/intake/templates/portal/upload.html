@@ -38,7 +38,7 @@
     <progress id="bar" max="100" value="0" style="width:100%"></progress>
     <p class="muted" id="progress-words" role="status" style="margin:var(--s1) 0 0"></p></div>
   <p class="err" id="up-error" role="alert" hidden></p>
-  <p style="margin-top:var(--s5);display:flex;gap:var(--s2);flex-wrap:wrap"><button id="go" disabled>Send</button>
+  <p style="margin-top:var(--s5);display:flex;gap:var(--s2);flex-wrap:wrap"><button id="go">Send</button>
     <a class="btn quiet" href="{{ url_for('portal_documents') }}">Cancel</a></p>
 </form>
 
@@ -46,9 +46,9 @@
   <div class="card" style="padding:14px 16px">
     <b class="fname" style="overflow-wrap:anywhere"></b>
     <div class="grid2">
-      <div><label>Which item is this?</label><select class="item"><option value="">Not sure</option>
+      <div><label class="item-label">Which item is this?</label><select class="item"><option value="">Not sure</option>
         {% for i in items %}<option value="{{ i.id }}">{{ i.label }}</option>{% endfor %}</select></div>
-      <div><label>Which year?</label><input type="number" class="year" min="1990" max="{{ this_year }}" placeholder="If it covers one year"></div>
+      <div><label class="year-label">Which year?</label><input type="number" class="year" min="1990" max="{{ this_year }}" placeholder="If it covers one year"></div>
     </div>
   </div>
 </template>
@@ -56,25 +56,44 @@
 (() => {
   const input = document.getElementById('files'), drop = document.getElementById('drop'), go = document.getElementById('go');
   const rows = document.getElementById('rows'), list = document.getElementById('rowlist'), tpl = document.getElementById('rowtpl');
-  const preItem = {{ (replace_item or pre or 'null')|tojson }}, replacing = {{ 'true' if replace else 'false' }};
+  const preItem = {{ (replace_item or pre or none)|tojson }}, replacing = {{ 'true' if replace else 'false' }};
+  let buildVersion = 0;
+  go.disabled = true;
   async function build() {
-    const files = [...input.files]; list.innerHTML = ''; go.disabled = !files.length;
+    const version = ++buildVersion, files = [...input.files]; list.innerHTML = ''; go.disabled = !files.length;
     rows.hidden = !files.length || replacing;
+    // Build immediately: filename guesses must never hold up choosing or sending files.
+    const controls = files.map((f, n) => {
+      const row = tpl.content.cloneNode(true), name = row.querySelector('.fname');
+      name.textContent = f.name; name.id = 'upload-file-' + version + '-' + n;
+      const item = row.querySelector('.item'), year = row.querySelector('.year');
+      item.name = 'item_' + n; year.name = 'year_' + n;
+      item.id = 'upload-item-' + version + '-' + n; year.id = 'upload-year-' + version + '-' + n;
+      row.querySelector('.item-label').htmlFor = item.id; row.querySelector('.year-label').htmlFor = year.id;
+      [item, year].forEach(el => {
+        el.setAttribute('aria-describedby', name.id);
+        el.addEventListener('input', () => { el.dataset.edited = 'true'; });
+        el.addEventListener('change', () => { el.dataset.edited = 'true'; });
+      });
+      item.value = preItem || '';
+      list.appendChild(row);
+      return {item, year};
+    });
+    go.textContent = files.length > 1 ? 'Send ' + files.length + ' files' : 'Send';
+    if (!files.length) return;
     let guesses = [];
     try {
       const r = await fetch('{{ url_for("portal_upload_guess") }}', {method: 'POST', headers: {'Content-Type': 'application/json',
         'X-CSRF-Token': '{{ csrf_token() }}'}, body: JSON.stringify({names: files.map(f => f.name)})});
       if (r.ok) guesses = await r.json();
     } catch (e) {}
-    files.forEach((f, n) => {
-      const row = tpl.content.cloneNode(true), g = guesses[n] || {};
-      row.querySelector('.fname').textContent = f.name;
-      const item = row.querySelector('.item'), year = row.querySelector('.year');
-      item.name = 'item_' + n; year.name = 'year_' + n;
-      item.value = preItem || g.item_id || ''; if (g.year) year.value = g.year;
-      list.appendChild(row);
+    // A slower response for an earlier file selection cannot alter the current selection.
+    if (version !== buildVersion) return;
+    controls.forEach(({item, year}, n) => {
+      const g = guesses[n] || {};
+      if (!preItem && !item.dataset.edited) item.value = g.item_id || '';
+      if (g.year && !year.dataset.edited) year.value = g.year;
     });
-    go.textContent = files.length > 1 ? 'Send ' + files.length + ' files' : 'Send';
   }
   input.addEventListener('change', build);
   ['dragenter', 'dragover'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add('over'); }));
