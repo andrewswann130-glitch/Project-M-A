@@ -77,7 +77,8 @@
       <summary>Notes on this exhibit</summary>
       <p>Dollars. Parentheses mean the P&amp;L is lower than the return. “—” means there is no figure to compare, not zero.</p>
       {% for b in ex.bank %}<p>FY{{ b.year }} bank deposits, {{ b.months }} months on file: ${{ '{:,.0f}'.format(b.deposits) }},
-        {{ '{:+.1%}'.format(b.pct) }} against reported revenue for the same months, {{ 'within' if b.ok else 'outside' }} our ±15% range.</p>{% endfor %}
+        {% if b.pct is not none %}{{ '{:+.1%}'.format(b.pct) }} against reported revenue for the same months, {{ 'within' if b.ok else 'outside' }} our ±15% range.
+        {% else %}A percentage is unavailable because reported revenue is zero. {{ 'Deposits also total zero.' if b.ok else 'Deposits do not match the reported zero revenue.' }}{% endif %}</p>{% endfor %}
       <p>In the demo data room each figure links to the document it was read from.</p>
     </details>
   </div>

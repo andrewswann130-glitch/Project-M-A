@@ -59,15 +59,21 @@
     {% for r in a.tie.years if r.bank %}
     <tr class="{{ 'exception' if not r.bank.ok }}"><th scope="row" class="year">FY{{ r.year }}</th>
       <td>{{ r.bank.months|length }} <span class="muted">({{ r.bank.months[0] }} to {{ r.bank.months[-1] }})</span>
-        {% if not r.bank.ok %}<div class="why">Deposits are outside the range for reported revenue. Loans, transfers and timing can explain it; ask the owner.</div>{% endif %}</td>
+        {% if r.bank.pct is none %}<div class="why">Reported revenue is zero, so a percentage comparison is not available.{% if not r.bank.ok %} Reconcile the deposits to invoices, loans and transfers.{% endif %}</div>
+        {% elif not r.bank.ok %}<div class="why">Deposits are outside the range for reported revenue. Loans, transfers and timing can explain it; ask the owner.</div>{% endif %}</td>
       <td class="num">{{ r.bank.deposits|money }}</td><td class="num">{{ r.bank.expected|money }}</td>
-      <td class="num">{{ r.bank.pct|pct(true) }}</td>
-      <td>{% if r.bank.ok %}<span class="status ok">Consistent</span>{% else %}<span class="status bad">Follow up</span>{% endif %}</td></tr>
+      <td class="num">{{ r.bank.pct|pct(true) if r.bank.pct is not none else 'Not available' }}</td>
+      <td>{% if r.bank.ok %}<span class="status ok">{{ 'Totals agree' if r.bank.pct is none else 'Consistent' }}</span>{% else %}<span class="status bad">Follow up</span>{% endif %}</td></tr>
     {% else %}
-    <tr><td colspan="6" class="unavailable">No bank statements overlap a year with financial statements.</td></tr>
+    <tr><td colspan="6" class="unavailable">No separate monthly bank statements overlap a year with financial statements.</td></tr>
     {% endfor %}
   </table>
   </div>
+  {% for r in a.tie.years %}{% if r.bank_excluded %}
+  <div class="schedule-note"><strong>FY{{ r.year }}: bank totals need monthly detail.</strong>
+    {% for item in r.bank_excluded %}<p>{{ src(item.doc) }}: {{ item.reason }}</p>{% endfor %}
+    These statements remain on file; their totals were excluded from the monthly comparison.</div>
+  {% endif %}{% endfor %}
 </section>
 
 <section class="panel flush" aria-labelledby="t3">
