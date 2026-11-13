@@ -50,3 +50,15 @@ Shared tokens carry the identity into the staff workspace and owner portal. Thei
 layouts remain the existing working layouts; this first proposal changes the public service
 site and marketplace composition. Browser checks and preview evidence must be reported with
 the PR, not inferred from this specification.
+
+## Synthetic browser previews (November 13)
+
+These captures show the local candidate, not the deployed website. All figures and listings are SYNTHETIC.
+
+- [Desktop homepage](screens/Tieout-redesign-home-1440-2026-11-13.png)
+- [Phone homepage](screens/Tieout-redesign-home-390-2026-11-13.png)
+- [Desktop marketplace](screens/Tieout-redesign-marketplace-1440-2026-11-13.png)
+
+Home, search and listing pages were checked at 1440, 768 and 390 pixels, including labeling,
+reachable controls and JavaScript errors. The mobile menu, Escape focus and print text were
+also checked. These checks do not establish live account flows or real-client readiness.
