@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 from flask import Response, abort, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user
 
-from . import auth, config, notify, onboarding, owner_templates, pipeline, portal_db, store, uploads
+from . import auth, config, nda, notify, onboarding, owner_templates, pipeline, portal_db, store, uploads
 from .auth import access
 
 FOLDER_NAMES = {"2.1": "Financial statements", "2.2": "Tax returns", "2.3": "Bank statements", "2.4": "Customers",
@@ -148,8 +148,40 @@ def register(app, conn, cfg):
             return "This site isn't taking documents right now. Please don't send anything yet; your Tieout contact will let you know."
         if store.engagement(conn, c["id"]).get("nda_signed_on"):
             return None
-        return ("Before you upload anything, we sign a confidentiality agreement (an NDA) with you. "
-                "Once it's signed and we've recorded it, this page will accept your files.")
+        return ("Before you upload anything, please read and sign our confidentiality agreement (an NDA). "
+                "It takes a minute, and this page will accept your files as soon as it's signed.")
+
+    def needs_agreement(c) -> bool:
+        return not c["is_synthetic"] and not store.engagement(conn, c["id"]).get("nda_signed_on")
+
+    @app.get("/portal/agreement")
+    @access("owner")
+    def portal_agreement():
+        c = room()
+        e = store.engagement(conn, c["id"])
+        return render_template("portal/agreement.html", **ctx("home", clauses=nda.CLAUSES, title=nda.TITLE,
+                               version=nda.VERSION, needed=needs_agreement(c), synthetic=bool(c["is_synthetic"]),
+                               signed_on=e.get("nda_signed_on"), signer=e.get("nda_signer")))
+
+    @app.post("/portal/agreement")
+    @access("owner")          # staff viewing as the client can't post (auth refuses any non-GET for them)
+    def portal_agreement_sign():
+        c = room()
+        if not current_user.is_owner or not needs_agreement(c):
+            return redirect(url_for("portal_agreement"))
+        typed = " ".join((request.form.get("signature") or "").split())[:120]
+        if request.form.get("agree") != "1" or len(typed) < 2:
+            flash("To sign, type your full name and tick the box to confirm you agree.")
+            return redirect(url_for("portal_agreement"))
+        e = store.engagement(conn, c["id"])
+        today = datetime.now(timezone.utc).date().isoformat()
+        store.save_engagement(conn, c["id"], who(), today, f"{typed} (e-signed)", e.get("letter_signed_on"), e.get("fee"))
+        store.log(conn, who(), "NDA e-signed", c["id"],
+                  detail=(f"user {current_user.id} <{current_user.row.get('email')}>; typed name: {typed}; "
+                          f"version {nda.VERSION}; text sha256 {nda.text_hash()}; ip {auth.client_ip()}; "
+                          f"agent {(request.user_agent.string or '')[:160]}"))
+        flash("Thank you. The confidentiality agreement is signed, and you can send your documents now.")
+        return redirect(url_for("portal_upload"))
 
     def save_upload(c, name, data, mime, item, year, replace, action="owner upload", reason=None) -> str:
         """Keep the original, make the redacted copy, file it under its checklist item. Returns the file id."""
@@ -191,7 +223,7 @@ def register(app, conn, cfg):
         holder = portal_db.user_by_id(conn, current_user.id) if current_user.is_owner else next(iter(portal_db.owners(conn, c["id"])), {})
         onboard = onboarding.steps(conn, {"email_verified_at": holder.get("email_verified_at") or holder.get("created_at") or c["created_at"], "client_id": c["id"]})
         return render_template("portal/home.html", **ctx("home", items=items, progress=owner_progress(items),
-                               onboard=onboard, stage=onboarding.stage(conn, c["id"]), agreement_needed=not c["is_synthetic"] and not store.engagement(conn, c["id"]).get("nda_signed_on"),
+                               onboard=onboard, stage=onboarding.stage(conn, c["id"]), agreement_needed=needs_agreement(c),
                                next_items=nxt[:4], n_next=len(nxt), questions_waiting=sum(q["waiting"] for q in qs),
                                reports=owner_releases(conn, c["id"]), activity=owner_activity(conn, c["id"])))
 
@@ -219,7 +251,7 @@ def register(app, conn, cfg):
             rep = None
         return render_template("portal/upload.html", **ctx("upload", items=items, pre=pre,
                                replace=owner_file(rep) if rep else None, replace_item=rep["item_id"] if rep else None,
-                               blocked=nda_problem(c), accept=uploads.ACCEPT_ATTR,
+                               blocked=nda_problem(c), sign_needed=needs_agreement(c) and config.real_uploads_open(cfg), accept=uploads.ACCEPT_ATTR,
                                max_mb=uploads.MAX_FILE_BYTES // 1048576, this_year=datetime.now().year))
 
     @app.post("/portal/upload/guess")

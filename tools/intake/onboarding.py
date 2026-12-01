@@ -1,5 +1,6 @@
 """Where someone is in getting started. Every step is read from a canonical record; nothing here is ticked by hand,
-and nothing here can be completed from this page. An NDA is done when staff record a signed one, not when a box is ticked.
+and nothing here can be completed from this page. An NDA is done when the owner e-signs it at /portal/agreement
+(recorded with the text version and hash) or staff record one signed elsewhere.
 """
 from __future__ import annotations
 
@@ -29,8 +30,8 @@ def steps(conn, user: dict) -> list[dict]:
         out += [
             _step("agreements", "Confidentiality agreement", signed,
                   "Practice room: none needed." if room["is_synthetic"] else
-                  ("Recorded as signed." if signed else "Tieout will send you the agreement to sign. It's recorded here once signed; nothing is signed on this site."),
-                  waiting_on="Tieout"),
+                  ("Signed." if signed else "Read it and sign by typing your name. Uploads open as soon as it's signed."),
+                  None if signed else "portal_agreement"),
             _step("questionnaire", "Tell us about the business", all(k in answered for k in fields),
                   f"{sum(k in answered for k in fields)} of {len(fields)} answered.", "portal_about"),
             _step("documents", "Send your documents", bool(items) and in_hand == len(items),

@@ -8,6 +8,7 @@
 
 {% if blocked %}
 <div class="card attn"><b>Not quite yet.</b><p style="margin:6px 0 0">{{ blocked }}</p>
+  {% if sign_needed %}<p style="margin:12px 0 0"><a class="btn" href="{{ url_for('portal_agreement') }}">Read and sign the agreement</a></p>{% endif %}
   <p class="muted" style="margin:10px 0 0">Questions? <a href="mailto:{{ contact.email }}">{{ contact.email }}</a></p></div>
 {% else %}
 <div class="upload-layout">
