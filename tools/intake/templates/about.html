@@ -2,6 +2,12 @@
 {% block title %}Business overview · {{ c.name }}{% endblock %}
 {% block room %}
 {% set p = a.profile %}{% set e = a.engagement %}
+{% if c.is_synthetic %}
+<figure class="company-photo">
+  <img class="site-img" src="/assets/images/demo-shop-owner.jpg" alt="Small business owner at work" loading="lazy">
+  <figcaption><span class="synthetic-mark">SYNTHETIC</span> Practice illustration for {{ c.name }}.</figcaption>
+</figure>
+{% endif %}
 <div class="grid" style="align-items:start">
 <form method="post" class="box">
   <h2>Company profile</h2>

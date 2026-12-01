@@ -7,7 +7,7 @@
 {% macro whole(v) %}{{ '{:,.0f}'.format(v) if v is not none else '—' }}{% endmacro %}
 {% macro signed(v) %}{% if v is none %}—{% elif v < 0 %}({{ '{:,.0f}'.format(-v) }}){% else %}{{ '{:,.0f}'.format(v) }}{% endif %}{% endmacro %}
 
-<section class="public-intro" aria-labelledby="hero-h">
+<section class="public-intro hero-bg" aria-labelledby="hero-h">
   <div class="wrap">
     <h1 id="hero-h">Get your business records ready for a buyer.</h1>
     <p class="lede">A buyer's lender will check your earnings against your tax returns and bank deposits.
@@ -109,6 +109,16 @@
   </div>
 </section>
 
+<section class="sec who-work" aria-labelledby="who-work-h">
+  <div class="wrap who-work-grid">
+    <img class="site-img" src="/assets/images/landing-storefront.jpg" alt="Main Street storefront" loading="lazy">
+    <div><p class="eyebrow">Who we work with</p>
+      <h2 id="who-work-h">Built for owner-run businesses preparing for a sale.</h2>
+      <p class="lede">For owners of established businesses, and the brokers and CPAs taking them to market. Get the records and buyer questions organized before diligence begins.</p>
+    </div>
+  </div>
+</section>
+
 <section class="sec team-sec" id="team" aria-labelledby="team-h">
   <div class="wrap team">
     <h2 id="team-h">Who you'll work with</h2>
@@ -162,6 +172,17 @@
           <span class="note">We use these details only to reply to you.</span></div>
       </form>
     </div>
+  </div>
+</section>
+
+<section class="sec closing-cta" aria-labelledby="closing-cta-h">
+  <div class="wrap closing-cta-grid">
+    <div><p class="eyebrow">A clearer next step</p>
+      <h2 id="closing-cta-h">Prepare the story your records can support.</h2>
+      <p>Start with a readiness check. We’ll discuss what information is needed before any documents are shared.</p>
+      <a class="btn" href="#request">Request a readiness check</a>
+    </div>
+    <img class="site-img" src="/assets/images/landing-handshake.jpg" alt="Business deal closing" loading="lazy">
   </div>
 </section>
 {% endblock %}

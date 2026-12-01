@@ -12,17 +12,17 @@
 
 :root {
   /* slate */
-  --ink: #172b4d;            /* headings, table rules, dark surfaces */
-  --ink-2: #243b5a;
+  --ink: #1b2a4a;            /* headings, table rules, dark surfaces */
+  --ink-2: #273c5e;
   --ink-3: #42546d;
   --on-ink: #ffffff;
   --on-ink-2: #d5deeb;
 
   /* the one accent */
-  --accent: #245cba;
-  --accent-2: #1b478f;       /* hover */
-  --accent-bg: #edf3fe;
-  --accent-line: #c7d8f5;
+  --accent: #006b70;
+  --accent-2: #00565a;       /* hover */
+  --accent-bg: #e8f4f3;
+  --accent-line: #b9d8d6;
 
   /* surfaces */
   --bg: #f5f7fa;
@@ -38,8 +38,8 @@
   --text-3: #5b6b80;
 
   /* meaning */
-  --link: #2054a4;
-  --focus: #245cba;
+  --link: #075f67;
+  --focus: #006b70;
   --ok: #1c6b45;     --ok-bg: #e8f4ee;     --ok-line: #b9dcc9;
   --warn: #84580a;   --warn-bg: #fbf3e2;   --warn-line: #ead8ab;   --warn-dot: #c98a12;
   --bad: #a4262c;    --bad-bg: #fbecec;    --bad-line: #efc4c6;
@@ -174,6 +174,8 @@ details > summary::marker { color: var(--text-3); }
 /* ---------- demo / synthetic banner (all surfaces) ---------- */
 .demo-banner, .demo { background: var(--ink); color: var(--on-ink); padding: 5px var(--s4); font-size: 13px; text-align: center; font-weight: 500; }
 .demo-banner a, .demo a { color: inherit; }
+.demo-banner { padding-block: 3px; background: var(--accent-bg); color: var(--ink); border-bottom: 1px solid var(--accent-line); font-size: 12px; }
+.demo-banner a { color: var(--link); }
 
 /* ---------- onboarding: a ledger of steps, read from the records ---------- */
 .onboard { margin: 0; padding: 0; list-style: none; counter-reset: step; }

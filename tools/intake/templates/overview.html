@@ -74,6 +74,12 @@
   </div>
 
   <div>
+    {% if c.is_synthetic %}
+    <figure class="room-photo panel">
+      <img class="site-img" src="/assets/images/demo-tax-docs.jpg" alt="Tax documents and calculator" loading="lazy">
+      <figcaption><span class="synthetic-mark">SYNTHETIC</span> Practice materials shown for demonstration.</figcaption>
+    </figure>
+    {% endif %}
     <section class="panel">
       <header><h2 style="margin:0">Recent activity</h2><a href="{{ url_for('activity', cid=c.id) }}">Activity log</a></header>
       <ul class="feed">

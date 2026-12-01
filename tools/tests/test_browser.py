@@ -28,7 +28,7 @@ sys.path.insert(0, str(REPO / "tools"))
 ARTIFACTS = REPO / "test-artifacts"
 REQUIRED = os.environ.get("TIEOUT_REQUIRE_BROWSER") == "1"
 CHANNEL = os.environ.get("TIEOUT_BROWSER_CHANNEL") or None
-WIDTHS = (1440, 1024, 768, 390)
+WIDTHS = (1440, 1024, 768, 390, 375)
 ACCOUNT_PW = "synthetic browser passphrase"
 SCREENS = ARTIFACTS / "client-flows" if os.environ.get("TIEOUT_KEEP_SCREENS") == "1" else None
 STAFF_PAGES = ("/overview", "", "/numbers", "/addbacks", "/issues", "/requests", "/time", "/activity", "/client",

@@ -9,6 +9,12 @@ body.app { --text-size: 14px; --app-header-h: 56px; }
 /* ---------------------------------------------------------------- header */
 .app-header { position: sticky; top: 0; z-index: 40; height: var(--app-header-h); display: flex; align-items: center; gap: var(--s3);
   padding: 0 var(--s4); background: var(--surface); color: var(--text); border-bottom: 1px solid var(--border); }
+.app-header { background: var(--ink); color: var(--on-ink); border-bottom-color: var(--ink-2); }
+.app-header .tie-brand, .app-header a, .app-header a.hbtn { color: var(--on-ink-2); }
+.app-header .tie-brand:hover, .app-header a:hover { color: #fff; }
+.app-header .tie-mark .tie { fill: #62c4bb; }
+.app-header .brand small { color: var(--on-ink-2); border-color: #70809a; }
+.app-header .hbtn:hover { background: var(--ink-2); color: #fff; }
 .app-header a { color: var(--text); }
 .app-header .brand small { font: 500 12.5px var(--sans); letter-spacing: 0; color: var(--text-3); padding-left: var(--s2); border-left: 1px solid var(--border); margin-left: 1px; }
 .hbtn { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 var(--s3); border-radius: var(--radius);
@@ -30,6 +36,11 @@ body.app { --text-size: 14px; --app-header-h: 56px; }
 .app-header .spacer { flex: 1; }
 .app-header .who { font-size: 13px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px; }
 .search-toggle { display: none; }
+.room-photo { margin: 0 0 var(--s4); padding: 10px; }
+.room-photo img { max-height: 180px; }
+.room-photo figcaption, .company-photo figcaption { margin-top: 8px; font-size: 12px; color: var(--text-2); }
+.company-photo { max-width: 720px; margin: 0 0 var(--s5); }
+.company-photo img { aspect-ratio: 16 / 9; max-height: 300px; }
 
 /* dropdown panels (room switcher, account) */
 .pop { position: absolute; top: calc(100% + 6px); left: 0; min-width: 280px; max-width: min(380px, 92vw); max-height: 70vh; overflow: auto;

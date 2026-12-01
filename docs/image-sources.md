@@ -1,7 +1,6 @@
 # Image and font sources
 
-**No photographs are used.** The public home page shows the service through the real synthetic example instead. The earlier hardware-store photo
-was removed in the 2026 document-workspace redesign. Team portraits don't exist in the repository, so none are used.
+The local photographs in `tools/intake/assets/images/` are presentation assets, not business evidence. They are used on the landing page, in the clearly marked synthetic demo, and on the marketplace header. The issue supplied these files; source and license details were not included in the repository.
 
 The wordmark and the two-records-and-a-tie motif are original to Tieout, drawn as inline SVG in `tools/intake/templates/_brand.html`.
 

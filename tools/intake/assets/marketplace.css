@@ -1,10 +1,14 @@
 /* Marketplace public catalog and existing staff/owner listing forms. Shared controls are in tieout.css. */
-.mkt { max-width: 1200px; margin: 0 auto; padding: 24px 28px 40px; min-width: 0; }
+.mkt { max-width: 1100px; margin: 0 auto; padding: 24px 28px 40px; min-width: 0; }
 .mkt h1 { margin: 0 0 8px; }
 .mkt .lede { color: var(--text-2); max-width: 66em; margin: 0; }
-.mkt-heading { margin-bottom: 16px; }
-.site .mkt-heading h1 { font-size: 28px; line-height: 1.25; letter-spacing: -.015em; }
-.site .mkt-heading .lede { font-size: 14px; }
+.mkt-heading { min-height: 250px; margin: -24px -28px 24px; padding: 32px 28px; display: flex; align-items: center;
+  color: #fff; background-image: linear-gradient(rgba(27,42,74,.68), rgba(27,42,74,.68)), url("/assets/images/marketplace-cafe.jpg"); }
+.mkt-heading > div { width: 100%; max-width: 1044px; margin: 0 auto; }
+.site .mkt-heading h1 { font-size: clamp(36px, 4vw, 48px); line-height: 1.15; letter-spacing: -.02em; color: #fff; }
+.site .mkt-heading .lede { font-size: 16px; color: #f1f5fa; max-width: 60em; margin-top: 12px; }
+.mkt-visual-break { grid-column: 1 / -1; list-style: none; }
+.mkt-visual-break img { width: 100%; height: 200px; object-fit: cover; }
 .mkt-banner { padding: 10px 14px; margin-bottom: 20px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); color: var(--text-2); font-size: 12px; line-height: 1.55; }
 .mkt-banner strong { color: var(--text); font-weight: 600; }
 .mkt-badge { display: inline-block; flex: none; font-size: 11px; font-weight: 500; line-height: 18px; padding: 1px 6px; color: var(--text-2); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); }
@@ -98,6 +102,7 @@
 }
 @media (max-width: 560px) {
   .mkt { padding: 20px 16px 28px; }
+  .mkt-heading { min-height: 250px; margin: -20px -16px 20px; padding: 28px 16px; }
   .mkt-banner { margin-bottom: 16px; }
   .mkt-filters { padding: 14px; }
   .mkt-financial-grid fieldset { grid-template-columns: minmax(0, 1fr); }
