@@ -191,6 +191,18 @@ def test_the_public_pages_leak_nothing_private(w):
         assert not re.search(r"\b(audit|compilation)\b", text, re.I)
 
 
+def test_an_empty_marketplace_doesnt_blame_filters_nobody_set(w):
+    """Repro 2026-11-30, hosted demo: no listings, no filters, and the page said "No listings match. Try fewer filters." """
+    c = w.app.test_client()
+    bare = c.get("/marketplace").get_data(as_text=True)
+    # Main's empty state (merged after this repro) says the same thing in its own words: with nothing published, no page
+    # blames the visitor's filters, filtered or not.
+    assert "No published listings yet" in bare and "match your filters" not in bare and "Clear filters" not in bare
+    for url in ("/marketplace?q=SYNTHETIC-nothing", "/marketplace?industry=HVAC", "/marketplace?revenue_min=1"):
+        filtered = c.get(url).get_data(as_text=True)
+        assert "No published listings yet" in filtered and "match your filters" not in filtered
+
+
 def test_public_reads_write_nothing_and_missing_ids_404(w):
     lst = w.publish(w.make())
     c = w.app.test_client()
