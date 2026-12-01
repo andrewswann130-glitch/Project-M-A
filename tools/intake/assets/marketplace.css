@@ -49,11 +49,11 @@
 
 /* Public listing index: a ruled register, with the same document grammar as the service site.
    Staff and owner editor layouts above stay independent of this public composition. */
-.site .mkt { max-width: 1200px; padding: 64px var(--s6) 88px; }
+.site .mkt { max-width: 1100px; padding: 64px var(--s6) 88px; }
 .mkt-heading { display: grid; grid-template-columns: 1fr 1fr; gap: 32px 72px; align-items: end; margin-bottom: 32px; }
 .site .mkt-heading h1 { font-size: clamp(42px, 5vw, 66px); letter-spacing: -.045em; margin: 0; }
 .site .mkt-heading .lede { font-size: 16px; margin: 0; max-width: 35em; }
-.site .mkt-banner { border: 0; border-left: 3px solid var(--ink); border-radius: 0; padding: 13px 17px; background: #e9e9df; color: var(--text-2); font-size: 12px; line-height: 1.6; margin-bottom: 32px; }
+.site .mkt-banner { border: 0; border-left: 3px solid var(--ink); border-radius: 0; padding: 13px 17px; background: var(--surface-2); color: var(--text-2); font-size: 12px; line-height: 1.6; margin-bottom: 32px; }
 .site .mkt-banner strong { color: var(--text); }
 .site .mkt-filters { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 18px; border: 0; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--border); border-radius: 0; background: transparent; padding: 20px 0 24px; margin-bottom: 26px; }
 .site .mkt-filters label { margin: 0 0 6px; font-size: 11px; font-weight: 500; }

@@ -4,31 +4,32 @@
    Builds on tieout.css. Component classes used by the section templates are defined once here.
    ========================================================================================== */
 
-body.app { --text-size: 14px; }
+body.app { --text-size: 15px; }
 
 /* ---------------------------------------------------------------- header */
 .app-header { position: sticky; top: 0; z-index: 40; height: 52px; display: flex; align-items: center; gap: var(--s3);
-  padding: 0 var(--s4); background: var(--surface); color: var(--text); border-bottom: 1px solid var(--border); }
-.app-header a { color: var(--text); }
-.app-header .brand small { font: 500 12.5px var(--sans); letter-spacing: 0; color: var(--text-3); padding-left: var(--s2); border-left: 1px solid var(--border); margin-left: 1px; }
+  padding: 0 var(--s4); background: var(--ink); color: var(--on-ink); border-bottom: 1px solid var(--ink-3); }
+.app-header a { color: var(--on-ink); }
+.app-header .tie-mark .tie { fill: var(--on-ink); }
+.app-header .brand small { font: 500 12.5px var(--sans); letter-spacing: 0; color: var(--on-ink-2); padding-left: var(--s2); border-left: 1px solid var(--ink-3); margin-left: 1px; }
 .hbtn { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 var(--s3); border-radius: var(--radius);
-  border: 1px solid transparent; background: transparent; color: var(--text-2); font: 500 13px var(--sans); text-decoration: none; }
-.hbtn:hover { background: var(--bg); border-color: transparent; color: var(--text); }
+  border: 1px solid transparent; background: transparent; color: var(--on-ink-2); font: 500 13px var(--sans); text-decoration: none; }
+.hbtn:hover { background: var(--ink-2); border-color: transparent; color: #fff; }
 .hbtn.icon { padding: 0; width: 34px; justify-content: center; }
-.app-header a.hbtn { color: var(--text-2); }
+.app-header a.hbtn { color: var(--on-ink-2); }
 .menu-btn { display: none; }
 .app-header .room-switch { position: relative; max-width: 320px; min-width: 0; }
 .app-header .room-switch > summary { list-style: none; display: flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 var(--s3);
-  border: 1px solid var(--border); border-radius: var(--radius); font-weight: 600; font-size: 13px; }
-.app-header .room-switch > summary:hover { background: var(--surface-2); }
+  border: 1px solid var(--ink-3); border-radius: var(--radius); color: var(--on-ink); font-weight: 600; font-size: 13px; }
+.app-header .room-switch > summary:hover { background: var(--ink-2); }
 .app-header .room-switch > summary::-webkit-details-marker { display: none; }
 .app-header .room-switch > summary .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .app-search { position: relative; flex: 1 1 220px; min-width: 200px; max-width: 420px; }
-.app-search input { width: 100%; min-height: 34px; background: var(--bg); color: var(--text); border-color: var(--border); padding-left: 32px; font-size: 13.5px; }
+.app-search input { width: 100%; min-height: 34px; background: var(--surface); color: var(--text); border-color: var(--border); padding-left: 32px; font-size: 13.5px; }
 .app-search input::placeholder { color: var(--text-3); }
 .app-search svg.i { position: absolute; left: 10px; top: 9px; color: var(--text-3); pointer-events: none; }
 .app-header .spacer { flex: 1; }
-.app-header .who { font-size: 13px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px; }
+.app-header .who { font-size: 13px; color: var(--on-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px; }
 .search-toggle { display: none; }
 
 /* dropdown panels (room switcher, account) */
@@ -73,7 +74,7 @@ body.app { --text-size: 14px; }
 .scrim { display: none; }
 
 .content { min-width: 0; padding: var(--s4) var(--s6) var(--s7); }
-main.wrap { max-width: 1180px; margin: 0 auto; padding: var(--s5) var(--s5) var(--s7); }
+main.wrap { max-width: 1100px; margin: 0 auto; padding: var(--s5) var(--s5) var(--s7); }
 
 /* ---------------------------------------------------------------- page header */
 .crumbs { font-size: 13px; color: var(--text-2); display: flex; flex-wrap: wrap; gap: 2px var(--s2); align-items: center; margin-bottom: var(--s2); }
@@ -140,7 +141,7 @@ ul.check li:first-child { border-top: 0; }
 ul.warn { margin: 0; padding-left: 18px; } ul.warn li { margin-bottom: 6px; }
 
 /* ---------------------------------------------------------------- tables */
-table { border-collapse: collapse; width: 100%; font-size: 14px; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
 th { text-align: left; font-weight: 600; font-size: 12.5px; color: var(--text-2); background: var(--surface);
   border-bottom: 1px solid var(--border); padding: 9px var(--s3); white-space: nowrap; vertical-align: bottom; }
 td { padding: 8px var(--s3); border-bottom: 1px solid var(--border-2); vertical-align: top; }
@@ -221,7 +222,7 @@ tr.flag td { background: var(--warn-bg); }
 mark { background: var(--accent-line); color: inherit; border-radius: 2px; padding: 0 1px; }
 
 /* ---------------------------------------------------------------- financial schedules */
-.schedule { font-size: 14px; }
+.schedule { font-size: 15px; }
 .schedule th.num, .schedule td.num { font-variant-numeric: tabular-nums; }
 .schedule .year { font: 600 14px var(--sans); color: var(--text); white-space: nowrap; vertical-align: top; text-align: left; border-bottom: 1px solid var(--border-2); background: none; }
 .schedule tr:last-child > .year:not([rowspan]) { border-bottom: 0; }

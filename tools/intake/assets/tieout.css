@@ -1,7 +1,7 @@
 /* ==========================================================================================
    Tieout design system: one foundation for the public site, staff workspace and client portal.
-   A financial workspace with the clarity of a transaction document: paper surfaces, ink
-   text and one vermilion accent. Each surface adds only its layout (site.css, app.css,
+   A financial workspace with the clarity of a transaction document: white surfaces, navy
+   text and a restrained teal action color. Each surface adds only its layout (site.css, app.css,
    portal.css) and sets --text-size on <body>. Fonts are self-hosted: docs/image-sources.md.
    ========================================================================================== */
 
@@ -11,42 +11,44 @@
   font-weight: 400 700; font-style: normal; font-display: swap; }
 
 :root {
-  /* graphite */
-  --ink: #242722;            /* headings, table rules, dark surfaces */
-  --ink-2: #343930;
-  --ink-3: #4b5147;
-  --on-ink: #f8f7f2;
-  --on-ink-2: #c5c8bd;
+  /* corporate navy */
+  --ink: #1b2a4a;            /* headings, table rules, dark surfaces */
+  --ink-2: #263858;
+  --ink-3: #40516d;
+  --on-ink: #ffffff;
+  --on-ink-2: #d7deea;
 
-  /* the one accent */
-  --accent: #b53625;
-  --accent-2: #902a1e;       /* hover */
-  --accent-bg: #fff0eb;
-  --accent-line: #e8beb1;
+  /* restrained blue-green actions */
+  --accent: #1b2a4a;
+  --accent-2: #13213e;
+  --cta: #16736f;
+  --cta-hover: #105d59;
+  --accent-bg: #eef2f7;
+  --accent-line: #cbd5e2;
 
   /* surfaces */
-  --bg: #f4f2ec;
+  --bg: #f6f8fb;
   --surface: #ffffff;
-  --surface-2: #f8f7f2;
-  --border: #d6d8ce;
-  --border-2: #e7e8df;
-  --control-line: #858b7e;
+  --surface-2: #f1f4f8;
+  --border: #d4dbe5;
+  --border-2: #e6eaf0;
+  --control-line: #8793a5;
 
   /* text */
-  --text: #242722;
-  --text-2: #51594d;
-  --text-3: #62695f;
+  --text: #263449;
+  --text-2: #526174;
+  --text-3: #5b687b;
 
-  /* meaning */
-  --link: #b53625;
-  --focus: #b53625;
+  /* links and focus remain distinct from primary actions */
+  --link: #1b2a4a;
+  --focus: #16736f;
   --ok: #1c6b45;     --ok-bg: #e8f4ee;     --ok-line: #b9dcc9;
   --warn: #84580a;   --warn-bg: #fbf3e2;   --warn-line: #ead8ab;   --warn-dot: #c98a12;
   --bad: #a4262c;    --bad-bg: #fbecec;    --bad-line: #efc4c6;
   --info: #1f4fd8;   --info-bg: #edf1fd;   --info-line: #c3d0f5;
 
   /* type */
-  --head: "Instrument Sans", "Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif;
+  --head: "Inter", "Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif;
   --sans: "Inter", "Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif;
   --mono: ui-monospace, "SF Mono", Consolas, "Liberation Mono", monospace;
   --text-size: 15px;
@@ -64,7 +66,7 @@ body { margin: 0; background: var(--bg); color: var(--text); font: var(--text-si
        font-feature-settings: "cv11", "ss03"; -webkit-font-smoothing: antialiased; }
 img, svg { max-width: 100%; }
 a { color: var(--link); text-underline-offset: 2px; }
-a:hover { color: var(--accent-2); text-decoration-thickness: 2px; }
+a:hover { color: var(--ink-2); text-decoration-thickness: 2px; }
 h1, h2, h3, h4 { font-family: var(--head); font-weight: 600; line-height: 1.2; letter-spacing: -.012em; margin: 0; color: var(--text); }
 p { margin: 0 0 var(--s3); }
 small { font-size: .85em; }
@@ -84,7 +86,7 @@ code, kbd, .mono { font-family: var(--mono); font-size: .92em; }
              padding: var(--s2) var(--s3); border: 2px solid var(--focus); border-radius: var(--radius); }
 .skip-link:focus { top: var(--s2); }
 
-/* ---------- the wordmark: two records, offset, tied by one vermilion line ---------- */
+/* ---------- the wordmark: two records, offset, tied by one accent line ---------- */
 .tie-brand { display: inline-flex; align-items: center; gap: 9px; color: var(--ink); text-decoration: none; white-space: nowrap; }
 .tie-brand:hover { color: var(--ink); }
 .tie-mark { width: 24px; height: 24px; flex: none; display: block; }
@@ -96,12 +98,12 @@ code, kbd, .mono { font-family: var(--mono); font-size: .92em; }
 svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7;
         stroke-linecap: round; stroke-linejoin: round; vertical-align: -3px; }
 
-/* ---------- buttons: vermilion is the action; everything else is outlined ---------- */
+/* ---------- buttons: teal is the primary action; everything else is outlined ---------- */
 .btn, button { display: inline-flex; align-items: center; justify-content: center; gap: var(--s2);
-  min-height: var(--control-h); padding: 0 var(--s4); border-radius: var(--radius); border: 1px solid var(--accent);
-  background: var(--accent); color: #fff; font: 600 14px/1.2 var(--sans); text-decoration: none; cursor: pointer;
+  min-height: var(--control-h); padding: 0 var(--s4); border-radius: var(--radius); border: 1px solid var(--cta);
+  background: var(--cta); color: #fff; font: 600 14px/1.2 var(--sans); text-decoration: none; cursor: pointer;
   white-space: nowrap; }
-.btn:hover, button:hover { background: var(--accent-2); border-color: var(--accent-2); color: #fff; text-decoration: none; }
+.btn:hover, button:hover { background: var(--cta-hover); border-color: var(--cta-hover); color: #fff; text-decoration: none; }
 .btn.secondary, button.secondary, .btn.quiet, button.quiet, .btn.ghost { background: var(--surface); color: var(--text); border-color: var(--border); }
 .btn.secondary:hover, button.secondary:hover, .btn.quiet:hover, button.quiet:hover, .btn.ghost:hover { background: var(--surface-2); color: var(--text); border-color: var(--control-line); }
 .btn.link, button.link { background: none; border-color: transparent; color: var(--link); padding: 0 var(--s2); }
