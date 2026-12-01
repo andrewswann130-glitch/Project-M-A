@@ -821,7 +821,10 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
     @app.get("/")
     @access("public")
     def landing():
-        return render_landing({}, None)
+        # A broker arriving from "Refer a client" lands with their role already chosen.
+        role = request.args.get("role")
+        form = {"role": role} if role in inquiries.ROLES else {}
+        return render_landing(form, None)
 
     # The public sample report. No parameters: it can only ever be the synthetic practice company (sample.py).
     def sample_or_404():

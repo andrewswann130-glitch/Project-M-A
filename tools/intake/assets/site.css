@@ -148,6 +148,25 @@ table.ledger tr.bad td:first-child { box-shadow: inset 3px 0 0 var(--bad); }
 :where(.site) table { width: 100%; border-collapse: collapse; font-size: 13px; background: var(--surface); }
 :where(.site) th, :where(.site) td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
 .tag.test { color: var(--warn); border-color: var(--warn-line); background: var(--warn-bg); } .tag.real { color: var(--ok); border-color: var(--ok-line); background: var(--ok-bg); }
+/* For brokers and CPAs: when to refer a client */
+.triggers { list-style: none; margin: 40px 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; border-top: 1px solid var(--ink-3); }
+.triggers li { position: relative; padding-top: 24px; }
+.triggers li::before { content: ""; position: absolute; top: -1px; left: 0; width: 28px; height: 3px; background: var(--accent); }
+.triggers h3 { margin: 0 0 8px; font-size: 16px; }
+.site .triggers p { margin: 0; color: var(--text-2); font-size: 14.5px; }
+.referral-steps { margin: 0; border-top: 1px solid var(--border-2); max-width: 64em; }
+.referral-steps > div { display: grid; grid-template-columns: minmax(0, 13em) minmax(0, 1fr); gap: 24px; padding: 16px 0; border-bottom: 1px solid var(--border-2); }
+.referral-steps dt { font-weight: 600; font-size: 14px; }
+.referral-steps dd { margin: 0; color: var(--text-2); font-size: 15px; }
+.brk-cta { display: flex; gap: 12px; flex-wrap: wrap; margin: 32px 0 0; }
+@media (max-width: 560px) {
+  .triggers { grid-template-columns: minmax(0, 1fr); gap: 0; border-top: 0; }
+  .triggers li { border-top: 1px solid var(--ink-3); padding: 12px 0 16px; }
+  .triggers li::before { display: none; }
+  .referral-steps > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .brk-cta .btn { width: 100%; }
+}
+
 @media (max-width: 1024px) {
   .site-header .in { gap: 24px; } .site-nav { gap: 14px; } .flow { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
