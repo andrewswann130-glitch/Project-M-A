@@ -1074,3 +1074,38 @@ def test_the_help_and_privacy_pages_are_public_and_avoid_restricted_words(w):
         for word in ("audit", "compilation"):
             assert word not in text, (path, word)
         assert " review" not in text, path
+
+
+# ---------------------------------------------------------------- issue #8: owner template drafts stay in their room
+
+DRAFT_MARK = "SYNTHETIC-DRAFT-MARK-7731"
+
+
+def _owner_draft(w):
+    c = _ready_owner(w)           # an owner of room A (a SYNTHETIC room, so no NDA gate)
+    w.post(c, "/portal/templates/customer_revenue", {"customers.0.customer": DRAFT_MARK, "customers.0.rev_2024": "1,000"})
+    assert DRAFT_MARK in json.dumps(portal_db.template_draft(w.conn, w.room_a, "customer_revenue")["data"])
+    return c
+
+
+def test_an_owners_draft_resumes_for_that_owner(w):
+    c = _owner_draft(w)
+    assert DRAFT_MARK in c.get("/portal/templates/customer_revenue").get_data(as_text=True)
+
+
+def test_another_rooms_owner_never_sees_the_draft(w):
+    _owner_draft(w)
+    other = w.login("owner.b@example.test")
+    for url in ("/portal", "/portal/templates", "/portal/templates/customer_revenue", "/portal/documents"):
+        assert DRAFT_MARK not in other.get(url).get_data(as_text=True), url
+    assert portal_db.template_draft(w.conn, w.room_b, "customer_revenue") is None
+
+
+def test_public_pages_never_carry_draft_text(w):
+    _owner_draft(w)
+    anon = w.client()
+    for url in ("/", "/marketplace", "/sample-report", "/login", "/register", "/help", "/privacy"):
+        r = anon.get(url)
+        assert DRAFT_MARK not in r.get_data(as_text=True), url
+    r = anon.get("/portal/templates/customer_revenue")
+    assert r.status_code in (302, 401, 403) and DRAFT_MARK not in r.get_data(as_text=True)

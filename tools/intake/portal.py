@@ -489,10 +489,12 @@ def register(app, conn, cfg):
 
     # -------- templates: a simple table (or the same thing in Excel) for records owners keep in scattered places
     def template_or_404(kind):
-        t = owner_templates.get(kind)
-        if not t:
+        """The template, with the year columns of this room's saved draft (issue #16): a draft started for
+        2023-2025 keeps those columns after New Year instead of silently dropping 2023's values."""
+        if not owner_templates.get(kind):
             abort(404)
-        return t
+        d = portal_db.template_draft(conn, room()["id"], kind)
+        return owner_templates.for_draft(kind, d["data"] if d else None)
 
     def template_item(c, t):
         """The checklist item this template fills, if the room's checklist still has one."""
@@ -572,7 +574,7 @@ def register(app, conn, cfg):
             flash(blocked)
             return redirect(url_for("portal_template", kind=t.key))
         data = form_rows(t)
-        portal_db.save_template_draft(conn, c["id"], t.key, data, who())
+        portal_db.save_template_draft(conn, c["id"], t.key, owner_templates.with_years(t, data), who())
         if action == "autosave":
             return jsonify({"saved": True})
         if action != "send":
@@ -675,7 +677,7 @@ def register(app, conn, cfg):
             flash("We didn't find any rows in that file. Type your rows under the grey example row, save the file, "
                   "and upload it again.")
             return redirect(url_for("portal_template", kind=t.key))
-        portal_db.save_template_draft(conn, c["id"], t.key, rows, who())
+        portal_db.save_template_draft(conn, c["id"], t.key, owner_templates.with_years(t, rows), who())
         store.log(conn, who(), "owner template import", c["id"], detail=f"{t.title}: {n} rows from {name}")
         flash(f"We read {n} row{'s' if n != 1 else ''} from “{name}”. Check them below, then press Send to Tieout.")
         return redirect(url_for("portal_template", kind=t.key))

@@ -292,7 +292,36 @@ def check(t: Template, data: dict) -> list[Problem]:
 
 
 def row_count(data: dict) -> int:
-    return sum(len(v) for v in data.values())
+    return sum(len(v) for k, v in data.items() if not k.startswith("_"))
+
+
+YEARS_KEY = "_years"   # stored beside a draft's rows: the year columns it was started with (not a section)
+
+
+def draft_years(t: Template, data: dict | None) -> tuple[int, ...] | None:
+    """The years a saved draft was typed against, so rows keep their year after the calendar moves on.
+    Drafts saved before this was recorded fall back to the revenue columns that hold values. None for an empty draft."""
+    if not data or not row_count(data):
+        return None
+    if data.get(YEARS_KEY):
+        return tuple(int(y) for y in data[YEARS_KEY])
+    found = sorted({int(k[4:]) for rows in data.values() if isinstance(rows, list) for r in rows if isinstance(r, dict)
+                    for k, v in r.items() if re.fullmatch(r"rev_20\d{2}", k) and str(v or "").strip()})
+    return tuple(found) if found else None
+
+
+def for_draft(key: str, data: dict | None, today: date | None = None) -> Template | None:
+    """The template as this draft was started: its year columns stay put until the draft is sent and cleared."""
+    t = get(key, today)
+    years = draft_years(t, data) if t else None
+    if t and years and t.years and max(years) != max(t.years):
+        t = get(key, date(max(years) + 1, 1, 1))
+    return t
+
+
+def with_years(t: Template, data: dict) -> dict:
+    """Rows to save, with the year columns they belong to recorded beside them."""
+    return {**data, YEARS_KEY: list(t.years)} if t.years and row_count(data) else data
 
 
 def totals(t: Template, data: dict) -> dict[str, dict[str, float]]:
