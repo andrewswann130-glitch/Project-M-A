@@ -109,8 +109,11 @@ def register(app, conn, cfg, limiter):
         if not cfg.demo_mode:
             abort(404)
         from . import demo
-        who = {"owner": (demo.DEMO_OWNER[0], cfg.demo_owner_password)}.get(
-            request.form.get("role"), (demo.DEMO_STAFF[0], cfg.demo_staff_password))
+        # Only an explicit choice signs anyone in: a bare POST (no role) changes nothing.
+        who = {"staff": (demo.DEMO_STAFF[0], cfg.demo_staff_password),
+               "owner": (demo.DEMO_OWNER[0], cfg.demo_owner_password)}.get(request.form.get("role"))
+        if who is None:
+            abort(400)
         row = auth.verify(conn, *who)
         if not row:
             flash("That demo login isn't set up on this server.")

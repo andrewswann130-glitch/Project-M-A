@@ -32,11 +32,15 @@ def test_the_buttons_sign_in_as_the_demo_staff_and_owner():
     assert owner.get("/portal").status_code == 200                    # the owner's own portal
 
 
-def test_an_unknown_role_falls_back_to_staff_not_an_error():
+def test_a_missing_or_unknown_role_signs_nobody_in():
+    """Repro 2026-12-01, CI permission matrix: a bare POST to /login/demo signed the client in as demo staff,
+    so every later request in that session (anonymous or owner) reached staff routes."""
     app = _app()
-    c = app.test_client()
-    assert c.post("/login/demo", data={"role": "whatever"}).status_code == 302
-    assert c.get("/demo").status_code == 200
+    for data in ({}, {"role": "whatever"}):
+        c = app.test_client()
+        assert c.post("/login/demo", data=data).status_code == 400
+        r = c.get("/demo")
+        assert r.status_code == 302 and "/login" in r.headers["Location"]
 
 
 def test_a_real_server_has_no_such_button_or_route():
