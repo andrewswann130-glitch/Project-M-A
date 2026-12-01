@@ -13,6 +13,10 @@ on:
     branches: [ "main" ]
   pull_request:
     branches: [ "main" ]
+    # A pull request that only changes files under docs/ skips this workflow: no test reads docs/.
+    # Pushes to main are NOT filtered, so every commit on main still gets a check result for Render.
+    paths-ignore:
+      - "docs/**"
   schedule:
     - cron: "0 12 * * 1"
   workflow_dispatch:

@@ -1,0 +1,23 @@
+# Dependabot opens update pull requests; the "Python package" workflow tests each one.
+# Nothing merges or deploys by itself: a human still reviews and merges, as AGENTS.md requires.
+version: 2
+updates:
+  # requirements.txt, requirements-test.txt and requirements-streamlit.txt: one grouped PR a week.
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 3
+    groups:
+      python-packages:
+        patterns: ["*"]
+
+  # The actions used in .github/workflows (checkout, setup-python, upload-artifact): one PR a month.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    groups:
+      github-actions:
+        patterns: ["*"]
