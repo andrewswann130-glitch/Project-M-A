@@ -1,8 +1,9 @@
 /* ==========================================================================================
    Tieout design system: one foundation for the public site, staff workspace and client portal.
-   An operational workspace: white surfaces, slate text and one blue action color.
-   Each surface adds only its layout (site.css, app.css,
-   portal.css) and sets --text-size on <body>. Fonts are self-hosted: docs/image-sources.md.
+   Modern fintech: white surfaces, deep ledger navy for text, one indigo action color, and two
+   meaning colors that carry the product's whole idea: mint when the numbers tie, red when they don't.
+   Each surface adds only its layout (site.css, app.css, portal.css) and sets --text-size on <body>.
+   Fonts and photographs are self-hosted: docs/image-sources.md.
    ========================================================================================== */
 
 @font-face { font-family: "Inter"; src: url("/assets/inter-latin.woff2") format("woff2");
@@ -11,49 +12,58 @@
   font-weight: 400 700; font-style: normal; font-display: swap; }
 
 :root {
-  /* slate */
-  --ink: #172b4d;            /* headings, table rules, dark surfaces */
-  --ink-2: #243b5a;
-  --ink-3: #42546d;
+  /* ledger navy */
+  --ink: #0f2138;            /* headings, dark bands */
+  --ink-2: #1c3150;
+  --ink-3: #3d4f6b;
   --on-ink: #ffffff;
-  --on-ink-2: #d5deeb;
+  --on-ink-2: #c9d3e3;
 
-  /* the one accent */
-  --accent: #245cba;
-  --accent-2: #1b478f;       /* hover */
-  --accent-bg: #edf3fe;
-  --accent-line: #c7d8f5;
+  /* the one action color */
+  --accent: #4338ca;
+  --accent-2: #3529a8;       /* hover */
+  --accent-bg: #eef0fe;
+  --accent-line: #c9cdf8;
+
+  /* the tie: numbers agree */
+  --tie: #0ea371;
+  --tie-bg: #e6f7f0;
 
   /* surfaces */
-  --bg: #f5f7fa;
+  --bg: #f4f6fa;
   --surface: #ffffff;
-  --surface-2: #f8fafc;
-  --border: #d9e1eb;
-  --border-2: #e8edf3;
-  --control-line: #7c8a9d;
+  --surface-2: #f8f9fc;
+  --border: #dde3ec;
+  --border-2: #eaeef4;
+  --control-line: #7f8ba0;
 
   /* text */
-  --text: #1f2937;
-  --text-2: #475569;
-  --text-3: #5b6b80;
+  --text: #0f2138;
+  --text-2: #4a5872;
+  --text-3: #5d6a82;
 
   /* meaning */
-  --link: #2054a4;
-  --focus: #245cba;
-  --ok: #1c6b45;     --ok-bg: #e8f4ee;     --ok-line: #b9dcc9;
-  --warn: #84580a;   --warn-bg: #fbf3e2;   --warn-line: #ead8ab;   --warn-dot: #c98a12;
-  --bad: #a4262c;    --bad-bg: #fbecec;    --bad-line: #efc4c6;
-  --info: #1f4fd8;   --info-bg: #edf1fd;   --info-line: #c3d0f5;
+  --link: #4338ca;
+  --focus: #4338ca;
+  --ok: #0b7550;     --ok-bg: #e6f6ee;     --ok-line: #b6e1cb;
+  --warn: #8a5a00;   --warn-bg: #fdf4e1;   --warn-line: #f0d9a4;   --warn-dot: #d9940f;
+  --bad: #b42331;    --bad-bg: #fdeced;    --bad-line: #f4c3c7;
+  --info: #3f3bc4;   --info-bg: #eef0fe;   --info-line: #cbcff7;
 
   /* type */
-  --head: "Inter", "Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif;
+  --head: "Instrument Sans", "Inter", "Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif;
   --sans: "Inter", "Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif;
   --mono: ui-monospace, "SF Mono", Consolas, "Liberation Mono", monospace;
   --text-size: 15px;
 
   /* one spacing scale */
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px; --s8: 72px;
-  --radius: 4px;
+  /* corners follow hierarchy: controls are tight, panels softer, feature media softest */
+  --radius: 8px;
+  --radius-panel: 12px;
+  --radius-media: 18px;
+  /* depth only for things that float above the page (menus, the hero figure), never under every card */
+  --lift: 0 1px 2px rgba(15, 33, 56, .06), 0 12px 32px -8px rgba(15, 33, 56, .18);
   --control-h: 38px;
   --touch-h: 44px;
 }
@@ -65,7 +75,7 @@ body { margin: 0; background: var(--bg); color: var(--text); font: var(--text-si
 img, svg { max-width: 100%; }
 a { color: var(--link); text-underline-offset: 2px; }
 a:hover { color: var(--accent-2); text-decoration-thickness: 2px; }
-h1, h2, h3, h4 { font-family: var(--head); font-weight: 600; line-height: 1.2; letter-spacing: -.012em; margin: 0; color: var(--text); }
+h1, h2, h3, h4 { font-family: var(--head); font-weight: 600; line-height: 1.15; letter-spacing: -.02em; margin: 0; color: var(--text); }
 p { margin: 0 0 var(--s3); }
 small { font-size: .85em; }
 hr { border: 0; border-top: 1px solid var(--border-2); margin: var(--s4) 0; }
@@ -89,7 +99,7 @@ code, kbd, .mono { font-family: var(--mono); font-size: .92em; }
 .tie-brand:hover { color: var(--ink); }
 .tie-mark { width: 24px; height: 24px; flex: none; display: block; }
 .tie-mark .rec { fill: currentColor; }
-.tie-mark .tie { fill: var(--accent); }
+.tie-mark .tie { fill: var(--tie); }
 .tie-word { font: 700 22px/1 var(--head); letter-spacing: -.045em; }
 
 /* ---------- icons ---------- */
@@ -100,7 +110,7 @@ svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor;
 .btn, button { display: inline-flex; align-items: center; justify-content: center; gap: var(--s2);
   min-height: var(--control-h); padding: 0 var(--s4); border-radius: var(--radius); border: 1px solid var(--accent);
   background: var(--accent); color: #fff; font: 600 14px/1.2 var(--sans); text-decoration: none; cursor: pointer;
-  white-space: nowrap; }
+  white-space: nowrap; transition: background-color .12s, border-color .12s; }
 .btn:hover, button:hover { background: var(--accent-2); border-color: var(--accent-2); color: #fff; text-decoration: none; }
 .btn.secondary, button.secondary, .btn.quiet, button.quiet, .btn.ghost { background: var(--surface); color: var(--text); border-color: var(--border); }
 .btn.secondary:hover, button.secondary:hover, .btn.quiet:hover, button.quiet:hover, .btn.ghost:hover { background: var(--surface-2); color: var(--text); border-color: var(--control-line); }
@@ -136,8 +146,8 @@ input[aria-invalid="true"] { border-color: var(--bad); }
 .status.bad, .st.bad { color: var(--bad); }
 
 /* ---------- small labels ---------- */
-.tag { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; line-height: 18px; padding: 0 6px;
-       border: 1px solid var(--border); border-radius: 4px; color: var(--text-2); background: var(--surface); white-space: nowrap; }
+.tag { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; line-height: 20px; padding: 0 8px;
+       border: 1px solid var(--border); border-radius: 999px; color: var(--text-2); background: var(--surface); white-space: nowrap; }
 .tag.ok, .tag.high { color: var(--ok); border-color: var(--ok-line); background: var(--ok-bg); }
 .tag.warn, .tag.low { color: var(--warn); border-color: var(--warn-line); background: var(--warn-bg); }
 .tag.bad { color: var(--bad); border-color: var(--bad-line); background: var(--bad-bg); }
@@ -172,7 +182,7 @@ details > summary { cursor: pointer; }
 details > summary::marker { color: var(--text-3); }
 
 /* ---------- demo / synthetic banner (all surfaces) ---------- */
-.demo-banner, .demo { background: var(--ink); color: var(--on-ink); padding: 5px var(--s4); font-size: 13px; text-align: center; font-weight: 500; }
+.demo-banner, .demo { background: var(--ink); color: var(--on-ink-2); padding: 6px var(--s4); font-size: 13px; text-align: center; font-weight: 500; }
 .demo-banner a, .demo a { color: inherit; }
 
 /* ---------- onboarding: a ledger of steps, read from the records ---------- */
@@ -184,6 +194,7 @@ details > summary::marker { color: var(--text-3); }
 .onboard li:not(:last-child)::after { content: ""; position: absolute; left: 11.5px; top: 24px; bottom: 0; width: 1px; background: var(--border); }
 .onboard li.done::before { content: "✓"; background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok); }
 .onboard li.now::before { background: var(--accent); border-color: var(--accent); color: #fff; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 .qr svg { display: block; max-width: 100%; height: auto; }
 .codes { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: var(--s2); margin: 0; padding: 0; list-style: none; }
 .codes code { user-select: all; font-size: 15px; }
