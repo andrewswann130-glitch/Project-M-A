@@ -14,7 +14,11 @@
       <td>{{ a.email_verified_at[:10] if a.email_verified_at else 'Not yet' }}</td>
       <td>{% if a.email_verified_at %}<form method="post" action="{{ url_for('ops_approve', uid=a.id) }}" class="row">
           <label class="sr-only" for="room-{{ a.id }}">Room for {{ a.name }}</label>
-          <select id="room-{{ a.id }}" name="room" required><option value="">Choose a room…</option>{% for c in rooms %}<option value="{{ c.uid }}">{{ c.name }}</option>{% endfor %}</select>
+          <select id="room-{{ a.id }}" name="room" required><option value="">Choose a room…</option>
+            <option value="new">New room for this client…</option>
+            {% for c in rooms %}<option value="{{ c.uid }}">{{ c.name }}</option>{% endfor %}</select>
+          <label class="sr-only" for="business-{{ a.id }}">Business name for a new room</label>
+          <input type="text" id="business-{{ a.id }}" name="business" maxlength="120" placeholder="Business name, for a new room">
           <button class="small">Approve and assign</button></form>{% else %}<span class="muted">Can't approve until the email is confirmed.</span>{% endif %}
         <form method="post" action="{{ url_for('ops_disable', uid=a.id) }}" style="margin-top:var(--s1)"><button class="secondary small">Decline and disable</button></form></td></tr>
     {% else %}<tr><td colspan="3" class="muted">Nobody is waiting.</td></tr>{% endfor %}

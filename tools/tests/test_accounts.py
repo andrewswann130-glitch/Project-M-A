@@ -629,6 +629,43 @@ def _approve(w, staff, uid, room):
     return w.post(staff, f"/ops/accounts/{uid}/approve", {"room": store.client(w.conn, room)["uid"]})
 
 
+def test_approval_can_create_the_clients_own_room(tmp_path, monkeypatch):
+    world = World(tmp_path)
+    monkeypatch.setattr(config, "real_uploads_open", lambda cfg: True)
+    u = world.verified_pending()
+    staff = world.login("staff@example.test")
+    before = len(store.clients(world.conn))
+    world.post(staff, f"/ops/accounts/{u['id']}/approve", {"room": "new", "business": "  Acme   Plumbing LLC "})
+    rooms = store.clients(world.conn)
+    assert len(rooms) == before + 1
+    room = next(r for r in rooms if r["name"] == "Acme Plumbing LLC")
+    after = portal_db.user_by_id(world.conn, u["id"])
+    assert after["role"] == "owner" and after["client_id"] == room["id"] and not room["is_synthetic"]
+    world.conn.close()
+
+
+def test_a_new_room_needs_a_name_and_a_server_open_for_real_records(tmp_path, monkeypatch):
+    world = World(tmp_path)
+    monkeypatch.setattr(config, "real_uploads_open", lambda cfg: False)
+    u = world.verified_pending()
+    staff = world.login("staff@example.test")
+    before = len(store.clients(world.conn))
+    world.post(staff, f"/ops/accounts/{u['id']}/approve", {"room": "new", "business": "   "})
+    world.post(staff, f"/ops/accounts/{u['id']}/approve", {"room": "new", "business": "Acme Plumbing LLC"})   # closed for real records
+    assert len(store.clients(world.conn)) == before and portal_db.user_by_id(world.conn, u["id"])["role"] == "pending"
+    world.post(staff, f"/ops/accounts/{u['id']}/approve", {"room": "new", "business": "SYNTHETIC Practice Plumbing"})
+    assert portal_db.user_by_id(world.conn, u["id"])["role"] == "owner"
+    world.conn.close()
+
+
+def test_an_owner_cannot_create_a_room_through_approval(w):
+    u = w.verified_pending()
+    owner = w.login("owner.b@example.test")
+    before = len(store.clients(w.conn))
+    assert w.post(owner, f"/ops/accounts/{u['id']}/approve", {"room": "new", "business": "SYNTHETIC X"}).status_code == 403
+    assert len(store.clients(w.conn)) == before
+
+
 def test_approval_assigns_one_room_is_logged_and_is_idempotent(w):
     u = w.verified_pending()
     staff = w.login("staff@example.test")
