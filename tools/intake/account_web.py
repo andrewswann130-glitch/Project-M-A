@@ -78,7 +78,7 @@ def register(app, conn, cfg, limiter):
     @app.route("/login", methods=["GET", "POST"])
     @access("public")
     def login():
-        ctx = {"accounts_open": is_open()}
+        ctx = {"accounts_open": is_open(), "demo": cfg.demo_mode}
         if request.method == "GET":
             return render_template("login.html", error=None, email="", next=request.args.get("next") or "", **ctx)
         email = (request.form.get("email") or "").strip().lower()
@@ -99,6 +99,22 @@ def register(app, conn, cfg, limiter):
             session.clear()
             session.update(mfa_uid=row["id"], mfa_at=time.time(), mfa_next=target)   # not signed in yet
             return redirect(url_for("login_mfa"))
+        return finish_login(row, request.form.get("next"))
+
+    @app.route("/login/demo", methods=["POST"])
+    @access("public")
+    def login_demo():
+        """One-click sign-in for the shared demo logins, so a presenter doesn't type a password.
+        Still a real sign-in: it verifies the configured demo credentials. Demo servers only."""
+        if not cfg.demo_mode:
+            abort(404)
+        from . import demo
+        who = {"owner": (demo.DEMO_OWNER[0], cfg.demo_owner_password)}.get(
+            request.form.get("role"), (demo.DEMO_STAFF[0], cfg.demo_staff_password))
+        row = auth.verify(conn, *who)
+        if not row:
+            flash("That demo login isn't set up on this server.")
+            return redirect(url_for("login"))
         return finish_login(row, request.form.get("next"))
 
     @app.route("/login/mfa", methods=["GET", "POST"])
