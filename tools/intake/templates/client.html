@@ -20,16 +20,7 @@
   {% if (not fq or fq|lower in d.original_name|lower) and (not fst or fst == st) %}{% set ns.shown = ns.shown + 1 %}{% endif %}
 {% endfor %}{% endfor %}
 
-{% if uploads_on %}
-<form id="up" method="post" enctype="multipart/form-data" action="{{ url_for('upload', cid=c.id) }}" style="margin-bottom:var(--s3)">
-  <label class="drop" id="drop" for="files">
-    {{ icon('upload') }}
-    <span><strong>Drop documents here</strong>, or use Upload. PDF, Excel, Word, CSV or text.
-      <span class="muted">Identifiers are redacted on upload. Files you add here are not kept in their original form.</span></span>
-    <input type="file" name="files" id="files" multiple hidden>
-  </label>
-</form>
-{% else %}
+{% if not uploads_on %}
 <p class="note-line">{{ icon('lock') }}<span>Uploads are switched off on the public demo. These documents belong to a made-up company.</span></p>
 {% endif %}
 
@@ -50,7 +41,20 @@
   <span class="result-count" id="dcount" role="status" aria-live="polite">{% if fq or fst %}{{ ns.shown }} of {{ ns.total }} documents match{% else %}{{ ns.total }} document{{ '' if ns.total == 1 else 's' }}{% endif %}</span>
   <button type="button" class="secondary small" id="toggle-all" hidden>Collapse all folders</button>
 </form>
+{% endif %}
 
+{% if uploads_on %}
+<form id="up" method="post" enctype="multipart/form-data" action="{{ url_for('upload', cid=c.id) }}" style="margin-bottom:var(--s3)">
+  <label class="drop" id="drop" for="files">
+    {{ icon('upload') }}
+    <span><strong>Drop documents here</strong>, or use Upload. PDF, Excel, Word, CSV or text.
+      <span class="muted">Identifiers are redacted on upload. Files you add here are not kept in their original form.</span></span>
+    <input type="file" name="files" id="files" multiple hidden>
+  </label>
+</form>
+{% endif %}
+
+{% if docs %}
 <div class="register-wrap">
   <table class="register" id="docs" data-room="{{ c.uid }}" data-user="{{ me.id if me and me.is_authenticated else '' }}">
     <caption class="sr-only">Documents in {{ curf[1] if curf else 'this room' }}, grouped by folder</caption>

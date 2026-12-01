@@ -28,11 +28,12 @@
         {% if bad and good %}
         <p class="folio-caption">FY{{ bad.year }} · An invented practice business</p>
         <dl class="folio-ledger">
-          <div><dt>P&amp;L marked “FINAL”</dt><dd>${{ whole(bad.pnl) }}</dd></div>
+          <div><dt>P&amp;L that agrees to the return</dt><dd>${{ whole(good.pnl) }}</dd></div>
+          <div><dt>Other P&amp;L marked “FINAL”</dt><dd>${{ whole(bad.pnl) }}</dd></div>
           <div><dt>Filed tax return</dt><dd>${{ whole(bad.tax) }}</dd></div>
         </dl>
         <div class="folio-difference"><span>Difference to resolve</span><strong class="tnum">{{ signed(bad.diff) }}</strong></div>
-        <p class="folio-annotation">Two versions of the P&amp;L.<br>One question to settle before a buyer asks.</p>
+        <p class="folio-annotation">Which P&amp;L is final? We'd ask the owner before relying on either.</p>
         {% else %}
         <p class="folio-caption">An invented practice business</p>
         <ol class="folio-outline"><li>Records and source files</li><li>Differences to resolve</li><li>Supported earnings</li><li>A buyer-ready package</li></ol>
@@ -83,7 +84,7 @@
       </li>
       <li class="recon-col">
         <h3><span class="recon-n">3</span>The resolution</h3>
-        <p class="recon-note">Keep both files visible, mark the one that agrees, and ask the owner to confirm which is final.</p>
+        <p class="recon-note">We'd ask the owner: “Which P&amp;L is final?” Keep both files visible until they confirm.</p>
         <p class="recon-res"><span class="result ok">Agrees to the return</span><span class="recon-file">{{ good.source }}</span></p>
       </li>
     </ol>

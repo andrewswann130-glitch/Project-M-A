@@ -80,6 +80,7 @@
     <i style="width:{{ progress.pct }}%"></i><i class="sent" style="width:{{ progress.sent_pct }}%"></i></div>
   <p style="margin:0;font-size:14.5px">{{ progress.done }} of {{ progress.total }} documents received{% if progress.sent %}; {{ progress.sent }} sent and being checked{% endif %}{% if n_next %}; {{ n_next }} still to send{% endif %}.
     <a href="{{ url_for('portal_documents') }}">See all documents</a></p>
+  <p class="muted" style="margin:var(--s2) 0 0">Received means Tieout has the file. Accepted means a person has checked it and marked it all set.</p>
 </div>
 {% if onboard %}
 <div class="card">

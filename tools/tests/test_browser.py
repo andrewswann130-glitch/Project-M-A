@@ -299,6 +299,40 @@ def test_staff_actions_stay_reachable_on_narrow_screens(new_page, site):
     assert not bad, f"controls nobody can reach: {bad}"
 
 
+def test_document_index_search_and_source_findings_work_at_desktop_and_phone(new_page, site):
+    p = _staff(new_page, site)
+    room = _room(p, site)
+    p.goto(site["base"] + room)
+    for width in (1440, 1024, 390):
+        p.set_viewport_size({"width": width, "height": 900})
+        assert p.locator("#register-tools").is_visible()
+        assert p.locator("#dq").is_visible()
+        assert p.evaluate(OVERFLOW) == 0
+        assert p.evaluate("""() => {
+          const tools = document.querySelector('#register-tools');
+          const next = document.querySelector('#up') || document.querySelector('.register-wrap');
+          return Boolean(tools.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING);
+        }""")
+
+    p.goto(site["base"] + room + "/issues")
+    source = p.locator(".issue dl dd a[href*='/doc/']").first
+    assert source.is_visible()
+    filename = source.inner_text()
+    source.click()
+    assert p.locator(".copy-note").is_visible()
+    assert filename in p.locator(".page-head h1").inner_text()
+    p.locator("[data-back-to-index]").click()
+    assert p.url.startswith(site["base"] + room) and "folder=" in p.url
+
+    p.goto(site["base"] + room + "/requests")
+    help_text = p.locator("p[id^='visibility-help-']").first
+    assert "Internal notes stay with Tieout" in help_text.inner_text()
+    assert "replies appear in the owner's portal" in help_text.inner_text()
+    assert p.locator("input[name=visibility][value=internal]").first.is_checked()
+    assert "staff only" in p.locator("label", has_text="Internal note").first.inner_text()
+    assert "owner can see" in p.locator("label", has_text="Reply to owner").first.inner_text()
+
+
 def test_staff_drawer_works_from_the_keyboard(new_page, site):
     p = _staff(new_page, site)
     room = _room(p, site)

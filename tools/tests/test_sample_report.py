@@ -86,6 +86,11 @@ def test_landing_links_to_the_sample_and_keeps_its_primary_action():
     page = web.get("/").get_data(as_text=True)
     assert page.count('href="/sample-report"') >= 2 and "Request a readiness check" in page and "sign-in required" in page
     assert re.findall(r'class="btn"[^>]*>Request a readiness check', page)
+    rows = exhibit.build()["rows"]
+    bad = next(r for r in rows if r["cls"] == "bad")
+    good = next(r for r in rows if r["year"] == bad["year"] and r["cls"] == "ok")
+    assert f"${good['pnl']:,.0f}" in page and f"${bad['pnl']:,.0f}" in page and f"${bad['tax']:,.0f}" in page
+    assert "Which P&amp;L is final?" in page
 
 
 def test_the_team_section_states_only_confirmed_facts():
