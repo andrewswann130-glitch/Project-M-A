@@ -202,8 +202,11 @@ def to_docx(a: dict, client: dict, prepared_by: str, sample: bool = False) -> by
         word, fill = {"ties": ("Agrees", (OK_BG, OK)), "off": ("Differs", (BAD_BG, BAD)),
                       "tax only": ("Statements outstanding", (WARN_BG, WARN)),
                       "no tax return": ("Return outstanding", (WARN_BG, WARN))}.get(row["status"], (row["status"].capitalize(), None))
-        rows.append([f"FY{row['year']}", _m(fs), _m(taxrev.value if taxrev else None),
-                     _m(diff) if row["status"] == "off" else ("$0" if row["status"] == "ties" else "-"), word])
+        months = row["chosen"].get("months") if row.get("chosen") else None
+        fs_text = _m(fs) + (f" ({months} months)" if fs is not None and months and months != 12 else "")
+        # The difference is shown as computed: a year that agrees can still differ by up to the tolerance.
+        rows.append([f"FY{row['year']}", fs_text, _m(taxrev.value if taxrev else None),
+                     _m(diff) if row["status"] in ("off", "ties") and diff is not None else "-", word])
         fills.append((4, *fill) if fill else None)
     if rows:
         table(["Year", "Financial statements", "Tax return", "Difference", "Result"], rows,
