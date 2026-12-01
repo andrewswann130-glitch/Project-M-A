@@ -60,6 +60,8 @@ body.site > main { flex: 1 0 auto; }
 .site .band .flow p, .site .band .note { color: var(--on-ink-2); }
 .band .flow li::before { background: rgba(255, 255, 255, .1); color: var(--on-ink); }
 .site .band a { color: #c7c9ff; }
+/* On the dark band and footer the indigo ring is too faint (about 2:1); use white so focus stays visible. */
+.band :focus-visible, .site-footer :focus-visible { outline-color: var(--on-ink); }
 .cta { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; margin-top: 20px; }
 .example-section { background: var(--bg); padding: 56px 0; }
 .example-workspace { border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--surface); overflow: hidden; }
