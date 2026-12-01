@@ -468,11 +468,13 @@ def test_redesign_photos_render_on_public_and_synthetic_demo_pages(new_page, sit
         assert hero.bounding_box()["height"] >= (350 if width == 375 else 500)
         assert p.locator('img[alt="Main Street storefront"]').count() == 1
         assert p.locator('img[alt="Business deal closing"]').count() == 1
+        _snap(p, "redesign_landing", width)
         assert not _layout_problems(p), (width, _layout_problems(p))
 
         assert p.goto(site["base"] + "/marketplace").status == 200
         market_hero = p.locator(".mkt-heading")
         assert "marketplace-cafe.jpg" in market_hero.evaluate("(e) => getComputedStyle(e).backgroundImage")
+        _snap(p, "redesign_marketplace", width)
         assert not _layout_problems(p), (width, _layout_problems(p))
 
     staff = _staff(new_page, site)
