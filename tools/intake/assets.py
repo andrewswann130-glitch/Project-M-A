@@ -27,6 +27,14 @@ ASSETS = {
     "app.js": ("app.js", "text/javascript; charset=utf-8"),      # staff shell, index, viewer
     "inter-latin.woff2": ("inter-latin.woff2", "font/woff2"),                       # body type (docs/image-sources.md)
     "instrument-sans-latin.woff2": ("instrument-sans-latin.woff2", "font/woff2"),   # headlines
+    # Photographs (docs/image-sources.md), resized to 1800px wide. Flat URL names; the files sit in images/.
+    "photo-storefront.jpg": ("images/landing-storefront.jpg", "image/jpeg"),
+    "photo-handshake.jpg": ("images/landing-handshake.jpg", "image/jpeg"),
+    "photo-tax-review.jpg": ("images/hero-tax-review.jpg", "image/jpeg"),
+    "photo-shop-owner.jpg": ("images/demo-shop-owner.jpg", "image/jpeg"),
+    "photo-tax-docs.jpg": ("images/demo-tax-docs.jpg", "image/jpeg"),
+    "photo-cafe.jpg": ("images/marketplace-cafe.jpg", "image/jpeg"),
+    "photo-night-shop.jpg": ("images/marketplace-night-shop.jpg", "image/jpeg"),
 }
 
 

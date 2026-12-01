@@ -1,6 +1,6 @@
 /* Owner workspace: a compact record index and clear next actions. Shared color/type tokens live in tieout.css. */
 body.portal { --text-size: 15px; line-height: 1.5; background: var(--bg); }
-.portal h1 { font-size: 26px; line-height: 1.25; letter-spacing: -.025em; margin: 0 0 8px; overflow-wrap: anywhere; }
+.portal h1 { font-size: 34px; line-height: 1.1; letter-spacing: -.035em; margin: 0 0 8px; overflow-wrap: anywhere; }
 .portal h2 { font-size: 18px; line-height: 1.3; margin: 24px 0 12px; }
 .portal h3 { font-size: 15px; line-height: 1.45; margin: 0 0 4px; }
 .portal p { margin: 0 0 12px; }
@@ -30,14 +30,14 @@ body.portal { --text-size: 15px; line-height: 1.5; background: var(--bg); }
 .portal nav.tabs a { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; padding: 8px 12px; color: var(--text-2); text-decoration: none; font-size: 14px; font-weight: 500; border-radius: var(--radius); overflow-wrap: anywhere; }
 .portal nav.tabs a:hover { background: var(--surface-2); color: var(--text); }
 .portal nav.tabs a[aria-current="page"] { color: var(--accent-2); background: var(--accent-bg); font-weight: 600; }
-.portal nav.tabs .n { display: inline-block; background: var(--accent); color: #fff; font-size: 12px; line-height: 20px; padding: 0 6px; border-radius: 4px; }
+.portal nav.tabs .n { display: inline-block; background: var(--accent); color: #fff; font-size: 12px; line-height: 20px; padding: 0 7px; border-radius: 999px; }
 .portal .viewas { background: var(--accent-bg); border-bottom: 1px solid var(--accent-line); text-align: center; font-size: 14px; padding: 10px 16px; }
 .portal .viewas form { display: inline; }
 .portal .viewas button { min-height: 34px; font-size: 13px; margin-left: 8px; width: auto; padding: 0 12px; }
 .portal main.portal-main { width: 100%; max-width: 1500px; margin: 0 auto; padding: 28px 28px 40px; flex: 1; min-width: 0; }
 .portal .portal-foot { margin: 0 28px; padding: 16px 0 24px; font-size: 13px; color: var(--text-2); border-top: 1px solid var(--border); overflow-wrap: anywhere; }
 .portal .narrow-col { max-width: 800px; }
-.portal .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 20px; min-width: 0; }
+.portal .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-panel); padding: 20px; margin-bottom: 20px; min-width: 0; }
 .portal .card.attn { border-left: 3px solid var(--accent); }
 .portal .section-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
 .portal .section-heading h2 { font-size: 16px; margin: 0; }
@@ -47,11 +47,11 @@ body.portal { --text-size: 15px; line-height: 1.5; background: var(--bg); }
 .portal .owner-empty p:last-child { margin-bottom: 0; }
 
 /* Home: a status register, one action queue, and the existing onboarding record. */
-.portal .owner-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 24px; }
+.portal .owner-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-panel); margin-bottom: 24px; }
 .portal .owner-summary > a { display: flex; flex-direction: column; gap: 4px; padding: 16px 20px; color: var(--text-2); text-decoration: none; border-left: 1px solid var(--border-2); font-size: 13px; }
 .portal .owner-summary > a:first-child { border-left: 0; }
 .portal .owner-summary > a:hover { background: var(--surface-2); }
-.portal .owner-summary strong { font-size: 24px; color: var(--text); font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.portal .owner-summary strong { font: 600 34px/1.05 var(--head); letter-spacing: -.03em; color: var(--text); font-variant-numeric: tabular-nums; }
 .portal .owner-summary strong > span { font-size: 16px; color: var(--text-2); font-weight: 400; }
 .portal .home-grid { display: grid; grid-template-columns: minmax(0, 1fr) 280px; grid-template-areas: "next side" "more side"; gap: 0 20px; align-items: start; }
 .portal .home-next { grid-area: next; min-width: 0; }
@@ -117,7 +117,7 @@ body.portal { --text-size: 15px; line-height: 1.5; background: var(--bg); }
 .portal .document-categories a:hover { color: var(--accent); background: var(--surface); }
 .portal .document-categories a > span { font-variant-numeric: tabular-nums; flex: none; }
 .portal .document-groups { min-width: 0; }
-.portal .document-group { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 20px; scroll-margin-top: 20px; min-width: 0; }
+.portal .document-group { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-panel); margin-bottom: 20px; scroll-margin-top: 20px; min-width: 0; }
 .portal .document-group > .section-heading { background: var(--surface-2); border-bottom: 1px solid var(--border); padding: 12px 16px; margin: 0; }
 .portal .document-group > .section-heading h2 { font-size: 15px; }
 .portal .document-group > .section-heading .muted { font-size: 12px; }
@@ -154,7 +154,7 @@ body.portal { --text-size: 15px; line-height: 1.5; background: var(--bg); }
 
 /* Upload: working form first, short supporting instructions beside it. The script and no-JS fields are unchanged. */
 .portal .upload-layout { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 24px; align-items: start; }
-.portal .upload-layout > form { min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; }
+.portal .upload-layout > form { min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-panel); padding: 24px; }
 .portal .upload-help { padding: 20px 0; }
 .portal .upload-help h2 { font-size: 15px; margin: 0 0 12px; }
 .portal .upload-help p, .portal .upload-help li { font-size: 14px; color: var(--text-2); }
@@ -243,7 +243,7 @@ body.portal { --text-size: 15px; line-height: 1.5; background: var(--bg); }
   .portal nav.tabs .in { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 6px 12px; }
   .portal main.portal-main { padding: 24px 16px 32px; }
   .portal .portal-foot { margin: 0 16px; }
-  .portal h1 { font-size: 24px; }
+  .portal h1 { font-size: 27px; }
   .portal .owner-page-head { flex-wrap: wrap; gap: 14px; margin-bottom: 20px; }
   .portal .owner-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 20px; }
   .portal .owner-summary > a { padding: 14px 16px; }
