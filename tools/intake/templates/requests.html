@@ -27,11 +27,12 @@
             {{ m.body }}{% if m.file_id %} <a href="{{ url_for('staff_file', cid=c.id, fid=m.file_id) }}">(attachment)</a>{% endif %}</div>
           {% endfor %}
           <form method="post" action="{{ url_for('request_message', cid=c.id, rid=q.id) }}" style="margin-top:6px">
-            <textarea name="body" placeholder="Add a note or reply" style="min-height:44px" aria-label="Message"></textarea>
+            <p class="caption" id="visibility-help-{{ q.id }}">Choose who can see this before posting. Internal notes stay with Tieout; replies appear in the owner's portal.</p>
+            <textarea name="body" placeholder="Write a message" style="min-height:44px" aria-label="Message" aria-describedby="visibility-help-{{ q.id }}"></textarea>
             <div class="row" style="margin-top:4px">
               <span class="vis" role="radiogroup" aria-label="Who can see this">
-                <label><input type="radio" name="visibility" value="internal" checked><span>Internal note</span></label>
-                <label><input type="radio" name="visibility" value="client" {{ 'disabled' if not q.sent_at }}><span>Reply to owner</span></label></span>
+                <label><input type="radio" name="visibility" value="internal" checked><span>Internal note <small>staff only</small></span></label>
+                <label><input type="radio" name="visibility" value="client" {{ 'disabled' if not q.sent_at }}><span>Reply to owner <small>owner can see</small></span></label></span>
               <button class="quiet" style="font-size:12px;padding:3px 10px">Post</button></div></form>
         {% endif %}</td>
       <td class="muted" data-label="Internal reference" style="max-width:240px">{{ q.why }}</td>

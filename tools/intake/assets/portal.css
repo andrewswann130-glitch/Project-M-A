@@ -50,6 +50,7 @@ body.portal { --text-size: 15px; line-height: 1.5; background: var(--bg); }
 .portal .owner-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-panel); margin-bottom: 24px; }
 .portal .owner-summary > a { display: flex; flex-direction: column; gap: 4px; padding: 16px 20px; color: var(--text-2); text-decoration: none; border-left: 1px solid var(--border-2); font-size: 13px; }
 .portal .owner-summary > a:first-child { border-left: 0; }
+.portal .owner-summary-note { font-size: 13px; margin: -16px 0 24px; }
 .portal .owner-summary > a:hover { background: var(--surface-2); }
 .portal .owner-summary strong { font: 600 34px/1.05 var(--head); letter-spacing: -.03em; color: var(--text); font-variant-numeric: tabular-nums; }
 .portal .owner-summary strong > span { font-size: 16px; color: var(--text-2); font-weight: 400; }

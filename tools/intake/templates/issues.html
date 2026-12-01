@@ -16,7 +16,10 @@
     <dl>
       <dt>Buyer concern</dt><dd>{{ i.buyer_asks }}</dd>
       <dt>Remediation</dt><dd>{{ i.fix }}</dd>
-      <dt>Source</dt><dd><span class="evidence">{{ i.source }}</span></dd>
+      <dt>Source</dt><dd><span class="evidence">{{ i.source }}</span>
+        {% if i.source_docs %}<div class="docmeta">Open source{% if i.source_docs|length > 1 %} documents{% endif %}:
+          {% for d in i.source_docs %}<a href="{{ url_for('doc_page', cid=c.id, doc_id=d.id) }}">{{ d.name }}</a>{% if not loop.last %}; {% endif %}{% endfor %}
+        </div>{% endif %}</dd>
       {% if i.status_note %}<dt>Note</dt><dd>{{ i.status_note }}</dd>{% endif %}
     </dl>
     {% if i.kind %}

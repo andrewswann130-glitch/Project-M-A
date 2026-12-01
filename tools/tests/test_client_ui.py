@@ -212,6 +212,8 @@ def test_owner_home_mentions_unfinished_questionnaire_and_waiting_agreement():
     assert "You're all caught up" not in html
     assert "What we need from you next" in html
     assert 'href="/portal_about"' in html
+    assert "Received means Tieout has the file." in html
+    assert "Accepted means a person has checked it and marked it all set." in html
     waiting = dict(key="agreements", label="Confidentiality agreement", done=False,
                    waiting_on="Tieout", href=None, now=True, detail="Tieout will send it.")
     html = template.render(**ctx, agreement_needed=True, onboard=[waiting])

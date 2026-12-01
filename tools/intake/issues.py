@@ -6,7 +6,7 @@ listing, and the exact words in the documents that raised it.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 
 from .figures import customers, payroll
@@ -25,6 +25,7 @@ class Issue:
     kind: str = ""               # stable id ("lease", "pnl_versions:2024") so a person's status sticks to it
     status: str = "open"         # open | fixing | resolved | accepted  (set by a person on the Issues page)
     status_note: str = ""
+    source_docs: list[dict] = field(default_factory=list)
 
     @property
     def rank(self):
@@ -204,6 +205,10 @@ def build(docs: list[dict], tie: dict, items: list, adjustments: list[dict], as_
         st = (statuses or {}).get(i.kind)
         if st:
             i.status, i.status_note = st["status"], st.get("note") or ""
+        for doc in docs:
+            name = doc.get("original_name")
+            if name and re.search(rf"(?:^|[;,]\s*){re.escape(name)}(?::\s|[;,]\s|$)", i.source):
+                i.source_docs.append({"id": doc["id"], "name": name})
     return sorted(out, key=lambda i: (i.status in ("resolved", "accepted"), i.rank))
 
 
