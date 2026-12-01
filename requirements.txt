@@ -4,34 +4,34 @@
 # Data-room site (tools/intake) and finance model (finance/build_model.py)
 Flask==3.1.3
 Flask-Login==0.6.3
-MarkupSafe==3.0.3
+MarkupSafe==3.0.4
 openpyxl==3.1.5
-pypdf==6.21.4
+pypdf==7.2.0
 python-docx==1.2.0
 
 # Accounts: authenticator codes, sealing secrets at rest, the enrollment QR code
-pyotp==2.9.0
+pyotp==2.12.2
 cryptography==50.0.2
 segno==1.6.6
 
 # Off-site backups to any S3-compatible store (tools/intake/offsite.py)
-boto3==1.43.124
+boto3==1.44.13
 
 # Optional Claude calls (intake ai_assist, evidence importer --extractor llm)
-anthropic==1.4.0
+anthropic==2.14.0
 
 # Evidence importer (tools/evidence_importer): fetching and parsing web pages
 requests==2.34.2
 beautifulsoup4==4.15.0
 
 # Tests:  .venv\Scripts\python.exe -m pytest tools/tests -q
-pytest==9.1.1
+pytest==9.2.0
 
 # Hosted site only (Render, Linux): the production web server, and the Postgres driver for
 # website inquiries (DATABASE_URL). Skipped on Windows, where the site runs with Flask's own
 # server and keeps inquiries in SQLite, so start_intake_site.bat never has to install them.
-gunicorn==26.2.0; sys_platform != "win32"
-psycopg[binary]==3.3.6; sys_platform != "win32"
+gunicorn==27.0.1; sys_platform != "win32"
+psycopg[binary]==3.3.9; sys_platform != "win32"
 
 # Only to REBUILD the practice company (tools/intake/make_practice.py); the generated
 # files are already committed, so most people never need these:
