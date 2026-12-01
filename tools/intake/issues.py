@@ -43,6 +43,25 @@ def _money(v: float) -> str:
     return f"${v:,.0f}"
 
 
+def _source_docs(source: str, docs: list[dict]) -> list[dict]:
+    """The room's documents named in an issue's source text, in order. Sources join names with "; " or ", ", and a
+    name can itself contain ", ", so a shorter name found inside a longer named document's span is not linked."""
+    hits = []
+    for doc in docs:
+        name = doc.get("original_name")
+        if not name:
+            continue
+        for m in re.finditer(rf"(?:^|(?<=[;,] )|(?<=[;,])){re.escape(name)}(?=:\s|[;,]\s|$)", source):
+            hits.append((m.start(), m.end(), doc["id"], name))
+    keep = [h for h in hits if not any(o[0] <= h[0] and h[1] <= o[1] and (o[1] - o[0]) > (h[1] - h[0]) for o in hits)]
+    out, seen = [], set()
+    for start, _, doc_id, name in sorted(keep):
+        if doc_id not in seen:
+            seen.add(doc_id)
+            out.append({"id": doc_id, "name": name})
+    return out
+
+
 def build(docs: list[dict], tie: dict, items: list, adjustments: list[dict], as_of: date,
           statuses: dict | None = None) -> list[Issue]:
     """statuses: {kind: {"status":..., "note":...}} from store.issue_statuses - what a person has marked."""
@@ -205,10 +224,7 @@ def build(docs: list[dict], tie: dict, items: list, adjustments: list[dict], as_
         st = (statuses or {}).get(i.kind)
         if st:
             i.status, i.status_note = st["status"], st.get("note") or ""
-        for doc in docs:
-            name = doc.get("original_name")
-            if name and re.search(rf"(?:^|[;,]\s*){re.escape(name)}(?::\s|[;,]\s|$)", i.source):
-                i.source_docs.append({"id": doc["id"], "name": name})
+        i.source_docs = _source_docs(i.source, docs)
     return sorted(out, key=lambda i: (i.status in ("resolved", "accepted"), i.rank))
 
 
