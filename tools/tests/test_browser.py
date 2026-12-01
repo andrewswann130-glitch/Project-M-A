@@ -458,6 +458,31 @@ def test_a_report_reaches_the_owner_only_after_it_is_released(new_page, site):
 
 # ---------------------------------------------------------------- every surface
 
+def test_redesign_photos_render_on_public_and_synthetic_demo_pages(new_page, site):
+    p = new_page()
+    for width in (1440, 768, 375):
+        p.set_viewport_size({"width": width, "height": 900})
+        assert p.goto(site["base"] + "/").status == 200
+        hero = p.locator(".public-intro")
+        assert "hero-tax-review.jpg" in hero.evaluate("(e) => getComputedStyle(e).backgroundImage")
+        assert hero.bounding_box()["height"] >= (350 if width == 375 else 500)
+        assert p.locator('img[alt="Main Street storefront"]').count() == 1
+        assert p.locator('img[alt="Business deal closing"]').count() == 1
+        assert not _layout_problems(p), (width, _layout_problems(p))
+
+        assert p.goto(site["base"] + "/marketplace").status == 200
+        market_hero = p.locator(".mkt-heading")
+        assert "marketplace-cafe.jpg" in market_hero.evaluate("(e) => getComputedStyle(e).backgroundImage")
+        assert not _layout_problems(p), (width, _layout_problems(p))
+
+    staff = _staff(new_page, site)
+    room = _room(staff, site)
+    staff.goto(site["base"] + room + "/overview")
+    assert staff.locator('img[alt="Tax documents and calculator"]').count() == 1
+    staff.goto(site["base"] + room + "/about")
+    assert staff.locator('img[alt="Small business owner at work"]').count() == 1
+
+
 def test_layouts_at_each_width(new_page, site):
     v = new_page()
     staff = _staff(new_page, site)
