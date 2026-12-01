@@ -237,7 +237,7 @@ def test_exhibit_a_on_a_fresh_start_and_public_navigation(new_page, site):
     p = new_page()
     p.goto(site["base"] + "/")
     text = " ".join(p.inner_text("body").split())
-    assert "Get your business records ready for a buyer." in text and "(12,650)" in text and "$12,650" in text
+    assert "Two “final” numbers. One of them is wrong." in text and "(12,650)" in text and "$12,650" in text
     assert "sign-in required" in text and "3,500" not in text and "of the sale price, through a licensed partner" in text
     assert not re.findall(r"(?i)\b(audit\w*|review\w*|compilation\w*)", text)
     for word in ("not a CPA firm", "no assurance", "legal, tax or investment advice"):
