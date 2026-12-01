@@ -24,6 +24,8 @@ body.site { --text-size: 15px; background: var(--surface); line-height: 1.55; }
 .site-nav form { margin: 0; }
 .site button.menu-toggle { background: transparent; color: #fff; border-color: #70809a; }
 .site button.menu-toggle:hover { background: var(--ink-2); }
+.site .menu-toggle::before { content: ""; width: 18px; height: 12px; border-block: 2px solid currentColor;
+  background: linear-gradient(currentColor, currentColor) center / 100% 2px no-repeat; }
 .menu-toggle { display: none; margin-left: auto; }
 .site-footer { border-top: 1px solid var(--border); background: var(--surface-2); color: var(--text-2); padding: 28px 0; font-size: 12px; }
 .footer-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); gap: 24px 48px; }

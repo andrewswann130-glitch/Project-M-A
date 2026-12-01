@@ -15,7 +15,7 @@
 <a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header"><div class="in">
   <a class="tie-brand" href="{{ url_for('landing') }}" aria-label="Tieout home">{% include "_brand.html" %}</a>
-  <button type="button" class="menu-toggle small secondary" id="menu-toggle" aria-label="Open menu" aria-expanded="false" aria-controls="site-nav">☰</button>
+  <button type="button" class="menu-toggle small secondary" id="menu-toggle" aria-label="Open menu" aria-expanded="false" aria-controls="site-nav"></button>
   <nav class="site-nav" id="site-nav" aria-label="Site">
     {% set home = url_for('landing') if request.endpoint != 'landing' else '' %}
     {# Someone signed in, on an account screen, is here to work: no sales navigation around them. #}
