@@ -1,0 +1,167 @@
+{
+  "data": "SYNTHETIC disposable fixtures only",
+  "screens": [
+    {
+      "screen": "home",
+      "role": "public",
+      "width": 1440,
+      "path": "/",
+      "status": 200,
+      "image": "before-home-1440.png",
+      "horizontal_overflow": 0
+    },
+    {
+      "screen": "marketplace-search",
+      "role": "public",
+      "width": 1440,
+      "path": "/marketplace",
+      "status": 200,
+      "image": "before-marketplace-search-1440.png",
+      "horizontal_overflow": 0
+    },
+    {
+      "screen": "marketplace-detail",
+      "role": "public",
+      "width": 1440,
+      "path": "/marketplace/rGZiYWlx84-pnSfB40_ciA",
+      "status": 200,
+      "image": "before-marketplace-detail-1440.png",
+      "horizontal_overflow": 0
+    },
+    {
+      "screen": "staff-documents",
+      "role": "staff",
+      "width": 1440,
+      "path": "/demo/c/bc91c3ce7a6e48b1b500c64c1418b5fb",
+      "status": 200,
+      "image": "before-staff-documents-1440.png",
+      "horizontal_overflow": 0
+    },
+    {
+      "screen": "staff-viewer",
+      "role": "staff",
+      "width": 1440,
+      "path": "/demo/c/bc91c3ce7a6e48b1b500c64c1418b5fb/doc/1",
+      "status": 200,
+      "image": "before-staff-viewer-1440.png",
+      "horizontal_overflow": 0
+    },
+    {
+      "screen": "staff-numbers",
+      "role": "staff",
+      "width": 1440,
+      "path": "/demo/c/bc91c3ce7a6e48b1b500c64c1418b5fb/numbers",
+      "status": 200,
+      "image": "before-staff-numbers-1440.png",
+      "horizontal_overflow": 0
+    },
+    {
+      "screen": "staff-requests",
+      "role": "staff",
+      "width": 1440,
+      "path": "/demo/c/bc91c3ce7a6e48b1b500c64c1418b5fb/requests",
+      "status": 200,
+      "image": "before-staff-requests-1440.png",
+      "horizontal_overflow": 0
+    },
+    {
+      "screen": "owner-home",
+      "role": "owner",
+      "width": 1440,
+      "path": "/portal",
+      "status": 200,
+      "image": "before-owner-home-1440.png",
+      "horizontal_overflow": 0
+    },
+    {
+      "screen": "owner-upload",
+      "role": "owner",
+      "width": 1440,
+      "path": "/portal/upload",
+      "status": 200,
+      "image": "before-owner-upload-1440.png",
+      "horizontal_overflow": 0
+    },
+    {
+      "screen": "home",
+      "role": "public",
+      "width": 390,
+      "path": "/",
+      "status": 200,
+      "image": "before-home-390.png",
+      "horizontal_overflow": 0
+    },
+    {
+      "screen": "marketplace-search",
+      "role": "public",
+      "width": 390,
+      "path": "/marketplace",
+      "status": 200,
+      "image": "before-marketplace-search-390.png",
+      "horizontal_overflow": 0
+    },
+    {
+      "screen": "marketplace-detail",
+      "role": "public",
+      "width": 390,
+      "path": "/marketplace/rGZiYWlx84-pnSfB40_ciA",
+      "status": 200,
+      "image": "before-marketplace-detail-390.png",
+      "horizontal_overflow": 0
+    },
+    {
+      "screen": "staff-documents",
+      "role": "staff",
+      "width": 390,
+      "path": "/demo/c/bc91c3ce7a6e48b1b500c64c1418b5fb",
+      "status": 200,
+      "image": "before-staff-documents-390.png",
+      "horizontal_overflow": 0
+    },
+    {
+      "screen": "staff-viewer",
+      "role": "staff",
+      "width": 390,
+      "path": "/demo/c/bc91c3ce7a6e48b1b500c64c1418b5fb/doc/1",
+      "status": 200,
+      "image": "before-staff-viewer-390.png",
+      "horizontal_overflow": 0
+    },
+    {
+      "screen": "staff-numbers",
+      "role": "staff",
+      "width": 390,
+      "path": "/demo/c/bc91c3ce7a6e48b1b500c64c1418b5fb/numbers",
+      "status": 200,
+      "image": "before-staff-numbers-390.png",
+      "horizontal_overflow": 0
+    },
+    {
+      "screen": "staff-requests",
+      "role": "staff",
+      "width": 390,
+      "path": "/demo/c/bc91c3ce7a6e48b1b500c64c1418b5fb/requests",
+      "status": 200,
+      "image": "before-staff-requests-390.png",
+      "horizontal_overflow": 0
+    },
+    {
+      "screen": "owner-home",
+      "role": "owner",
+      "width": 390,
+      "path": "/portal",
+      "status": 200,
+      "image": "before-owner-home-390.png",
+      "horizontal_overflow": 0
+    },
+    {
+      "screen": "owner-upload",
+      "role": "owner",
+      "width": 390,
+      "path": "/portal/upload",
+      "status": 200,
+      "image": "before-owner-upload-390.png",
+      "horizontal_overflow": 0
+    }
+  ]
+}

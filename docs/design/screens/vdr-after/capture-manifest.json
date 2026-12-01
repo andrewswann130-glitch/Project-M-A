@@ -1,0 +1,670 @@
+{
+  "data": "SYNTHETIC disposable fixtures only",
+  "view_checks": [
+    {
+      "screen": "marketplace-unpublished",
+      "role": "public",
+      "width": 1440,
+      "path": "/marketplace",
+      "status": 200,
+      "image": "after-marketplace-unpublished-1440.png",
+      "issues": {}
+    },
+    {
+      "screen": "marketplace-unpublished",
+      "role": "public",
+      "width": 1280,
+      "path": "/marketplace",
+      "status": 200,
+      "image": null,
+      "issues": {}
+    },
+    {
+      "screen": "marketplace-unpublished",
+      "role": "public",
+      "width": 1024,
+      "path": "/marketplace",
+      "status": 200,
+      "image": null,
+      "issues": {}
+    },
+    {
+      "screen": "marketplace-unpublished",
+      "role": "public",
+      "width": 768,
+      "path": "/marketplace",
+      "status": 200,
+      "image": null,
+      "issues": {}
+    },
+    {
+      "screen": "marketplace-unpublished",
+      "role": "public",
+      "width": 390,
+      "path": "/marketplace",
+      "status": 200,
+      "image": "after-marketplace-unpublished-390.png",
+      "issues": {}
+    },
+    {
+      "screen": "marketplace-search",
+      "role": "public",
+      "width": 1440,
+      "path": "/marketplace",
+      "status": 200,
+      "image": "after-marketplace-search-1440.png",
+      "issues": {}
+    },
+    {
+      "screen": "marketplace-detail",
+      "role": "public",
+      "width": 1440,
+      "path": "/marketplace/dC3pwzmbx-_xs81o4GBWGw",
+      "status": 200,
+      "image": "after-marketplace-detail-1440.png",
+      "issues": {}
+    },
+    {
+      "screen": "staff-documents",
+      "role": "staff",
+      "width": 1440,
+      "path": "/demo/c/6c9bc15e2b03426e84803c6de9967b05",
+      "status": 200,
+      "image": "after-staff-documents-1440.png",
+      "issues": {}
+    },
+    {
+      "screen": "staff-viewer",
+      "role": "staff",
+      "width": 1440,
+      "path": "/demo/c/6c9bc15e2b03426e84803c6de9967b05/doc/1",
+      "status": 200,
+      "image": "after-staff-viewer-1440.png",
+      "issues": {}
+    },
+    {
+      "screen": "staff-numbers",
+      "role": "staff",
+      "width": 1440,
+      "path": "/demo/c/6c9bc15e2b03426e84803c6de9967b05/numbers",
+      "status": 200,
+      "image": "after-staff-numbers-1440.png",
+      "issues": {}
+    },
+    {
+      "screen": "staff-requests",
+      "role": "staff",
+      "width": 1440,
+      "path": "/demo/c/6c9bc15e2b03426e84803c6de9967b05/requests",
+      "status": 200,
+      "image": "after-staff-requests-1440.png",
+      "issues": {}
+    },
+    {
+      "screen": "staff-releases",
+      "role": "staff",
+      "width": 1440,
+      "path": "/demo/c/6c9bc15e2b03426e84803c6de9967b05/releases",
+      "status": 200,
+      "image": "after-staff-releases-1440.png",
+      "issues": {}
+    },
+    {
+      "screen": "owner-home",
+      "role": "owner",
+      "width": 1440,
+      "path": "/portal",
+      "status": 200,
+      "image": "after-owner-home-1440.png",
+      "issues": {}
+    },
+    {
+      "screen": "owner-upload",
+      "role": "owner",
+      "width": 1440,
+      "path": "/portal/upload",
+      "status": 200,
+      "image": "after-owner-upload-1440.png",
+      "issues": {}
+    },
+    {
+      "screen": "owner-documents",
+      "role": "owner",
+      "width": 1440,
+      "path": "/portal/documents",
+      "status": 200,
+      "image": "after-owner-documents-1440.png",
+      "issues": {}
+    },
+    {
+      "screen": "owner-questions",
+      "role": "owner",
+      "width": 1440,
+      "path": "/portal/questions",
+      "status": 200,
+      "image": "after-owner-questions-1440.png",
+      "issues": {}
+    },
+    {
+      "screen": "owner-reports",
+      "role": "owner",
+      "width": 1440,
+      "path": "/portal/reports",
+      "status": 200,
+      "image": "after-owner-reports-1440.png",
+      "issues": {}
+    },
+    {
+      "screen": "marketplace-search",
+      "role": "public",
+      "width": 1280,
+      "path": "/marketplace",
+      "status": 200,
+      "image": null,
+      "issues": {}
+    },
+    {
+      "screen": "marketplace-detail",
+      "role": "public",
+      "width": 1280,
+      "path": "/marketplace/dC3pwzmbx-_xs81o4GBWGw",
+      "status": 200,
+      "image": null,
+      "issues": {}
+    },
+    {
+      "screen": "staff-documents",
+      "role": "staff",
+      "width": 1280,
+      "path": "/demo/c/6c9bc15e2b03426e84803c6de9967b05",
+      "status": 200,
+      "image": null,
+      "issues": {}
+    },
+    {
+      "screen": "staff-viewer",
+      "role": "staff",
+      "width": 1280,
+      "path": "/demo/c/6c9bc15e2b03426e84803c6de9967b05/doc/1",
+      "status": 200,
+      "image": null,
+      "issues": {}
+    },
+    {
+      "screen": "staff-numbers",
+      "role": "staff",
+      "width": 1280,
+      "path": "/demo/c/6c9bc15e2b03426e84803c6de9967b05/numbers",
+      "status": 200,
+      "image": null,
+      "issues": {}
+    },
+    {
+      "screen": "staff-requests",
+      "role": "staff",
+      "width": 1280,
+      "path": "/demo/c/6c9bc15e2b03426e84803c6de9967b05/requests",
+      "status": 200,
+      "image": null,
+      "issues": {}
+    },
+    {
+      "screen": "staff-releases",
+      "role": "staff",
+      "width": 1280,
+      "path": "/demo/c/6c9bc15e2b03426e84803c6de9967b05/releases",
+      "status": 200,
+      "image": null,
+      "issues": {}
+    },
+    {
+      "screen": "owner-home",
+      "role": "owner",
+      "width": 1280,
+      "path": "/portal",
+      "status": 200,
+      "image": null,
+      "issues": {}
+    },
+    {
+      "screen": "owner-upload",
+      "role": "owner",
+      "width": 1280,
+      "path": "/portal/upload",
+      "status": 200,
+      "image": null,
+      "issues": {}
+    },
+    {
+      "screen": "owner-documents",
+      "role": "owner",
+      "width": 1280,
+      "path": "/portal/documents",
+      "status": 200,
+      "image": null,
+      "issues": {}
+    },
+    {
+      "screen": "owner-questions",
+      "role": "owner",
+      "width": 1280,
+      "path": "/portal/questions",
+      "status": 200,
+      "image": null,
+      "issues": {}
+    },
+    {
+      "screen": "owner-reports",
+      "role": "owner",
+      "width": 1280,
+      "path": "/portal/reports",
+      "status": 200,
+      "image": null,
+      "issues": {}
+    },
+    {
+      "screen": "marketplace-search",
+      "role": "public",
+      "width": 1024,
+      "path": "/marketplace",
+      "status": 200,
+      "image": null,
+      "issues": {}
+    },
+    {
+      "screen": "marketplace-detail",
+      "role": "public",
+      "width": 1024,
+      "path": "/marketplace/dC3pwzmbx-_xs81o4GBWGw",
+      "status": 200,
+      "image": null,
+      "issues": {}
+    },
+    {
+      "screen": "staff-documents",
+      "role": "staff",
+      "width": 1024,
+      "path": "/demo/c/6c9bc15e2b03426e84803c6de9967b05",
+      "status": 200,
+      "image": null,
+      "issues": {}
+    },
+    {
+      "screen": "staff-viewer",
+      "role": "staff",
+      "width": 1024,
+      "path": "/demo/c/6c9bc15e2b03426e84803c6de9967b05/doc/1",
+      "status": 200,
+      "image": null,
+      "issues": {}
+    },
+    {
+      "screen": "staff-numbers",
+      "role": "staff",
+      "width": 1024,
+      "path": "/demo/c/6c9bc15e2b03426e84803c6de9967b05/numbers",
+      "status": 200,
+      "image": null,
+      "issues": {}
+    },
+    {
+      "screen": "staff-requests",
+      "role": "staff",
+      "width": 1024,
+      "path": "/demo/c/6c9bc15e2b03426e84803c6de9967b05/requests",
+      "status": 200,
+      "image": null,
+      "issues": {}
+    },
+    {
+      "screen": "staff-releases",
+      "role": "staff",
+      "width": 1024,
+      "path": "/demo/c/6c9bc15e2b03426e84803c6de9967b05/releases",
+      "status": 200,
+      "image": null,
+      "issues": {}
+    },
+    {
+      "screen": "owner-home",
+      "role": "owner",
+      "width": 1024,
+      "path": "/portal",
+      "status": 200,
+      "image": null,
+      "issues": {}
+    },
+    {
+      "screen": "owner-upload",
+      "role": "owner",
+      "width": 1024,
+      "path": "/portal/upload",
+      "status": 200,
+      "image": null,
+      "issues": {}
+    },
+    {
+      "screen": "owner-documents",
+      "role": "owner",
+      "width": 1024,
+      "path": "/portal/documents",
+      "status": 200,
+      "image": null,
+      "issues": {}
+    },
+    {
+      "screen": "owner-questions",
+      "role": "owner",
+      "width": 1024,
+      "path": "/portal/questions",
+      "status": 200,
+      "image": null,
+      "issues": {}
+    },
+    {
+      "screen": "owner-reports",
+      "role": "owner",
+      "width": 1024,
+      "path": "/portal/reports",
+      "status": 200,
+      "image": null,
+      "issues": {}
+    },
+    {
+      "screen": "marketplace-search",
+      "role": "public",
+      "width": 768,
+      "path": "/marketplace",
+      "status": 200,
+      "image": null,
+      "issues": {}
+    },
+    {
+      "screen": "marketplace-detail",
+      "role": "public",
+      "width": 768,
+      "path": "/marketplace/dC3pwzmbx-_xs81o4GBWGw",
+      "status": 200,
+      "image": null,
+      "issues": {}
+    },
+    {
+      "screen": "staff-documents",
+      "role": "staff",
+      "width": 768,
+      "path": "/demo/c/6c9bc15e2b03426e84803c6de9967b05",
+      "status": 200,
+      "image": null,
+      "issues": {}
+    },
+    {
+      "screen": "staff-viewer",
+      "role": "staff",
+      "width": 768,
+      "path": "/demo/c/6c9bc15e2b03426e84803c6de9967b05/doc/1",
+      "status": 200,
+      "image": null,
+      "issues": {}
+    },
+    {
+      "screen": "staff-numbers",
+      "role": "staff",
+      "width": 768,
+      "path": "/demo/c/6c9bc15e2b03426e84803c6de9967b05/numbers",
+      "status": 200,
+      "image": null,
+      "issues": {}
+    },
+    {
+      "screen": "staff-requests",
+      "role": "staff",
+      "width": 768,
+      "path": "/demo/c/6c9bc15e2b03426e84803c6de9967b05/requests",
+      "status": 200,
+      "image": null,
+      "issues": {}
+    },
+    {
+      "screen": "staff-releases",
+      "role": "staff",
+      "width": 768,
+      "path": "/demo/c/6c9bc15e2b03426e84803c6de9967b05/releases",
+      "status": 200,
+      "image": null,
+      "issues": {}
+    },
+    {
+      "screen": "owner-home",
+      "role": "owner",
+      "width": 768,
+      "path": "/portal",
+      "status": 200,
+      "image": null,
+      "issues": {}
+    },
+    {
+      "screen": "owner-upload",
+      "role": "owner",
+      "width": 768,
+      "path": "/portal/upload",
+      "status": 200,
+      "image": null,
+      "issues": {}
+    },
+    {
+      "screen": "owner-documents",
+      "role": "owner",
+      "width": 768,
+      "path": "/portal/documents",
+      "status": 200,
+      "image": null,
+      "issues": {}
+    },
+    {
+      "screen": "owner-questions",
+      "role": "owner",
+      "width": 768,
+      "path": "/portal/questions",
+      "status": 200,
+      "image": null,
+      "issues": {}
+    },
+    {
+      "screen": "owner-reports",
+      "role": "owner",
+      "width": 768,
+      "path": "/portal/reports",
+      "status": 200,
+      "image": null,
+      "issues": {}
+    },
+    {
+      "screen": "marketplace-search",
+      "role": "public",
+      "width": 390,
+      "path": "/marketplace",
+      "status": 200,
+      "image": "after-marketplace-search-390.png",
+      "issues": {}
+    },
+    {
+      "screen": "marketplace-detail",
+      "role": "public",
+      "width": 390,
+      "path": "/marketplace/dC3pwzmbx-_xs81o4GBWGw",
+      "status": 200,
+      "image": "after-marketplace-detail-390.png",
+      "issues": {}
+    },
+    {
+      "screen": "staff-documents",
+      "role": "staff",
+      "width": 390,
+      "path": "/demo/c/6c9bc15e2b03426e84803c6de9967b05",
+      "status": 200,
+      "image": "after-staff-documents-390.png",
+      "issues": {}
+    },
+    {
+      "screen": "staff-viewer",
+      "role": "staff",
+      "width": 390,
+      "path": "/demo/c/6c9bc15e2b03426e84803c6de9967b05/doc/1",
+      "status": 200,
+      "image": "after-staff-viewer-390.png",
+      "issues": {}
+    },
+    {
+      "screen": "staff-numbers",
+      "role": "staff",
+      "width": 390,
+      "path": "/demo/c/6c9bc15e2b03426e84803c6de9967b05/numbers",
+      "status": 200,
+      "image": "after-staff-numbers-390.png",
+      "issues": {}
+    },
+    {
+      "screen": "staff-requests",
+      "role": "staff",
+      "width": 390,
+      "path": "/demo/c/6c9bc15e2b03426e84803c6de9967b05/requests",
+      "status": 200,
+      "image": "after-staff-requests-390.png",
+      "issues": {}
+    },
+    {
+      "screen": "staff-releases",
+      "role": "staff",
+      "width": 390,
+      "path": "/demo/c/6c9bc15e2b03426e84803c6de9967b05/releases",
+      "status": 200,
+      "image": "after-staff-releases-390.png",
+      "issues": {}
+    },
+    {
+      "screen": "owner-home",
+      "role": "owner",
+      "width": 390,
+      "path": "/portal",
+      "status": 200,
+      "image": "after-owner-home-390.png",
+      "issues": {}
+    },
+    {
+      "screen": "owner-upload",
+      "role": "owner",
+      "width": 390,
+      "path": "/portal/upload",
+      "status": 200,
+      "image": "after-owner-upload-390.png",
+      "issues": {}
+    },
+    {
+      "screen": "owner-documents",
+      "role": "owner",
+      "width": 390,
+      "path": "/portal/documents",
+      "status": 200,
+      "image": "after-owner-documents-390.png",
+      "issues": {}
+    },
+    {
+      "screen": "owner-questions",
+      "role": "owner",
+      "width": 390,
+      "path": "/portal/questions",
+      "status": 200,
+      "image": "after-owner-questions-390.png",
+      "issues": {}
+    },
+    {
+      "screen": "owner-reports",
+      "role": "owner",
+      "width": 390,
+      "path": "/portal/reports",
+      "status": 200,
+      "image": "after-owner-reports-390.png",
+      "issues": {}
+    },
+    {
+      "screen": "home",
+      "role": "public",
+      "width": 1440,
+      "path": "/",
+      "status": 200,
+      "image": "after-home-1440.png",
+      "issues": {}
+    },
+    {
+      "screen": "home",
+      "role": "public",
+      "width": 1280,
+      "path": "/",
+      "status": 200,
+      "image": null,
+      "issues": {}
+    },
+    {
+      "screen": "home",
+      "role": "public",
+      "width": 1024,
+      "path": "/",
+      "status": 200,
+      "image": null,
+      "issues": {}
+    },
+    {
+      "screen": "home",
+      "role": "public",
+      "width": 768,
+      "path": "/",
+      "status": 200,
+      "image": null,
+      "issues": {}
+    },
+    {
+      "screen": "home",
+      "role": "public",
+      "width": 390,
+      "path": "/",
+      "status": 200,
+      "image": "after-home-390.png",
+      "issues": {}
+    }
+  ],
+  "print_checks": [
+    {
+      "screen": "staff-viewer",
+      "text_visible": true,
+      "characters": 829,
+      "color": "rgb(17, 17, 17)"
+    }
+  ],
+  "followups": [
+    {
+      "at_utc": "2026-11-13T18:27:30+00:00",
+      "scope": "Home only: restored the approved fee qualifier, through a licensed partner",
+      "widths": [
+        1440,
+        1280,
+        1024,
+        768,
+        390
+      ],
+      "screenshots_refreshed": [
+        "after-home-1440.png",
+        "after-home-390.png"
+      ],
+      "views_checked": 5,
+      "issues": [],
+      "browser_test": {
+        "nodeid": "tools/tests/test_browser.py::test_exhibit_a_on_a_fresh_start_and_public_navigation",
+        "result": "1 passed",
+        "seconds": 6.41,
+        "required_browser": true,
+        "channel": "chrome",
+        "runs": 1
+      }
+    }
+  ]
+}

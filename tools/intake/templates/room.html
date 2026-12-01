@@ -11,7 +11,8 @@
   <nav class="nav" id="nav" aria-label="Room navigation">
     <div class="nav-close"><button type="button" class="btn secondary small" id="nav-close" aria-label="Close navigation">{{ icon('x') }} Close</button></div>
     <div class="room-id">
-      <div class="name">{{ c.name }}</div>
+      <div class="workspace-label">Data room</div>
+      <div class="room-title">{{ icon('building') }}<div class="name">{{ c.name }}</div></div>
       <div class="meta">{% if c.is_synthetic %}<span class="synthetic-mark">Practice</span> · {% endif %}{{ a.docs|length if a else 0 }} documents</div>
       <details>
         <summary>Switch room</summary>
@@ -22,7 +23,7 @@
     <ul>
       <li><a href="{{ url_for('overview', cid=c.id) }}" {{ 'aria-current="page"'|safe if active == 'overview' }}><span class="ix" aria-hidden="true"></span><span class="lbl">Overview</span></a></li>
     </ul>
-    <h2 id="nav-index">Index</h2>
+    <h2 id="nav-index">Preparation</h2>
     <ul aria-labelledby="nav-index">
       {% for ep, ix, label in sections %}
       <li><a href="{{ url_for(ep, cid=c.id) }}" {{ 'aria-current="page"'|safe if ep == active and not curfolder }}>
@@ -54,9 +55,10 @@
       {% endfor %}
     </ul>
     <div class="foot">
-      <p>Identifiers are redacted on upload.</p>
-      <p>Owner originals open only after sign-in.</p>
-      <p>Every view is logged and watermarked.</p>
+      <p class="nav-protection">{{ icon('shield') }}Document safeguards</p>
+      <p>Redacted text · named watermarks</p>
+      <p>Original access requires sign-in.</p>
+      <a href="{{ url_for('activity', cid=c.id) }}">View the activity log {{ icon('right') }}</a>
     </div>
   </nav>
   <div class="scrim" id="nav-scrim"></div>

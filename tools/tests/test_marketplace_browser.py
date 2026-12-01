@@ -49,7 +49,7 @@ def test_public_marketplace_search_detail_empty_results_and_keyboard_at_phone_an
         assert "SYNTHETIC" in p.inner_text("main")
         _check(p)
         p.select_option("#industry", "Dental")
-        p.locator('form[role="search"] button[type="submit"]').click()
+        p.get_by_role("button", name="Search", exact=True).click()
         p.wait_for_load_state()
         assert "1 listing" in p.locator('[aria-live="polite"]').inner_text()
         assert "regional landscaping company" not in p.inner_text("main")

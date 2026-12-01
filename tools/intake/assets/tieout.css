@@ -1,7 +1,7 @@
 /* ==========================================================================================
    Tieout design system: one foundation for the public site, staff workspace and client portal.
-   A financial workspace with the clarity of a transaction document: paper surfaces, ink
-   text and one vermilion accent. Each surface adds only its layout (site.css, app.css,
+   An operational workspace: white surfaces, slate text and one blue action color.
+   Each surface adds only its layout (site.css, app.css,
    portal.css) and sets --text-size on <body>. Fonts are self-hosted: docs/image-sources.md.
    ========================================================================================== */
 
@@ -11,49 +11,49 @@
   font-weight: 400 700; font-style: normal; font-display: swap; }
 
 :root {
-  /* graphite */
-  --ink: #242722;            /* headings, table rules, dark surfaces */
-  --ink-2: #343930;
-  --ink-3: #4b5147;
-  --on-ink: #f8f7f2;
-  --on-ink-2: #c5c8bd;
+  /* slate */
+  --ink: #172b4d;            /* headings, table rules, dark surfaces */
+  --ink-2: #243b5a;
+  --ink-3: #42546d;
+  --on-ink: #ffffff;
+  --on-ink-2: #d5deeb;
 
   /* the one accent */
-  --accent: #b53625;
-  --accent-2: #902a1e;       /* hover */
-  --accent-bg: #fff0eb;
-  --accent-line: #e8beb1;
+  --accent: #245cba;
+  --accent-2: #1b478f;       /* hover */
+  --accent-bg: #edf3fe;
+  --accent-line: #c7d8f5;
 
   /* surfaces */
-  --bg: #f4f2ec;
+  --bg: #f5f7fa;
   --surface: #ffffff;
-  --surface-2: #f8f7f2;
-  --border: #d6d8ce;
-  --border-2: #e7e8df;
-  --control-line: #858b7e;
+  --surface-2: #f8fafc;
+  --border: #d9e1eb;
+  --border-2: #e8edf3;
+  --control-line: #7c8a9d;
 
   /* text */
-  --text: #242722;
-  --text-2: #51594d;
-  --text-3: #62695f;
+  --text: #1f2937;
+  --text-2: #475569;
+  --text-3: #5b6b80;
 
   /* meaning */
-  --link: #b53625;
-  --focus: #b53625;
+  --link: #2054a4;
+  --focus: #245cba;
   --ok: #1c6b45;     --ok-bg: #e8f4ee;     --ok-line: #b9dcc9;
   --warn: #84580a;   --warn-bg: #fbf3e2;   --warn-line: #ead8ab;   --warn-dot: #c98a12;
   --bad: #a4262c;    --bad-bg: #fbecec;    --bad-line: #efc4c6;
   --info: #1f4fd8;   --info-bg: #edf1fd;   --info-line: #c3d0f5;
 
   /* type */
-  --head: "Instrument Sans", "Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif;
+  --head: "Inter", "Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif;
   --sans: "Inter", "Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif;
   --mono: ui-monospace, "SF Mono", Consolas, "Liberation Mono", monospace;
   --text-size: 15px;
 
   /* one spacing scale */
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px; --s8: 72px;
-  --radius: 3px;
+  --radius: 4px;
   --control-h: 38px;
   --touch-h: 44px;
 }
@@ -84,7 +84,7 @@ code, kbd, .mono { font-family: var(--mono); font-size: .92em; }
              padding: var(--s2) var(--s3); border: 2px solid var(--focus); border-radius: var(--radius); }
 .skip-link:focus { top: var(--s2); }
 
-/* ---------- the wordmark: two records, offset, tied by one vermilion line ---------- */
+/* ---------- the wordmark: two records, offset, joined by the action color ---------- */
 .tie-brand { display: inline-flex; align-items: center; gap: 9px; color: var(--ink); text-decoration: none; white-space: nowrap; }
 .tie-brand:hover { color: var(--ink); }
 .tie-mark { width: 24px; height: 24px; flex: none; display: block; }
@@ -96,7 +96,7 @@ code, kbd, .mono { font-family: var(--mono); font-size: .92em; }
 svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7;
         stroke-linecap: round; stroke-linejoin: round; vertical-align: -3px; }
 
-/* ---------- buttons: vermilion is the action; everything else is outlined ---------- */
+/* ---------- buttons: blue is the action; secondary controls are outlined ---------- */
 .btn, button { display: inline-flex; align-items: center; justify-content: center; gap: var(--s2);
   min-height: var(--control-h); padding: 0 var(--s4); border-radius: var(--radius); border: 1px solid var(--accent);
   background: var(--accent); color: #fff; font: 600 14px/1.2 var(--sans); text-decoration: none; cursor: pointer;

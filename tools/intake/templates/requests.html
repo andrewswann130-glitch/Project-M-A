@@ -1,11 +1,14 @@
 {% extends "room.html" %}
 {% block title %}Requests · {{ c.name }}{% endblock %}
 {% block room %}
+<p class="section-lead">Keep the working request and its internal reference here. Only the text you explicitly send appears in the owner's portal.</p>
 <div class="box flush">
   <div class="panelhead"><span>Request list</span>
     <span class="muted" style="font-weight:400">{{ a.open_requests }} open · {{ a.requests|length - a.open_requests }} closed · owner sees only what you send</span></div>
-  <table>
-    <tr><th>#</th><th>Request</th><th>Reference (internal)</th><th>Status</th><th style="width:170px"></th></tr>
+  <table class="requests-table">
+    <caption class="sr-only">Requests and owner communication for {{ c.name }}</caption>
+    <thead><tr><th scope="col">#</th><th scope="col">Request</th><th scope="col">Reference (internal)</th><th scope="col">Status</th><th scope="col" style="width:170px"><span class="sr-only">Update status</span></th></tr></thead>
+    <tbody>
     {% for q in a.requests %}
     <tr {% if q.id %}id="q{{ q.id }}"{% endif %}>
       <td class="ixcell">8.{{ loop.index }}</td>
@@ -31,7 +34,7 @@
                 <label><input type="radio" name="visibility" value="client" {{ 'disabled' if not q.sent_at }}><span>Reply to owner</span></label></span>
               <button class="quiet" style="font-size:12px;padding:3px 10px">Post</button></div></form>
         {% endif %}</td>
-      <td class="muted" style="max-width:240px">{{ q.why }}</td>
+      <td class="muted" data-label="Internal reference" style="max-width:240px">{{ q.why }}</td>
       <td style="white-space:nowrap"><span class="st {{ {'open': 'warn', 'sent': 'info', 'received': 'ok', 'closed': ''}[q.status] }}">{{ q.status|capitalize }}</span>
         {% if q.who %}<div class="muted">{{ (q.at or '')[:10] }}</div>{% endif %}</td>
       <td><form method="post" action="{{ url_for('request_status', cid=c.id) }}" class="row" style="gap:4px;flex-wrap:nowrap">
@@ -43,6 +46,7 @@
     {% else %}
     <tr><td colspan="5" class="muted">No open requests.</td></tr>
     {% endfor %}
+    </tbody>
   </table>
   <form method="post" action="{{ url_for('new_request', cid=c.id) }}" class="row" style="padding:10px 14px;border-top:1px solid var(--border-2)">
     <input type="text" name="text" aria-label="New request" placeholder="New request" style="flex:1;min-width:260px">

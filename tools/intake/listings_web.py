@@ -122,8 +122,11 @@ def register(app, conn, cfg, helpers):
                      **{f"{m}_max": args.get(f"{m}_max", "")[:20] for m in L.METRICS})
         results = L.search(conn, q=shown["q"], industry=shown["industry"], region=shown["region"],
                            minimums=mins, maximums=maxs, sort=sort)
-        return render_template("marketplace.html", results=results, f=shown, notes=notes, facets=L.facets(conn),
-                               sorts=L.SORTS, capped=len(results) >= L.MAX_RESULTS, metrics=L.METRIC_LABELS)
+        facets = L.facets(conn)
+        return render_template("marketplace.html", results=results, f=shown, notes=notes, facets=facets,
+                               sorts=L.SORTS, capped=len(results) >= L.MAX_RESULTS, metrics=L.METRIC_LABELS,
+                               has_published=bool(results or facets["industry"] or facets["region"]),
+                               results_url=url_for("marketplace", **shown))
 
     @app.get("/marketplace/<pid>")
     @access("public")
@@ -135,7 +138,14 @@ def register(app, conn, cfg, helpers):
             if not miss_limit.allow(auth.client_ip()):
                 return too_many()
             abort(404)
-        return render_template("marketplace_listing.html", item=item, metrics=L.METRIC_LABELS)
+        # Only known search fields can become a return link. In particular, request arguments
+        # such as _external or a caller-provided URL must never influence its destination.
+        keys = ("q", "industry", "region", "sort", "revenue_min", "revenue_max", "sde_min", "sde_max")
+        back_filters = {key: request.args[key][:80] for key in keys if request.args.get(key)}
+        if "sort" in back_filters and back_filters["sort"] not in L.SORTS:
+            back_filters["sort"] = "newest"
+        return render_template("marketplace_listing.html", item=item, metrics=L.METRIC_LABELS,
+                               results_url=url_for("marketplace", **back_filters))
 
     # ------------------------------------------------------------ staff
     def listing_or_404(pid):

@@ -20,6 +20,16 @@
   {% if (not fq or fq|lower in d.original_name|lower) and (not fst or fst == st) %}{% set ns.shown = ns.shown + 1 %}{% endif %}
 {% endfor %}{% endfor %}
 
+<section class="document-workspace" id="document-workspace" aria-label="Document index">
+<div class="workspace-tabs">
+  <span class="workspace-tab current">Document index</span>
+  <a class="workspace-tab" href="{{ url_for('client_page', cid=c.id, checklist=1) }}#required">Required documents</a>
+  <a class="workspace-tab" href="{{ url_for('activity', cid=c.id) }}">Activity log</a>
+</div>
+<div class="index-meta">
+  <span>{{ ns.total }} document{{ '' if ns.total == 1 else 's' }}{% if curf %} in this folder{% else %} in this room{% endif %}</span>
+  <span>Grouped by classification · select a file to read its redacted text</span>
+</div>
 {% if uploads_on %}
 <form id="up" method="post" enctype="multipart/form-data" action="{{ url_for('upload', cid=c.id) }}" style="margin-bottom:var(--s3)">
   <label class="drop" id="drop" for="files">
@@ -35,7 +45,7 @@
 
 {% if docs %}
 {% set have = a['items']|selectattr('have')|list|length %}
-<form class="toolbar" id="register-tools" method="get" role="search" aria-label="Filter documents">
+  <form class="toolbar" id="register-tools" method="get" role="search" aria-label="Filter documents">
   {% if folder %}<input type="hidden" name="folder" value="{{ folder }}">{% endif %}
   <span class="search">{{ icon('search') }}<label class="sr-only" for="dq">Filter by document name</label>
     <input type="search" id="dq" name="q" value="{{ fq }}" placeholder="Filter by name" autocomplete="off"></span>
@@ -80,7 +90,7 @@
       <tr class="doc {{ 'flag' if st == 'review' }}" data-ix="{{ fx }}.{{ '%03d'|format(loop.index) }}" data-name="{{ d.original_name|lower }}" data-type="{{ doc_types[d.doc_type]|lower }}"
           data-period="{{ (d.months|first) or (d.years|first) or '' }}" data-status="{{ st }}" data-added="{{ d.uploaded_at }}" {{ 'hidden' if not match }}>
         <td class="ixcell">{{ fx }}.{{ loop.index }}</td>
-        <td class="doccell">{{ d.original_name|ft }}<a class="docname" href="{{ url_for('doc_page', cid=c.id, doc_id=d.id) }}">{{ d.original_name }}</a>
+        <td class="doccell">{{ d.original_name|ft }}<a class="docname" href="{{ url_for('doc_page', cid=c.id, doc_id=d.id, index=folder or 'all', q=fq or None, status=fst or None) }}">{{ d.original_name }}</a>
           {% if d.redactions %}<span class="hidden-note">{{ d.redactions|hidden }} hidden</span>{% endif %}</td>
         <td class="doctype opt">{{ doc_types[d.doc_type] }}</td>
         <td class="period {{ 'unknown' if d|period == '-' }}">{{ d|period if d|period != '-' else 'Not identified' }}</td>
@@ -102,6 +112,8 @@
     <a href="{{ url_for('client_page', cid=c.id, folder=folder) if folder else url_for('client_page', cid=c.id) }}" data-reset>Reset filters</a></div>
 </div>
 
+<div class="index-foot">Files stay in this room. Original downloads are available only where the original has been retained.</div>
+
 {% if not folder %}
 <details class="panel" id="required" style="margin-top:var(--s4)" {{ 'open' if request.args.get('checklist') }}>
   <summary><strong>Required documents</strong> · {{ have }} of {{ a['items']|length }} received{% if a.n_missing %} · <span class="bad">{{ a.n_missing }} outstanding</span>{% endif %}</summary>
@@ -122,6 +134,7 @@
 <div class="panel empty"><strong>This room has no documents yet.</strong>
   {% if uploads_on %}Drop the owner's files above, or invite the owner from the <a href="{{ url_for('client_admin', cid=c.id) }}">Client portal</a> page.{% else %}Documents appear here once the owner uploads them. <a href="{{ url_for('client_admin', cid=c.id) }}">Invite the owner from the Client portal page.</a>{% endif %}</div>
 {% endif %}
+</section>
 
 {% if uploads_on %}<script>
   (() => {

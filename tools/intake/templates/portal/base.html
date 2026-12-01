@@ -13,13 +13,15 @@
 <a class="skip-link" href="#main">Skip to content</a>
 <header class="bar"><div class="in">
   <a class="tie-brand" href="{{ url_for('portal_home') }}" aria-label="Your Tieout portal home">{% include "_brand.html" %}</a>
-  <div class="biz">{{ room.name }}<small>Your private Tieout portal</small></div>
+  <div class="biz">{{ room.name }}<small>Your private client workspace</small></div>
   {% if not viewing_as %}<a class="btn small quiet" href="{{ url_for('account') }}">Account</a><a class="btn small quiet" href="{{ url_for('help_page') }}">Help</a><form method="post" action="{{ url_for('logout') }}"><button class="small">Sign out</button></form>{% endif %}
 </div></header>
 {% if demo_mode or room.synthetic %}<div class="demo" role="note">Demo: synthetic company and data.</div>{% endif %}
 {% if viewing_as %}<div class="viewas" role="note">You're seeing exactly what the owner sees. Buttons are switched off while you look.
   <form method="post" action="{{ url_for('exit_view_as') }}"><button>Back to the data room</button></form></div>{% endif %}
+<div class="portal-shell">
 <nav class="tabs" aria-label="Portal sections"><div class="in">
+  <p class="portal-nav-title">Your workspace</p>
   {% for ep, key, label in (('portal_home', ('home',), 'Home'), ('portal_documents', ('documents', 'upload'), 'Documents'),
                             ('portal_templates', ('templates', 'template'), 'Templates'),
                             ('portal_questions', ('questions', 'question'), 'Questions'), ('portal_about', ('about',), 'About your business'),
@@ -29,12 +31,15 @@
   {% endfor %}
   {% if owner_has_listing or active == 'marketplace' %}<a href="{{ url_for('portal_marketplace') }}" {{ 'aria-current="page"'|safe if active == 'marketplace' }}>Marketplace listing</a>{% endif %}
 </div></nav>
+<div class="portal-content">
 <main class="portal-main" id="main">
   {% for m in get_flashed_messages() %}<div class="flash" role="status">{{ m }}</div>{% endfor %}
   {% block body %}{% endblock %}
 </main>
 <footer class="portal-foot">Questions? {{ contact.name }}{% if contact.email %} · <a href="mailto:{{ contact.email }}">{{ contact.email }}</a>{% endif %}{% if contact.phone %} · {{ contact.phone }}{% endif %}.
   Only you and the Tieout team can see this portal.</footer>
+</div>
+</div>
 {% if viewing_as %}<script>document.querySelectorAll('main form button, main form input[type=submit]').forEach(b => { b.disabled = true; b.title = 'Switched off while viewing as the client'; });</script>{% endif %}
 </body>
 </html>
