@@ -46,7 +46,10 @@
     {% endfor %}
   </ul>
   {% else %}
-  <div class="mkt-empty"><span class="eyebrow">The listing index</span><p><strong>No listings match.</strong></p><p>Try fewer filters. Listings appear only after the seller and Tieout have both approved them.</p></div>
+  {% set filtered = f.items() | rejectattr(0, 'equalto', 'sort') | selectattr(1) | list %}
+  <div class="mkt-empty"><span class="eyebrow">The listing index</span>
+    {% if filtered %}<p><strong>No listings match.</strong></p><p>Try fewer filters. Listings appear only after the seller and Tieout have both approved them.</p>
+    {% else %}<p><strong>No listings yet.</strong></p><p>Listings appear only after the seller and Tieout have both approved them.</p>{% endif %}</div>
   {% endif %}
 </div>
 {% endblock %}
