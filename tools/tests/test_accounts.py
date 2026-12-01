@@ -658,6 +658,20 @@ def test_a_new_room_needs_a_name_and_a_server_open_for_real_records(tmp_path, mo
     world.conn.close()
 
 
+def test_a_refused_approval_never_leaves_a_room_behind(tmp_path, monkeypatch):
+    """Review finding 2026-12-01: an unverified applicant got a new room on every attempt and stayed pending."""
+    world = World(tmp_path)
+    monkeypatch.setattr(config, "real_uploads_open", lambda cfg: True)
+    world.register("late@example.test")                       # registered, email not confirmed
+    u = portal_db.user_by_email(world.conn, "late@example.test")
+    staff = world.login("staff@example.test")
+    before = len(store.clients(world.conn))
+    for _ in range(2):
+        world.post(staff, f"/ops/accounts/{u['id']}/approve", {"room": "new", "business": "Acme Plumbing LLC"})
+    assert len(store.clients(world.conn)) == before and portal_db.user_by_id(world.conn, u["id"])["role"] == "pending"
+    world.conn.close()
+
+
 def test_an_owner_cannot_create_a_room_through_approval(w):
     u = w.verified_pending()
     owner = w.login("owner.b@example.test")

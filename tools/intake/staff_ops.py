@@ -98,8 +98,12 @@ def register(app, conn, cfg, leads):
         """Create the client's own room as part of approving them, under the same rules as creating one from the
         data rooms page. Returns the room, or None (with a message) when this server may not hold it."""
         u = portal_db.user_by_id(conn, uid)
-        if not u or u["role"] != "pending":
+        # Check everything approval will check before making anything, so a refusal never leaves an empty room behind.
+        if not u or u["role"] != "pending" or not u["active"]:
             flash("That account isn't waiting for approval.")
+            return None
+        if not u["email_verified_at"]:
+            flash(f"{u['name']} hasn't confirmed their email yet, so they can't be approved.")
             return None
         if not business:
             flash(f"Type the business name for {u['name']}'s new room.")
