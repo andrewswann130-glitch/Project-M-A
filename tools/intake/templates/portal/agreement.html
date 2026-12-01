@@ -1,0 +1,34 @@
+{% extends "portal/base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block body %}
+<div class="owner-page-head"><div><p class="owner-context">Before you send records</p>
+  <h1>{{ title }}</h1>
+  <p class="lead">{% if synthetic %}This is a practice room, so no agreement is needed here.
+    {% elif needed %}Please read it, then sign at the bottom by typing your name.
+    {% else %}Signed on {{ signed_on }}{% if signer %} by {{ signer }}{% endif %}.{% endif %}</p></div></div>
+
+<div class="card">
+  {% for heading, para in clauses %}
+  {% if heading %}<h2 style="font-size:16px;margin:{{ '0' if loop.first else '18px' }} 0 6px">{{ heading }}</h2>{% endif %}
+  <p style="margin:0">{{ para }}</p>
+  {% endfor %}
+  <p class="muted" style="margin:18px 0 0">Version {{ version }}</p>
+</div>
+
+{% if needed and not synthetic %}
+  {% if viewing_as %}
+  <div class="card"><p style="margin:0">You're viewing as the client. Only the business owner can sign.</p></div>
+  {% else %}
+  <form method="post" action="{{ url_for('portal_agreement_sign') }}" class="card">
+    <label for="signature" style="margin-top:0">Type your full name to sign</label>
+    <input type="text" id="signature" name="signature" maxlength="120" required autocomplete="name" value="">
+    <label class="check" style="margin-top:12px"><input type="checkbox" name="agree" value="1" required>
+      <span>I have read this agreement, I agree to it, and I'm authorized to sign for the business.</span></label>
+    <p style="margin:16px 0 0"><button type="submit">I agree and sign</button></p>
+    <p class="muted" style="margin:10px 0 0">Questions first? <a href="mailto:{{ contact.email }}">{{ contact.email }}</a></p>
+  </form>
+  {% endif %}
+{% else %}
+<p><a class="btn" href="{{ url_for('portal_upload') }}">Send documents</a></p>
+{% endif %}
+{% endblock %}
