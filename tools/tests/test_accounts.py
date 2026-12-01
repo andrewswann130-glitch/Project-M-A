@@ -194,11 +194,17 @@ def test_registration_is_closed_when_the_server_is_not_open(tmp_path):
     world = World(tmp_path, accounts_enabled=False)
     assert "aren't open" in world.client().get("/register").get_data(as_text=True)
     assert world.register().status_code == 403
+    assert 'href="/register"' not in world.client().get("/login").get_data(as_text=True)   # no create-account button either
     assert not portal_db.user_by_email(world.conn, "new@example.test")
     world.conn.close()
 
 
 # ---------------------------------------------------------------- tokens: every way one can be bad
+
+def test_the_sign_in_page_offers_a_create_account_button_when_open(w):
+    page = w.client().get("/login").get_data(as_text=True)
+    assert 'class="btn secondary" href="/register"' in page and "Create an account" in page
+
 
 def test_opening_a_verify_link_changes_nothing_and_posting_it_works_once(w):
     w.register()

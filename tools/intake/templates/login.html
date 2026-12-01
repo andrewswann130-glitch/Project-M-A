@@ -29,8 +29,14 @@
     <div style="margin-top:var(--s5)"><button type="submit" style="width:100%">Sign in</button></div>
   </form>
   {% if accounts_open %}
-  <p class="note" style="margin-top:var(--s4)"><a href="{{ url_for('forgot_password') }}">Forgot your password?</a> ·
-    New here? <a href="{{ url_for('register_account') }}">Create an account</a></p>
+  <p class="note" style="margin-top:var(--s4)"><a href="{{ url_for('forgot_password') }}">Forgot your password?</a></p>
+  {% if not (me and me.is_authenticated) %}
+  <div class="panel" style="margin-top:var(--s4)">
+    <h2>New to Tieout?</h2>
+    <p class="note">Create an account to open your client portal and send us your records.</p>
+    <a class="btn secondary" href="{{ url_for('register_account') }}" style="width:100%;margin-top:var(--s3)">Create an account</a>
+  </div>
+  {% endif %}
   {% else %}
   <p class="note" style="margin-top:var(--s4)">Business owners: use the invitation link from your Tieout contact the first time.
     Forgot your password later? Ask your Tieout contact for help; this site isn't sending email right now.</p>
