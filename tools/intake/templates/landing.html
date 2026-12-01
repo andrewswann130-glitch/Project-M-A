@@ -84,6 +84,33 @@
 </section>
 {% endif %}
 
+{# For the people who send us clients. Triggers grounded in the exhibit above and the sample report. #}
+<section class="sec brokers" id="brokers" aria-labelledby="brk-h">
+  <div class="wrap">
+    <h2 id="brk-h">When to send us a client</h2>
+    <p class="lede">If you're a broker or CPA with a seller whose books will slow the deal down, we get the records
+      straight before a buyer's lender does, so the listing holds up in diligence. We prepare records only — we
+      don't find buyers, negotiate, or take a share of your fee.</p>
+    <ol class="triggers" aria-label="Reasons to refer a client">
+      <li><h3>Two “final” statements that don't agree</h3><p>The owner hands you more than one year-end P&amp;L and the
+        revenue doesn't match{% if bad %}, like the {{ '${:,.0f}'.format(bad.diff|abs) }} gap in the example above{% endif %}.
+        A buyer will question every number after it.</p></li>
+      <li><h3>Add-backs with nothing behind them</h3><p>The owner adjusts earnings for personal or one-off costs but
+        can't show the receipt. We count an add-back only when a document supports it.</p></li>
+      <li><h3>Records a lender will ask for are missing</h3><p>A tax return, a few months of bank statements, or a debt
+        schedule isn't there yet. We list what's missing and chase it through the owner's portal.</p></li>
+    </ol>
+    <dl class="referral-steps">
+      <div><dt>What we need from you</dt><dd>An introduction to the owner. We sign an NDA with them and request the records directly.</dd></div>
+      <div><dt>Who does the work</dt><dd>Tieout. The owner's CPA, attorney and broker stay their advisers; we don't replace anyone.</dd></div>
+      <div><dt>What the owner gets back</dt><dd>A Sell-Ready package: the tie-out, documented add-backs, an issues list and a blind buyer summary, theirs to share.</dd></div>
+      <div><dt>After the first call</dt><dd>A short scope and fee, quoted before any work starts. Nothing is published and no records move until the owner agrees.</dd></div>
+    </dl>
+    <p class="brk-cta"><a class="btn" href="{{ url_for('landing') }}?role=broker#request">Refer a client</a>
+      <a class="btn secondary" href="{{ url_for('sample_report') }}">See a sample report</a></p>
+  </div>
+</section>
+
 <section class="sec" id="deliverables" aria-labelledby="del-h">
   <div class="wrap receive">
     <div><h2 id="del-h">What you receive</h2>
