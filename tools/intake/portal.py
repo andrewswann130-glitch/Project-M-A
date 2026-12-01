@@ -494,7 +494,8 @@ def register(app, conn, cfg):
         if not owner_templates.get(kind):
             abort(404)
         d = portal_db.template_draft(conn, room()["id"], kind)
-        return owner_templates.for_draft(kind, d["data"] if d else None)
+        sent_unchanged = bool(d and d["sent_at"] and d["sent_at"] >= d["updated_at"])
+        return owner_templates.for_draft(kind, d["data"] if d else None, sent_unchanged=sent_unchanged)
 
     def template_item(c, t):
         """The checklist item this template fills, if the room's checklist still has one."""

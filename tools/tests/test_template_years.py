@@ -52,3 +52,21 @@ def test_payroll_keeps_the_year_its_amounts_were_for():
 
 def test_the_years_marker_is_not_counted_as_a_row():
     assert ot.row_count(_typed_in_2026()) == 1
+
+
+def test_an_older_draft_with_a_blank_latest_year_keeps_todays_columns():
+    """Review finding 2026-12-01: 2023 and 2024 filled, 2025 blank, in Dec 2026, reopened as 2022-2024."""
+    legacy = {"customers": [{"customer": "A", "rev_2023": "1", "rev_2024": "2"}]}
+    assert ot.for_draft("customer_revenue", legacy, DEC_2026).years == (2023, 2024, 2025)
+
+
+def test_an_older_draft_with_a_year_before_todays_window_keeps_that_year_visible():
+    legacy = {"customers": [{"customer": "A", "rev_2023": "1"}]}
+    assert ot.for_draft("customer_revenue", legacy, JAN_2027).years == (2023, 2024, 2025)
+
+
+def test_once_sent_the_columns_follow_the_calendar_again():
+    """Review finding 2026-12-01: a sent draft kept its years forever, so 2026 could never be entered."""
+    saved = _typed_in_2026()
+    assert ot.for_draft("customer_revenue", saved, JAN_2027, sent_unchanged=True).years == (2024, 2025, 2026)
+    assert ot.for_draft("customer_revenue", saved, JAN_2027, sent_unchanged=False).years == (2023, 2024, 2025)

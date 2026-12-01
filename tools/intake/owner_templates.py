@@ -299,22 +299,31 @@ YEARS_KEY = "_years"   # stored beside a draft's rows: the year columns it was s
 
 
 def draft_years(t: Template, data: dict | None) -> tuple[int, ...] | None:
-    """The years a saved draft was typed against, so rows keep their year after the calendar moves on.
-    Drafts saved before this was recorded fall back to the revenue columns that hold values. None for an empty draft."""
-    if not data or not row_count(data):
+    """The years a saved draft was typed against, so rows keep their year after the calendar moves on. None when the
+    current columns already hold everything (including an empty draft).
+
+    Drafts saved before the years were recorded are judged by their revenue columns: only a value in a year older than
+    today's first column means the draft belongs to an earlier window, which then ends as late as it can while still
+    showing that oldest value."""
+    if not data or not row_count(data) or not t.years:
         return None
     if data.get(YEARS_KEY):
-        return tuple(int(y) for y in data[YEARS_KEY])
+        years = tuple(int(y) for y in data[YEARS_KEY])
+        return years if max(years) != max(t.years) else None
     found = sorted({int(k[4:]) for rows in data.values() if isinstance(rows, list) for r in rows if isinstance(r, dict)
                     for k, v in r.items() if re.fullmatch(r"rev_20\d{2}", k) and str(v or "").strip()})
-    return tuple(found) if found else None
+    if not found or found[0] >= t.years[0]:
+        return None
+    end = min(t.years[-1], found[0] + len(t.years) - 1)
+    return tuple(range(end - len(t.years) + 1, end + 1))
 
 
-def for_draft(key: str, data: dict | None, today: date | None = None) -> Template | None:
-    """The template as this draft was started: its year columns stay put until the draft is sent and cleared."""
+def for_draft(key: str, data: dict | None, today: date | None = None, sent_unchanged: bool = False) -> Template | None:
+    """The template as this draft was started: its year columns stay put until the draft is sent. Once what's on the
+    page has been sent (the sent document keeps every year), the columns follow the calendar again."""
     t = get(key, today)
-    years = draft_years(t, data) if t else None
-    if t and years and t.years and max(years) != max(t.years):
+    years = None if (not t or sent_unchanged) else draft_years(t, data)
+    if years:
         t = get(key, date(max(years) + 1, 1, 1))
     return t
 
