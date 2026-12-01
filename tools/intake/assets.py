@@ -27,6 +27,13 @@ ASSETS = {
     "app.js": ("app.js", "text/javascript; charset=utf-8"),      # staff shell, index, viewer
     "inter-latin.woff2": ("inter-latin.woff2", "font/woff2"),                       # body type (docs/image-sources.md)
     "instrument-sans-latin.woff2": ("instrument-sans-latin.woff2", "font/woff2"),   # headlines
+    "images/hero-tax-review.jpg": ("images/hero-tax-review.jpg", "image/jpeg"),
+    "images/landing-storefront.jpg": ("images/landing-storefront.jpg", "image/jpeg"),
+    "images/landing-handshake.jpg": ("images/landing-handshake.jpg", "image/jpeg"),
+    "images/demo-tax-docs.jpg": ("images/demo-tax-docs.jpg", "image/jpeg"),
+    "images/demo-shop-owner.jpg": ("images/demo-shop-owner.jpg", "image/jpeg"),
+    "images/marketplace-cafe.jpg": ("images/marketplace-cafe.jpg", "image/jpeg"),
+    "images/marketplace-night-shop.jpg": ("images/marketplace-night-shop.jpg", "image/jpeg"),
 }
 
 
@@ -47,7 +54,7 @@ def register(app):
             cache["files"] = _load()
         return cache["files"]
 
-    @app.get("/assets/<name>")
+    @app.get("/assets/<path:name>")
     @access("public")
     def asset(name):
         f = files().get(name)

@@ -841,10 +841,14 @@ def test_34_asset_route_serves_only_the_allow_list():
     r = web.get("/assets/app.css")
     check("34a. the stylesheet is served with a CSS type and nosniff",
           r.status_code == 200 and r.mimetype == "text/css" and r.headers.get("X-Content-Type-Options") == "nosniff")
+    image = web.get("/assets/images/hero-tax-review.jpg")
+    check("34b. explicitly allow-listed local images are served with an image type",
+          image.status_code == 200 and image.mimetype == "image/jpeg"
+          and image.headers.get("X-Content-Type-Options") == "nosniff")
     probes = ["/assets/intake.db", "/assets/../intake.db", "/assets/%2e%2e/intake.db", "/assets/..%2fintake.db",
               "/assets/web.py", "/assets/assets.py", "/assets/.env", "/assets/uploads", "/assets/APP.CSS", "/assets/"]
     leaked = [p for p in probes if web.get(p).status_code == 200]
-    check("34b. databases, code, config, uploads and unknown names are not served", not leaked, f"{leaked}")
+    check("34c. databases, code, config, uploads and unknown names are not served", not leaked, f"{leaked}")
 
 
 def test_35_viewer_copy_note_and_neighbours_are_honest():
