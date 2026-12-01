@@ -40,7 +40,7 @@ body.site > main { flex: 1 0 auto; }
 .hero .lede { font-size: 18px; line-height: 1.55; max-width: 32em; margin: 22px 0 0; }
 .hero-media { position: relative; margin: 0; }
 .hero-media img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3.4; object-fit: cover; border-radius: var(--radius-media); }
-.tie-figure { position: absolute; left: -40px; bottom: -32px; width: min(330px, 78%); background: var(--surface); border-radius: var(--radius-panel);
+.tie-figure { position: absolute; left: -40px; bottom: -32px; width: min(360px, 82%); background: var(--surface); border-radius: var(--radius-panel);
   box-shadow: var(--lift); padding: 18px 20px 16px; }
 .tf-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0 0 10px; font-size: 13px; font-weight: 600; color: var(--text); }
 .tie-figure dl { margin: 0; }
