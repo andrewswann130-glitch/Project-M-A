@@ -35,6 +35,8 @@
             {%- if ep == 'issues' and a.issues %}{% set hi = a.issues|selectattr('severity', 'equalto', 'high')|list|length %}<span class="n {{ 'alert' if hi }}" title="{{ hi }} high-priority of {{ a.issues|length }}">{{ a.issues|length }}</span>{% endif %}
           {%- endif %}</a>
         {% if ep == 'client_page' %}
+        <details class="document-menu" open>
+          <summary style="cursor:pointer;padding:6px 12px">Document folders</summary>
         <ul class="folders" aria-label="Document folders">
           {% for fx, fname, types in folders %}
             {% set n = a.docs|selectattr('doc_type', 'in', types)|list|length if a else 0 %}
@@ -42,6 +44,7 @@
               <span class="ix">{{ fx }}</span><span class="lbl">{{ fname }}</span><span class="n">{{ n }}</span></a></li>
           {% endfor %}
         </ul>
+        </details>
         {% endif %}
       </li>
       {% endfor %}
