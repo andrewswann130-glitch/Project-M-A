@@ -473,6 +473,40 @@ def test_owner_upload_refuses_bad_files_and_reports_duplicates(new_page, site, t
     assert "didn't add it again" in seen[2]
 
 
+def test_owner_can_send_a_folder_with_subfolders_and_see_skipped_files(new_page, site, tmp_path):
+    p = _owner(new_page, site)
+    folder = tmp_path / "SYNTHETIC owner documents"
+    nested = folder / "Bank"
+    nested.mkdir(parents=True)
+    (folder / "SYNTHETIC Folder P&L 2024.csv").write_text("Month,Revenue\nJan,733\n")
+    (nested / "SYNTHETIC Folder Bank 2024.csv").write_text("Month,Deposits\nJan,734\n")
+    (nested / "desktop.ini").write_text("unsupported")
+    p.goto(site["base"] + "/portal/upload")
+    for width in (1440, 390):
+        p.set_viewport_size({"width": width, "height": 844})
+        assert p.locator("#folder").is_visible()
+        p.locator("#folder").focus()
+        assert p.evaluate("document.activeElement.id") == "folder"
+        assert p.evaluate(OVERFLOW) == 0
+    p.set_input_files("#folder", str(folder))
+    assert "2 ready to send" in p.locator("#folder-status").inner_text()
+    p.click("#go")
+    p.wait_for_function("document.querySelector('#folder-status').textContent.includes('2 received')")
+    assert "1 skipped" in p.locator("#folder-status").inner_text()
+    p.locator("#folder-skipped summary").click()
+    assert "desktop.ini" in p.locator("#folder-problems").inner_text()
+    if SCREENS:
+        folder_artifacts = ARTIFACTS / "folder-upload"
+        folder_artifacts.mkdir(parents=True, exist_ok=True)
+        for width in (390, 1440):
+            p.set_viewport_size({"width": width, "height": 844})
+            p.screenshot(path=str(folder_artifacts / f"folder-upload-{width}.png"), full_page=True)
+    p.click("#folder-documents")
+    p.wait_for_url("**/portal/documents")
+    assert "SYNTHETIC Folder P&L 2024.csv" in p.inner_text("main")
+    assert "SYNTHETIC Folder Bank 2024.csv" in p.inner_text("main")
+
+
 def test_questionnaire_autosave_is_honest_including_a_failed_save(new_page, site):
     p = _owner(new_page, site)
     p.goto(site["base"] + "/portal/about")
