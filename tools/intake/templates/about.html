@@ -39,5 +39,14 @@
   <p style="margin:12px 0 0"><button>Save</button>
     {% if e.updated_by %}<span class="muted">&nbsp;Updated {{ e.updated_at[:10] }} by {{ e.updated_by }}</span>{% endif %}</p>
 </form>
+{% if c.is_synthetic %}
+<form method="post" class="box">
+  <input type="hidden" name="form" value="rename">
+  <h2>Practice room name</h2>
+  <label class="f" for="room-name">Room name including SYNTHETIC</label>
+  <input id="room-name" name="name" value="{{ c.name }}" required maxlength="160">
+  <button>Rename room</button>
+</form>
+{% endif %}
 </div>
 {% endblock %}
