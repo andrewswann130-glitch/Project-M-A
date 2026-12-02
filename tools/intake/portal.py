@@ -204,7 +204,7 @@ def register(app, conn, cfg):
         path = uploads.store_bytes(cfg.data_dir, c["uid"], _uuid.uuid4().hex, data)
         doc_id, unread = None, None
         try:
-            doc_id = pipeline.process(conn, c["id"], name, data, who(), use_ai=False)
+            doc_id = pipeline.process(conn, c["id"], name, data, who(), use_ai=True)
         except Exception as exc:  # noqa: BLE001  the original is safe; a file we can't read must not lose the upload
             conn.rollback()
             unread = type(exc).__name__
@@ -425,7 +425,7 @@ def register(app, conn, cfg):
                 return redirect(url_for("portal_question", rid=rid))
             import uuid as _uuid
             path = uploads.store_bytes(cfg.data_dir, c["uid"], _uuid.uuid4().hex, data)
-            doc_id = pipeline.process(conn, c["id"], name, data, who(), use_ai=False)
+            doc_id = pipeline.process(conn, c["id"], name, data, who(), use_ai=True)
             fid = portal_db.add_file(conn, client_id=c["id"], original_name=name, stored_path=path,
                                      sha256=uploads.sha256(data), bytes=len(data), mime=mime, document_id=doc_id,
                                      uploaded_by=who())
@@ -505,7 +505,7 @@ def register(app, conn, cfg):
             if not nda_problem(c):
                 import uuid as _uuid
                 path = uploads.store_bytes(cfg.data_dir, c["uid"], _uuid.uuid4().hex, data)
-                doc_id = evidence_doc = pipeline.process(conn, c["id"], name, data, who(), use_ai=False)
+                doc_id = evidence_doc = pipeline.process(conn, c["id"], name, data, who(), use_ai=True)
                 portal_db.add_file(conn, client_id=c["id"], year=year, original_name=name, stored_path=path,
                                    sha256=uploads.sha256(data), bytes=len(data), mime=mime, document_id=doc_id,
                                    uploaded_by=who())
