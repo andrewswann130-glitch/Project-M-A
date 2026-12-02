@@ -26,6 +26,10 @@ Course requirements live in `reference/` and in the project doc `claude/bus3221-
 5. Tests live in `tools/tests/` and must run with `python3 -m pytest tools/tests -q` (or
    `python3 tools/tests/test_importer.py` with no pytest installed).
 6. When you change the evidence schema, migrate `evidence/evidence.db` and bump `SCHEMA_VERSION`.
+7. **Every UI change must follow `design.md`** — its colors and their roles, the Inter type scale,
+   the 8px spacing grid, radii, shadows, component specs, imagery rules and do's/don'ts. Do not
+   introduce a color, font, radius or shadow that isn't in `design.md`; change `design.md` first.
+   This applies to the Jinja templates/CSS in `tools/intake/` and to the React `frontend/` alike.
 
 ## Shared engineering and release policy
 
