@@ -1,0 +1,319 @@
+"""Hybrid model router: the agent loop that drives the tie-out tool layer.
+
+The design decided for the engine is a hybrid: a cheap open-weight model runs the
+routine agentic steps (gather the tie-out, earnings, issues by calling tools), and
+a stronger model (Claude) writes the final synthesis and verifies it. This module
+is that loop. The deterministic tools (agent_tools) do all the arithmetic; the
+models only decide what to look at and how to say it.
+
+House rules this follows (CLAUDE.md / AGENTS.md):
+  * No live model call without configured, authorized credentials. The loop takes
+    injected ``ModelClient`` objects; ``from_env()`` builds real ones only when keys
+    are present, and tests use a ``ScriptedModel`` with no network.
+  * Every step is recorded. ``RunResult.to_dict()`` is a visible workflow history:
+    which model ran, which tools it called, and exactly what each returned.
+  * No fabricated numbers. The models never compute; they call tools, and the tool
+    results (each figure already carrying its source) are what the synthesis rests
+    on. The strong-model system prompt forbids inventing figures.
+  * Baseline vs hybrid is a config, not a rewrite: pass ``strong_model=None`` (or the
+    same client for both) to get an all-one-model baseline to compare the hybrid
+    against, which is exactly what the frontier-experiment rubric asks for.
+
+NOTE: ``ScriptedModel`` and ``AgentRouter`` are exercised offline by the tests. The
+live adapters (``AnthropicModel``, ``OpenAICompatibleModel``) are NOT exercised in
+CI - they need a credentialed smoke test before anyone trusts the live path.
+"""
+from __future__ import annotations
+
+import json
+import os
+from dataclasses import dataclass, field
+from typing import Protocol
+
+from . import agent_tools
+from .agent_tools import Session
+
+
+# --------------------------------------------------------------------------- #
+# Neutral conversation types. Each ModelClient translates these to/from its own
+# wire format, so the loop itself is provider-neutral.
+# --------------------------------------------------------------------------- #
+
+@dataclass
+class ToolCall:
+    id: str
+    name: str
+    arguments: dict = field(default_factory=dict)
+
+
+@dataclass
+class ModelResponse:
+    """What a model returned: free text, tool calls, or both."""
+    text: str | None = None
+    tool_calls: list[ToolCall] = field(default_factory=list)
+
+
+class ModelClient(Protocol):
+    def complete(self, system: str, messages: list[dict], tools: list[dict]) -> ModelResponse:
+        """messages are neutral dicts (see _user/_assistant/_tool_result below).
+        tools are JSON-schema specs in the flavor this client expects."""
+        ...
+
+
+def _user(text: str) -> dict:
+    return {"role": "user", "text": text}
+
+
+def _assistant(resp: ModelResponse) -> dict:
+    return {"role": "assistant", "text": resp.text, "tool_calls": resp.tool_calls}
+
+
+def _tool_result(call: ToolCall, result: dict) -> dict:
+    return {"role": "tool", "tool_call_id": call.id, "name": call.name,
+            "content": json.dumps(result)}
+
+
+# --------------------------------------------------------------------------- #
+# Transcript / result
+# --------------------------------------------------------------------------- #
+
+@dataclass
+class Step:
+    model: str                      # "routine" | "strong"
+    text: str | None
+    tool_calls: list[dict] = field(default_factory=list)   # [{name, arguments}]
+    tool_results: list[dict] = field(default_factory=list)  # [{name, result}]
+
+    def to_dict(self) -> dict:
+        return {"model": self.model, "text": self.text,
+                "tool_calls": self.tool_calls, "tool_results": self.tool_results}
+
+
+@dataclass
+class RunResult:
+    final_text: str | None
+    steps: list[Step]
+    stopped: str                    # "done" | "max_steps"
+
+    def to_dict(self) -> dict:
+        return {"final_text": self.final_text, "stopped": self.stopped,
+                "steps": [s.to_dict() for s in self.steps]}
+
+    def tool_calls_made(self) -> list[str]:
+        return [c["name"] for s in self.steps for c in s.tool_calls]
+
+
+# --------------------------------------------------------------------------- #
+# System prompts
+# --------------------------------------------------------------------------- #
+
+ROUTINE_SYSTEM = (
+    "You prepare a small business's records for sale. Use the tools to gather the "
+    "facts: the revenue tie-out, adjusted earnings, add-back candidates, issues a "
+    "buyer will raise, and the readiness score. Call tools until you have what you "
+    "need, then stop. Do not compute or guess any number yourself - the tools are "
+    "the only source of figures. Do not write the final report; another step does that."
+)
+
+STRONG_SYSTEM = (
+    "You write the final, blind buyer-facing synthesis for a business being prepared "
+    "for sale, using ONLY the tool results already gathered in this conversation. "
+    "Every figure must appear in a tool result; never invent or adjust one. Keep any "
+    "value range and readiness score labelled as an ESTIMATE, as the tools return "
+    "them. Name no people, customers, or towns. Plain, factual tone."
+)
+
+
+# --------------------------------------------------------------------------- #
+# The loop
+# --------------------------------------------------------------------------- #
+
+class AgentRouter:
+    """Runs the hybrid loop over one engagement.
+
+    routine_model drives the tool-calling loop. When it stops calling tools, its
+    gathered conversation is handed to strong_model for the final synthesis. With
+    strong_model=None the routine model's own last text is the final answer (the
+    single-model baseline).
+    """
+
+    def __init__(self, session: Session, routine_model: ModelClient,
+                 strong_model: ModelClient | None = None, *, max_steps: int = 8):
+        self.session = session
+        self.routine = routine_model
+        self.strong = strong_model
+        self.max_steps = max_steps
+        self.tool_specs = agent_tools.specs("anthropic")
+
+    def run(self, task: str) -> RunResult:
+        messages: list[dict] = [_user(task)]
+        steps: list[Step] = []
+        stopped = "max_steps"
+
+        for _ in range(self.max_steps):
+            resp = self.routine.complete(ROUTINE_SYSTEM, messages, self.tool_specs)
+            messages.append(_assistant(resp))
+
+            if not resp.tool_calls:
+                stopped = "done"
+                steps.append(Step("routine", resp.text))
+                break
+
+            results = []
+            for call in resp.tool_calls:
+                result = agent_tools.dispatch(self.session, call.name, call.arguments)
+                messages.append(_tool_result(call, result))
+                results.append({"name": call.name, "result": result})
+            steps.append(Step(
+                "routine", resp.text,
+                tool_calls=[{"name": c.name, "arguments": c.arguments} for c in resp.tool_calls],
+                tool_results=results))
+
+        # Hand off to the strong model for synthesis + verification, if configured.
+        if self.strong is not None:
+            final = self.strong.complete(
+                STRONG_SYSTEM,
+                messages + [_user("Write the final synthesis now, using only the tool "
+                                  "results above.")],
+                [])  # the strong model synthesises; it does not call tools in v1
+            steps.append(Step("strong", final.text))
+            return RunResult(final.text, steps, stopped)
+
+        final_text = steps[-1].text if steps else None
+        return RunResult(final_text, steps, stopped)
+
+
+# --------------------------------------------------------------------------- #
+# Offline, deterministic model - for tests, demos, and the baseline experiment.
+# --------------------------------------------------------------------------- #
+
+class ScriptedModel:
+    """A ModelClient that returns pre-set responses in order. No network.
+
+    Give it a list of ModelResponse; each ``complete`` pops the next one. Use
+    ``ScriptedModel.sweeping(names..., text=...)`` for the common case: call each
+    named tool once, then stop with a final text.
+    """
+
+    def __init__(self, responses: list[ModelResponse]):
+        self._queue = list(responses)
+        self.calls: list[tuple[str, list[dict]]] = []   # (system, messages seen)
+
+    def complete(self, system: str, messages: list[dict], tools: list[dict]) -> ModelResponse:
+        self.calls.append((system, list(messages)))
+        if not self._queue:
+            return ModelResponse(text="(scripted model exhausted)")
+        return self._queue.pop(0)
+
+    @classmethod
+    def sweeping(cls, *names: str, text: str = "Gathered.") -> "ScriptedModel":
+        calls = [ToolCall(id=f"c{i}", name=n) for i, n in enumerate(names)]
+        return cls([ModelResponse(tool_calls=calls), ModelResponse(text=text)])
+
+
+# --------------------------------------------------------------------------- #
+# Live adapters - credential-gated, NOT exercised by CI. Smoke-test before trust.
+# --------------------------------------------------------------------------- #
+
+class AnthropicModel:
+    """Claude via the anthropic SDK (already a dependency). Strong tier."""
+
+    def __init__(self, model: str, client=None, max_tokens: int = 1500):
+        self.model, self._client, self.max_tokens = model, client, max_tokens
+
+    def _ensure(self):
+        if self._client is None:
+            import anthropic
+            self._client = anthropic.Anthropic()
+        return self._client
+
+    def complete(self, system: str, messages: list[dict], tools: list[dict]) -> ModelResponse:
+        conv = []
+        for m in messages:
+            if m["role"] == "user":
+                conv.append({"role": "user", "content": [{"type": "text", "text": m["text"]}]})
+            elif m["role"] == "assistant":
+                content = []
+                if m.get("text"):
+                    content.append({"type": "text", "text": m["text"]})
+                for tc in m.get("tool_calls", []):
+                    content.append({"type": "tool_use", "id": tc.id, "name": tc.name,
+                                    "input": tc.arguments})
+                conv.append({"role": "assistant", "content": content})
+            elif m["role"] == "tool":
+                conv.append({"role": "user", "content": [
+                    {"type": "tool_result", "tool_use_id": m["tool_call_id"], "content": m["content"]}]})
+        kwargs = dict(model=self.model, max_tokens=self.max_tokens, system=system, messages=conv)
+        if tools:
+            kwargs["tools"] = tools
+        msg = self._ensure().messages.create(**kwargs)
+        text, calls = None, []
+        for block in msg.content:
+            if block.type == "text":
+                text = (text or "") + block.text
+            elif block.type == "tool_use":
+                calls.append(ToolCall(id=block.id, name=block.name, arguments=dict(block.input)))
+        return ModelResponse(text=text, tool_calls=calls)
+
+
+class OpenAICompatibleModel:
+    """An open-weight model behind an OpenAI-compatible /chat/completions endpoint
+    (Together, DeepInfra, Groq, DeepSeek). Routine tier."""
+
+    def __init__(self, model: str, base_url: str, api_key: str, max_tokens: int = 1500):
+        self.model, self.base_url, self.api_key, self.max_tokens = model, base_url.rstrip("/"), api_key, max_tokens
+
+    def complete(self, system: str, messages: list[dict], tools: list[dict]) -> ModelResponse:
+        import requests
+        conv = [{"role": "system", "content": system}]
+        for m in messages:
+            if m["role"] == "user":
+                conv.append({"role": "user", "content": m["text"]})
+            elif m["role"] == "assistant":
+                turn = {"role": "assistant", "content": m.get("text") or ""}
+                if m.get("tool_calls"):
+                    turn["tool_calls"] = [{"id": tc.id, "type": "function",
+                                           "function": {"name": tc.name,
+                                                        "arguments": json.dumps(tc.arguments)}}
+                                          for tc in m["tool_calls"]]
+                conv.append(turn)
+            elif m["role"] == "tool":
+                conv.append({"role": "tool", "tool_call_id": m["tool_call_id"], "content": m["content"]})
+        payload = {"model": self.model, "messages": conv, "max_tokens": self.max_tokens}
+        if tools:
+            payload["tools"] = agent_tools.specs("openai")
+            payload["tool_choice"] = "auto"
+        r = requests.post(f"{self.base_url}/chat/completions", json=payload,
+                          headers={"Authorization": f"Bearer {self.api_key}"}, timeout=60)
+        r.raise_for_status()
+        choice = r.json()["choices"][0]["message"]
+        calls = [ToolCall(id=tc.get("id", f"c{i}"), name=tc["function"]["name"],
+                          arguments=json.loads(tc["function"].get("arguments") or "{}"))
+                 for i, tc in enumerate(choice.get("tool_calls") or [])]
+        return ModelResponse(text=choice.get("content"), tool_calls=calls)
+
+
+def from_env() -> tuple[ModelClient, ModelClient | None]:
+    """Build (routine, strong) from environment / .env. Raises RuntimeError naming
+    what is missing, so a caller never silently runs a half-configured agent.
+
+    Routine (open-weight host, OpenAI-compatible):
+        OPENWEIGHT_BASE_URL, OPENWEIGHT_API_KEY, OPENWEIGHT_MODEL
+    Strong (Claude):
+        ANTHROPIC_API_KEY, STRONG_MODEL (default claude-sonnet-5-5)
+    """
+    from . import ai_assist
+    ai_assist._load_env()  # reuse the repo's .env loader
+
+    base = os.environ.get("OPENWEIGHT_BASE_URL")
+    key = os.environ.get("OPENWEIGHT_API_KEY")
+    model = os.environ.get("OPENWEIGHT_MODEL")
+    if not (base and key and model):
+        raise RuntimeError("routine model not configured: set OPENWEIGHT_BASE_URL, "
+                           "OPENWEIGHT_API_KEY, OPENWEIGHT_MODEL")
+    routine = OpenAICompatibleModel(model, base, key)
+
+    strong = None
+    if os.environ.get("ANTHROPIC_API_KEY"):
+        strong = AnthropicModel(os.environ.get("STRONG_MODEL", "claude-sonnet-5-5"))
+    return routine, strong
