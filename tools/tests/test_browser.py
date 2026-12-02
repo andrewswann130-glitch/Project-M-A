@@ -237,7 +237,7 @@ def test_exhibit_a_on_a_fresh_start_and_public_navigation(new_page, site):
     p = new_page()
     p.goto(site["base"] + "/")
     text = " ".join(p.inner_text("body").split())
-    assert "Get your business records ready for a buyer." in text and "(12,650)" in text and "$12,650" in text
+    assert "Two “final” numbers. One of them is wrong." in text and "(12,650)" in text and "$12,650" in text
     assert "sign-in required" in text and "3,500" not in text and "of the sale price, through a licensed partner" in text
     assert not re.findall(r"(?i)\b(audit\w*|review\w*|compilation\w*)", text)
     for word in ("not a CPA firm", "no assurance", "legal, tax or investment advice"):
@@ -297,6 +297,40 @@ def test_staff_actions_stay_reachable_on_narrow_screens(new_page, site):
             if found := p.evaluate(UNREACHABLE):
                 bad[f"{width} {path.replace(room, '')}"] = found[:3]
     assert not bad, f"controls nobody can reach: {bad}"
+
+
+def test_document_index_search_and_source_findings_work_at_desktop_and_phone(new_page, site):
+    p = _staff(new_page, site)
+    room = _room(p, site)
+    p.goto(site["base"] + room)
+    for width in (1440, 1024, 390):
+        p.set_viewport_size({"width": width, "height": 900})
+        assert p.locator("#register-tools").is_visible()
+        assert p.locator("#dq").is_visible()
+        assert p.evaluate(OVERFLOW) == 0
+        assert p.evaluate("""() => {
+          const tools = document.querySelector('#register-tools');
+          const next = document.querySelector('#up') || document.querySelector('.register-wrap');
+          return Boolean(tools.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING);
+        }""")
+
+    p.goto(site["base"] + room + "/issues")
+    source = p.locator(".issue dl dd a[href*='/doc/']").first
+    assert source.is_visible()
+    filename = source.inner_text()
+    source.click()
+    assert p.locator(".copy-note").is_visible()
+    assert filename in p.locator(".page-head h1").inner_text()
+    p.locator("[data-back-to-index]").click()
+    assert p.url.startswith(site["base"] + room) and "folder=" in p.url
+
+    p.goto(site["base"] + room + "/requests")
+    help_text = p.locator("p[id^='visibility-help-']").first
+    assert "Internal notes stay with Tieout" in help_text.inner_text()
+    assert "replies appear in the owner's portal" in help_text.inner_text()
+    assert p.locator("input[name=visibility][value=internal]").first.is_checked()
+    assert "staff only" in p.locator("label", has_text="Internal note").first.inner_text()
+    assert "owner can see" in p.locator("label", has_text="Reply to owner").first.inner_text()
 
 
 def test_staff_drawer_works_from_the_keyboard(new_page, site):
@@ -463,26 +497,23 @@ def test_redesign_photos_render_on_public_and_synthetic_demo_pages(new_page, sit
     for width in (1440, 768, 375):
         p.set_viewport_size({"width": width, "height": 900})
         assert p.goto(site["base"] + "/").status == 200
-        hero = p.locator(".public-intro")
-        assert "hero-tax-review.jpg" in hero.evaluate("(e) => getComputedStyle(e).backgroundImage")
-        assert hero.bounding_box()["height"] >= (350 if width == 375 else 500)
-        assert p.locator('img[alt="Main Street storefront"]').count() == 1
-        assert p.locator('img[alt="Business deal closing"]').count() == 1
+        assert p.locator('.hero-media img[src^="/assets/photo-storefront.jpg"]').count() == 1
+        assert p.locator('.side-photo[src^="/assets/photo-tax-review.jpg"]').count() == 1
         _snap(p, "redesign_landing", width)
         assert not _layout_problems(p), (width, _layout_problems(p))
 
         assert p.goto(site["base"] + "/marketplace").status == 200
-        market_hero = p.locator(".mkt-heading")
-        assert "marketplace-cafe.jpg" in market_hero.evaluate("(e) => getComputedStyle(e).backgroundImage")
+        market_hero = p.locator(".mkt-hero")
+        assert "photo-night-shop.jpg" in market_hero.get_attribute("style")
         _snap(p, "redesign_marketplace", width)
         assert not _layout_problems(p), (width, _layout_problems(p))
 
     staff = _staff(new_page, site)
     room = _room(staff, site)
     staff.goto(site["base"] + room + "/overview")
-    assert staff.locator('img[alt="Tax documents and calculator"]').count() == 1
+    assert staff.locator('img[alt="Tax documents and calculator"][src^="/assets/photo-tax-docs.jpg"]').count() == 1
     staff.goto(site["base"] + room + "/about")
-    assert staff.locator('img[alt="Small business owner at work"]').count() == 1
+    assert staff.locator('img[alt="Small business owner at work"][src^="/assets/photo-shop-owner.jpg"]').count() == 1
 
 
 def test_layouts_at_each_width(new_page, site):

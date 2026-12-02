@@ -841,10 +841,10 @@ def test_34_asset_route_serves_only_the_allow_list():
     r = web.get("/assets/app.css")
     check("34a. the stylesheet is served with a CSS type and nosniff",
           r.status_code == 200 and r.mimetype == "text/css" and r.headers.get("X-Content-Type-Options") == "nosniff")
-    image_names = ("hero-tax-review.jpg", "landing-storefront.jpg", "landing-handshake.jpg",
-                   "demo-tax-docs.jpg", "demo-shop-owner.jpg", "marketplace-cafe.jpg",
-                   "marketplace-night-shop.jpg")
-    images = [web.get(f"/assets/images/{name}") for name in image_names]
+    image_names = ("photo-tax-review.jpg", "photo-storefront.jpg", "photo-handshake.jpg",
+                   "photo-tax-docs.jpg", "photo-shop-owner.jpg", "photo-cafe.jpg",
+                   "photo-night-shop.jpg")
+    images = [web.get(f"/assets/{name}") for name in image_names]
     check("34b. explicitly allow-listed local images are served with an image type",
           all(r.status_code == 200 and r.mimetype == "image/jpeg"
               and r.headers.get("X-Content-Type-Options") == "nosniff" for r in images))

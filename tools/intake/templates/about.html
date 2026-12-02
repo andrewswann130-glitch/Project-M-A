@@ -4,7 +4,7 @@
 {% set p = a.profile %}{% set e = a.engagement %}
 {% if c.is_synthetic %}
 <figure class="company-photo">
-  <img class="site-img" src="/assets/images/demo-shop-owner.jpg" alt="Small business owner at work" loading="lazy">
+  <img class="site-img" src="{{ asset_url('photo-shop-owner.jpg') }}" alt="Small business owner at work" loading="lazy">
   <figcaption><span class="synthetic-mark">SYNTHETIC</span> Practice illustration for {{ c.name }}.</figcaption>
 </figure>
 {% endif %}

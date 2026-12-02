@@ -4,10 +4,9 @@
 {% block head %}<link rel="stylesheet" href="{{ asset_url('marketplace.css') }}">{% endblock %}
 {% block body %}
 <div class="mkt">
-  <header class="mkt-heading hero-bg">
-    <div><h1>Marketplace</h1>
-      <p class="lede">Blind summaries of businesses whose owners approved exactly what appears here. No names, no contact details, no documents.</p>
-    </div>
+  <header class="mkt-heading mkt-hero" style="--photo: url('{{ asset_url('photo-night-shop.jpg') }}')">
+    <h1>Marketplace</h1>
+    <p class="lede">Blind summaries of businesses whose owners approved exactly what appears here. No names, no contact details, no documents.</p>
   </header>
   <div class="mkt-banner" role="note"><strong>SYNTHETIC practice listings.</strong> Every business on this page is invented for testing. Nothing here is a real company, an offer to sell, or an appraisal. Tieout is not a CPA firm and gives no assurance on any figure.</div>
 
@@ -57,9 +56,6 @@
       {{ figures(r, metrics) }}
       <a class="mkt-open" href="{{ url_for('marketplace_listing', pid=r.public_id, **f) }}" aria-label="View listing: {{ r.headline }}">View listing <span aria-hidden="true">→</span></a>
     </li>
-    {% if loop.index == 3 and results|length > 6 %}
-    <li class="mkt-visual-break"><img class="site-img" src="/assets/images/marketplace-night-shop.jpg" alt="Small shop at night" loading="lazy"></li>
-    {% endif %}
     {% endfor %}
   </ul>
   {% elif has_published %}

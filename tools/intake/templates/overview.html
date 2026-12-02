@@ -76,7 +76,7 @@
   <div>
     {% if c.is_synthetic %}
     <figure class="room-photo panel">
-      <img class="site-img" src="/assets/images/demo-tax-docs.jpg" alt="Tax documents and calculator" loading="lazy">
+      <img class="site-img" src="{{ asset_url('photo-tax-docs.jpg') }}" alt="Tax documents and calculator" loading="lazy">
       <figcaption><span class="synthetic-mark">SYNTHETIC</span> Practice materials shown for demonstration.</figcaption>
     </figure>
     {% endif %}

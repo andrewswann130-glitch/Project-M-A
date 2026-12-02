@@ -7,16 +7,34 @@
 {% macro whole(v) %}{{ '{:,.0f}'.format(v) if v is not none else '—' }}{% endmacro %}
 {% macro signed(v) %}{% if v is none %}—{% elif v < 0 %}({{ '{:,.0f}'.format(-v) }}){% else %}{{ '{:,.0f}'.format(v) }}{% endif %}{% endmacro %}
 
-<section class="public-intro hero-bg" aria-labelledby="hero-h">
-  <div class="wrap">
-    <h1 id="hero-h">Get your business records ready for a buyer.</h1>
-    <p class="lede">A buyer's lender will check your earnings against your tax returns and bank deposits.
-      We do that check first, while there's still time to fix what it finds.</p>
-    <div class="cta">
-      <a class="btn" href="#request">Request a readiness check</a>
-      <a class="text-link" href="{{ url_for('marketplace') }}">Browse the marketplace</a>
-      <a class="text-link" href="{{ url_for('login') }}">Client sign in</a>
+<section class="hero" aria-labelledby="hero-h">
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <h1 id="hero-h">Two “final” numbers. One of them is wrong.</h1>
+      <p class="lede">A buyer's lender will check your earnings against your tax returns and bank deposits.
+        We do that check first, while there's still time to fix what it finds.</p>
+      <div class="cta">
+        <a class="btn" href="#request">Request a readiness check</a>
+        <a class="text-link" href="{{ url_for('marketplace') }}">Browse the marketplace</a>
+        <a class="text-link" href="{{ url_for('login') }}">Client sign in</a>
+      </div>
     </div>
+    <figure class="hero-media">
+      <img src="{{ asset_url('photo-storefront.jpg') }}" alt="An independent shop front with two open signs and potted plants by the door"
+           width="1800" height="1200" fetchpriority="high">
+      {% if bad and good %}
+      <figcaption class="tie-figure">
+        <p class="tf-head"><span>FY{{ bad.year }} revenue</span> <span class="synthetic-mark">Synthetic</span></p>
+        <dl>
+          <div><dt>P&amp;L that agrees to the return</dt><dd class="tnum">${{ whole(good.pnl) }}</dd></div>
+          <div><dt>Other P&amp;L marked “FINAL”</dt><dd class="tnum">${{ whole(bad.pnl) }}</dd></div>
+          <div><dt>Filed tax return</dt><dd class="tnum">${{ whole(bad.tax) }}</dd></div>
+          <div class="gap"><dt>Difference to resolve</dt><dd class="tnum">{{ signed(bad.diff) }}</dd></div>
+        </dl>
+        <p class="tf-foot">Which P&amp;L is final? We'd ask the owner before relying on either.</p>
+      </figcaption>
+      {% endif %}
+    </figure>
   </div>
 </section>
 
@@ -50,7 +68,7 @@
           <p><span class="source-name">{{ bad.source }}</span> is {{ '$' ~ '{:,.0f}'.format(bad.diff|abs) }} {{ 'short of' if bad.diff < 0 else 'over' }} the return.</p></div>
         <div><h3>Keep the source and the next step together</h3>
           <p>Two P&amp;L files are named “FINAL”. <span class="source-name">{{ good.source }}</span> agrees to the filed return.
-            Keep both files visible and ask the owner to confirm which is final.</p></div>
+            We'd ask the owner: “Which P&amp;L is final?” Keep both files visible until they confirm.</p></div>
       </div>
       {% endif %}
     <details class="footnotes">
@@ -66,10 +84,38 @@
 </section>
 {% endif %}
 
+{# For the people who send us clients. Triggers grounded in the exhibit above and the sample report. #}
+<section class="sec brokers" id="brokers" aria-labelledby="brk-h">
+  <div class="wrap">
+    <h2 id="brk-h">When to send us a client</h2>
+    <p class="lede">If you're a broker or CPA with a seller whose books will slow the deal down, we get the records
+      straight before a buyer's lender does, so the listing holds up in diligence. We prepare records only — we
+      don't find buyers, negotiate, or take a share of your fee.</p>
+    <ol class="triggers" aria-label="Reasons to refer a client">
+      <li><h3>Two “final” statements that don't agree</h3><p>The owner hands you more than one year-end P&amp;L and the
+        revenue doesn't match{% if bad %}, like the {{ '${:,.0f}'.format(bad.diff|abs) }} gap in the example above{% endif %}.
+        A buyer will question every number after it.</p></li>
+      <li><h3>Add-backs with nothing behind them</h3><p>The owner adjusts earnings for personal or one-off costs but
+        can't show the receipt. We count an add-back only when a document supports it.</p></li>
+      <li><h3>Records a lender will ask for are missing</h3><p>A tax return, a few months of bank statements, or a debt
+        schedule isn't there yet. We list what's missing and chase it through the owner's portal.</p></li>
+    </ol>
+    <dl class="referral-steps">
+      <div><dt>What we need from you</dt><dd>An introduction to the owner. We sign an NDA with them and request the records directly.</dd></div>
+      <div><dt>Who does the work</dt><dd>Tieout. The owner's CPA, attorney and broker stay their advisers; we don't replace anyone.</dd></div>
+      <div><dt>What the owner gets back</dt><dd>A Sell-Ready package: the tie-out, documented add-backs, an issues list and a blind buyer summary, theirs to share.</dd></div>
+      <div><dt>After the first call</dt><dd>A short scope and fee, quoted before any work starts. Nothing is published and no records move until the owner agrees.</dd></div>
+    </dl>
+    <p class="brk-cta"><a class="btn" href="{{ url_for('landing') }}?role=broker#request">Refer a client</a>
+      <a class="btn secondary" href="{{ url_for('sample_report') }}">See a sample report</a></p>
+  </div>
+</section>
+
 <section class="sec" id="deliverables" aria-labelledby="del-h">
   <div class="wrap receive">
     <div><h2 id="del-h">What you receive</h2>
-      <p class="lede">A clear account of your records, in five parts, handed to you before anyone else sees it.</p></div>
+      <p class="lede">A clear account of your records, in five parts, handed to you before anyone else sees it.</p>
+      <img class="side-photo" src="{{ asset_url('photo-tax-review.jpg') }}" alt="" width="1800" height="1200" loading="lazy"></div>
     <ol class="contents-list">
       <li><h3>Financial tie-out</h3><p>Each year's revenue checked against the tax return and bank deposits, with every difference listed beside the documents it came from.</p></li>
       <li><h3>Earnings and add-backs</h3><p>Adjusted earnings, counting an add-back only when a document supports it.</p></li>
@@ -81,7 +127,7 @@
 </section>
 
 {# 3. What happens to their records? #}
-<section class="sec records" id="how" aria-labelledby="how-h">
+<section class="sec records band" id="how" aria-labelledby="how-h">
   <div class="wrap">
     <h2 id="how-h">How it works</h2>
     <ol class="flow">
@@ -106,16 +152,6 @@
       <div class="main"><dt>When the business sells<small>of the sale price, through a licensed partner.</small></dt><dd class="price tnum">{{ '{:g}'.format(pct * 100) }}%</dd></div>
       <div class="compare"><dt>For comparison<small>A traditional business broker's typical commission; 8–12% on sales under $1M. Figures: Morgan &amp; Westfield and MidStreet broker-fee guides.</small></dt><dd>About 10%</dd></div>
     </dl>
-  </div>
-</section>
-
-<section class="sec who-work" aria-labelledby="who-work-h">
-  <div class="wrap who-work-grid">
-    <img class="site-img" src="/assets/images/landing-storefront.jpg" alt="Main Street storefront" loading="lazy">
-    <div><p class="eyebrow">Who we work with</p>
-      <h2 id="who-work-h">Built for owner-run businesses preparing for a sale.</h2>
-      <p class="lede">For owners of established businesses, and the brokers and CPAs taking them to market. Get the records and buyer questions organized before diligence begins.</p>
-    </div>
   </div>
 </section>
 
@@ -172,17 +208,6 @@
           <span class="note">We use these details only to reply to you.</span></div>
       </form>
     </div>
-  </div>
-</section>
-
-<section class="sec closing-cta" aria-labelledby="closing-cta-h">
-  <div class="wrap closing-cta-grid">
-    <div><p class="eyebrow">A clearer next step</p>
-      <h2 id="closing-cta-h">Prepare the story your records can support.</h2>
-      <p>Start with a readiness check. We’ll discuss what information is needed before any documents are shared.</p>
-      <a class="btn" href="#request">Request a readiness check</a>
-    </div>
-    <img class="site-img" src="/assets/images/landing-handshake.jpg" alt="Business deal closing" loading="lazy">
   </div>
 </section>
 {% endblock %}

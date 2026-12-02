@@ -7,7 +7,7 @@
 <div class="owner-page-head">
   <div><p class="owner-context">{{ 'Hello, ' ~ first ~ '.' if first else 'Your workspace' }}</p>
     <h1>{% if agreement_needed %}We're getting your workspace ready{% elif owner_action %}What we need from you next{% else %}You're all caught up{% endif %}</h1>
-    <p class="lead">{% if agreement_needed %}We'll let you know when your confidentiality agreement is ready to sign.
+    <p class="lead">{% if agreement_needed %}First, please read and sign our confidentiality agreement. Then you can send your records.
       {% elif owner_action %}Send the records below and answer any open questions. You can return whenever you're ready.
       {% else %}Nothing is waiting on you right now. New requests and released reports will appear here.{% endif %}</p></div>
 </div>
@@ -18,14 +18,16 @@
   <a href="{{ url_for('portal_questions') }}"><strong>{{ questions_waiting }}</strong><span>Questions awaiting you</span></a>
   <a href="{{ url_for('portal_reports') }}"><strong>{{ reports|length }}</strong><span>Released reports</span></a>
 </div>
+<p class="muted owner-summary-note">Received means Tieout has the file. Accepted means a person has checked it and marked it all set.</p>
 
 <div class="home-grid">
 <div class="home-next">
 <section class="card next-action {{ 'attn' if agreement_needed or owner_action }}" aria-labelledby="next-action-title">
   <div class="section-heading"><h2 id="next-action-title">Your next action</h2><span class="stage">{{ stage }}</span></div>
   {% if agreement_needed %}
-  <div class="owner-notice"><span class="status wait">Waiting on Tieout</span><h3>Confidentiality agreement</h3>
-    <p>Tieout will send you the agreement to sign. It's recorded here once signed, and uploads open then. Nothing is signed on this site.</p></div>
+  <div class="question-action"><div><h3>Sign the confidentiality agreement</h3>
+    <p class="muted">A short NDA that keeps your records private. You sign it here by typing your name; uploads open as soon as it's signed.</p></div>
+    <a class="btn small" href="{{ url_for('portal_agreement') }}">Read and sign</a></div>
   {% endif %}
   {% if questions_waiting %}
   <div class="question-action"><div><h3>{{ questions_waiting }} question{{ '' if questions_waiting == 1 else 's' }} awaiting your answer</h3>

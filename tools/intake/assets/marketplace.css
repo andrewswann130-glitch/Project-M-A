@@ -1,21 +1,24 @@
 /* Marketplace public catalog and existing staff/owner listing forms. Shared controls are in tieout.css. */
-.mkt { max-width: 1100px; margin: 0 auto; padding: 24px 28px 40px; min-width: 0; }
+.mkt { max-width: 1200px; margin: 0 auto; padding: 24px 28px 40px; min-width: 0; }
 .mkt h1 { margin: 0 0 8px; }
 .mkt .lede { color: var(--text-2); max-width: 66em; margin: 0; }
-.mkt-heading { min-height: 250px; margin: -24px -28px 24px; padding: 32px 28px; display: flex; align-items: center;
-  color: #fff; background-image: linear-gradient(rgba(27,42,74,.68), rgba(27,42,74,.68)), url("/assets/images/marketplace-cafe.jpg"); }
-.mkt-heading > div { width: 100%; max-width: 1044px; margin: 0 auto; }
-.site .mkt-heading h1 { font-size: clamp(36px, 4vw, 48px); line-height: 1.15; letter-spacing: -.02em; color: #fff; }
-.site .mkt-heading .lede { font-size: 16px; color: #f1f5fa; max-width: 60em; margin-top: 12px; }
-.mkt-visual-break { grid-column: 1 / -1; list-style: none; }
-.mkt-visual-break img { width: 100%; height: 200px; object-fit: cover; }
+.mkt-heading { margin-bottom: 16px; }
+.site .mkt-heading h1 { font-size: 28px; line-height: 1.25; letter-spacing: -.015em; }
+.site .mkt-heading .lede { font-size: 14px; }
+/* The catalog opens on a photo of a real kind of business; the words sit on a dark scrim so they stay readable. */
+.mkt-hero { position: relative; overflow: hidden; border-radius: var(--radius-media); padding: 56px 40px 40px; margin-bottom: 20px;
+  background: linear-gradient(90deg, rgba(15, 33, 56, .92) 0%, rgba(15, 33, 56, .78) 45%, rgba(15, 33, 56, .25) 100%), var(--photo) center 60% / cover, var(--ink); }
+.site .mkt-hero h1 { color: var(--on-ink); font-size: 44px; line-height: 1.05; letter-spacing: -.04em; }
+.site .mkt-hero .lede { color: var(--on-ink-2); font-size: 16px; max-width: 34em; margin-top: 10px; }
+@media (max-width: 560px) { .mkt-hero { padding: 32px 20px 24px; } .site .mkt-hero h1 { font-size: 34px; } .site .mkt-hero .lede { font-size: 15px; } }
+@media print { .mkt-hero { background: none; padding: 0; } .site .mkt-hero h1, .site .mkt-hero .lede { color: #000; } }
 .mkt-banner { padding: 10px 14px; margin-bottom: 20px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); color: var(--text-2); font-size: 12px; line-height: 1.55; }
 .mkt-banner strong { color: var(--text); font-weight: 600; }
-.mkt-badge { display: inline-block; flex: none; font-size: 11px; font-weight: 500; line-height: 18px; padding: 1px 6px; color: var(--text-2); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); }
+.mkt-badge { display: inline-block; flex: none; font-size: 11px; font-weight: 500; line-height: 18px; padding: 1px 8px; color: var(--text-2); background: var(--surface-2); border: 1px solid var(--border); border-radius: 999px; }
 .mkt-meta { color: var(--text-2); font-size: 12px; margin: 0; }
 
 /* Primary browsing is always visible; the native disclosure works without JavaScript. */
-.mkt-filters { padding: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 16px; }
+.mkt-filters { padding: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-panel); margin-bottom: 16px; }
 .mkt-toolbar { display: grid; grid-template-columns: minmax(200px, 1.7fr) minmax(120px, 1fr) minmax(120px, 1fr) minmax(150px, 1fr) auto; gap: 12px; align-items: end; }
 .site .mkt-filters label, .mkt-filters label, .mkt-form label { display: block; margin: 0 0 5px; font-size: 12px; font-weight: 500; color: var(--text-2); }
 .site .mkt-filters input, .site .mkt-filters select, .mkt-filters input, .mkt-filters select,
@@ -35,7 +38,7 @@
 
 /* Every card contains only the existing approved public projection. */
 .mkt-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.mkt-card { min-width: 0; display: flex; flex-direction: column; padding: 18px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.mkt-card { min-width: 0; display: flex; flex-direction: column; padding: 18px; border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--surface); }
 .mkt-card-context { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
 .site .mkt-card h2, .mkt-card h2 { font-size: 18px; line-height: 1.4; font-weight: 600; letter-spacing: -.01em; margin: 0 0 6px; }
 .mkt-card h2 a { color: var(--text); text-decoration: none; }
@@ -48,7 +51,7 @@
 .mkt-figures dd { margin: 0; color: var(--text); font-size: 18px; line-height: 1.35; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .mkt-figures dd small { display: block; color: var(--text-2); font-size: 11px; font-weight: 400; line-height: 1.5; margin-top: 6px; }
 .mkt-open { display: inline-flex; align-items: center; justify-content: space-between; min-height: 36px; gap: 12px; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border-2); font-size: 13px; font-weight: 500; text-decoration: none; }
-.mkt-empty { padding: 32px 24px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); text-align: center; }
+.mkt-empty { padding: 32px 24px; border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--surface); text-align: center; }
 .site .mkt-empty h2 { font-size: 20px; margin-bottom: 8px; }
 .site .mkt-empty p { max-width: 44em; margin: 0 auto 16px; color: var(--text-2); font-size: 14px; }
 .site .mkt-empty p:last-child { margin-bottom: 0; }
@@ -56,7 +59,7 @@
 /* Detail uses the same catalog context and a secondary financial summary. */
 .site .mkt-back, .mkt-back { margin: 0 0 14px; font-size: 13px; }
 .mkt-back a { display: inline-flex; align-items: center; min-height: 32px; }
-.mkt-detail { padding: 24px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.mkt-detail { padding: 24px; border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--surface); }
 .mkt-detail-heading { padding-bottom: 20px; border-bottom: 1px solid var(--border); }
 .site .mkt-detail-heading h1 { font-size: 28px; line-height: 1.3; letter-spacing: -.015em; margin: 10px 0; max-width: 36em; }
 .site .mkt-detail-heading p { margin: 0; }
@@ -88,7 +91,6 @@
 }
 @media (max-width: 900px) {
   .mkt { padding: 24px 20px 32px; }
-  .mkt-heading { margin: -24px -20px 24px; }
   .mkt-detail-body { gap: 20px; }
 }
 @media (max-width: 700px) {
@@ -103,7 +105,6 @@
 }
 @media (max-width: 560px) {
   .mkt { padding: 20px 16px 28px; }
-  .mkt-heading { min-height: 250px; margin: -20px -16px 20px; padding: 28px 16px; }
   .mkt-banner { margin-bottom: 16px; }
   .mkt-filters { padding: 14px; }
   .mkt-financial-grid fieldset { grid-template-columns: minmax(0, 1fr); }

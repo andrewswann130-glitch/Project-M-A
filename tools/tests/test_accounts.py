@@ -885,19 +885,72 @@ def test_the_home_page_shows_each_onboarding_step_from_the_records(w):
     assert "Practice room" in page and "Where things stand" in page
 
 
-def test_a_real_room_explains_the_missing_agreement_and_offers_no_way_to_tick_it(tmp_path, monkeypatch):
+def _real_owner(tmp_path, monkeypatch):
     world = World(tmp_path)
     monkeypatch.setattr(config, "real_uploads_open", lambda cfg: True)
     real = store.add_client(world.conn, "Acme Real LLC", "setup")
     uid = accounts.create_pending(world.conn, "p@example.test", "P", auth.hash_password(PW))
     accounts.mark_verified(world.conn, uid)
     accounts.approve(world.conn, uid, real, "test")
-    c = world.login("p@example.test")
-    page = c.get("/portal").get_data(as_text=True)
-    assert "Nothing is signed on this site" in page and 'name="nda' not in page
+    return world, real, world.login("p@example.test")
+
+
+def test_a_real_room_refuses_uploads_until_the_owner_signs_the_agreement(tmp_path, monkeypatch):
+    world, real, c = _real_owner(tmp_path, monkeypatch)
+    assert 'href="/portal/agreement"' in c.get("/portal").get_data(as_text=True)
+    assert "Read and sign the agreement" in c.get("/portal/upload").get_data(as_text=True)
     _upload(world, c)
     assert not portal_db.files(world.conn, real)
     world.conn.close()
+
+
+def test_signing_needs_a_typed_name_and_the_box_ticked(tmp_path, monkeypatch):
+    world, real, c = _real_owner(tmp_path, monkeypatch)
+    assert 'name="signature"' in c.get("/portal/agreement").get_data(as_text=True)
+    world.post(c, "/portal/agreement", {"signature": "Pat Owner"})                 # no tick
+    world.post(c, "/portal/agreement", {"signature": " ", "agree": "1"})          # no name
+    assert not store.engagement(world.conn, real).get("nda_signed_on")
+    _upload(world, c)
+    assert not portal_db.files(world.conn, real)
+    world.conn.close()
+
+
+def test_an_e_signed_agreement_is_recorded_with_its_version_and_opens_uploads(tmp_path, monkeypatch):
+    from intake import nda
+    world, real, c = _real_owner(tmp_path, monkeypatch)
+    r = world.post(c, "/portal/agreement", {"signature": "Pat  Owner", "agree": "1"})
+    assert r.status_code == 302 and r.headers["Location"].endswith("/portal/upload")
+    e = store.engagement(world.conn, real)
+    assert e["nda_signed_on"] and e["nda_signer"] == "Pat Owner (e-signed)"
+    detail = world.conn.execute("SELECT detail FROM access_log WHERE action='NDA e-signed' AND client_id=?", (real,)).fetchone()[0]
+    assert nda.VERSION in detail and nda.text_hash() in detail and "p@example.test" in detail
+    _upload(world, c)
+    assert len(portal_db.files(world.conn, real)) == 1
+    signed_on = e["nda_signed_on"]
+    world.post(c, "/portal/agreement", {"signature": "Someone Else", "agree": "1"})   # a second signature changes nothing
+    assert store.engagement(world.conn, real)["nda_signer"] == "Pat Owner (e-signed)"
+    assert store.engagement(world.conn, real)["nda_signed_on"] == signed_on
+    world.conn.close()
+
+
+def test_staff_viewing_as_the_client_cannot_sign_for_them(tmp_path, monkeypatch):
+    world, real, _ = _real_owner(tmp_path, monkeypatch)
+    staff = world.login("staff@example.test")
+    room_uid = store.client(world.conn, real)["uid"]
+    world.post(staff, f"/demo/c/{room_uid}/view-as-client")
+    page = staff.get("/portal/agreement").get_data(as_text=True)
+    assert "Only the business owner can sign" in page and 'name="signature"' not in page
+    assert world.post(staff, "/portal/agreement", {"signature": "Staff One", "agree": "1"}).status_code == 403
+    assert not store.engagement(world.conn, real).get("nda_signed_on")
+    world.conn.close()
+
+
+def test_a_practice_room_needs_no_agreement(w):
+    c = _ready_owner(w)
+    page = c.get("/portal/agreement").get_data(as_text=True)
+    assert "practice room" in page and 'name="signature"' not in page
+    assert w.post(c, "/portal/agreement", {"signature": "X Y", "agree": "1"}).status_code == 302
+    assert not store.engagement(w.conn, w.room_a).get("nda_signed_on")
 
 
 def test_upload_and_replacement_keep_the_reason_and_the_history(w):
