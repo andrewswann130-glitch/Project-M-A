@@ -317,3 +317,115 @@ def from_env() -> tuple[ModelClient, ModelClient | None]:
     if os.environ.get("ANTHROPIC_API_KEY"):
         strong = AnthropicModel(os.environ.get("STRONG_MODEL", "claude-sonnet-5-5"))
     return routine, strong
+
+
+# --------------------------------------------------------------------------- #
+# Live smoke test - the credentialed check the adapters above are NOT given in
+# CI. It runs the real hybrid loop on the SYNTHETIC practice company (never a
+# real room), so the only thing a model ever sees is synthetic data, and prints
+# which model ran, which tools it called, and the synthesis. This is the proof
+# that the configured keys actually work in a given environment before anyone
+# trusts the live path.
+# --------------------------------------------------------------------------- #
+
+DEFAULT_SELFTEST_TASK = (
+    "Tie out revenue, summarise earnings and the main diligence issues for this "
+    "business, and give the readiness score."
+)
+
+
+def _synthetic_session() -> "Session":
+    """A throwaway Session seeded with the SYNTHETIC practice company, in a temp
+    database. No real seller room is ever opened by the self-test."""
+    import tempfile
+    from pathlib import Path
+
+    from . import demo, store
+    conn = store.connect(Path(tempfile.mkdtemp(prefix="agent_selftest_")) / "selftest.db")
+    cid = demo.seed(conn)
+    return Session(conn, cid, demo.as_of())
+
+
+def run_selftest(routine: ModelClient, strong: ModelClient | None = None, *,
+                 task: str = DEFAULT_SELFTEST_TASK, max_steps: int = 8) -> RunResult:
+    """Run the hybrid loop once on the synthetic practice company and return the
+    RunResult. ``routine``/``strong`` are injected so tests drive it with a
+    ScriptedModel and no network; the CLI passes the real clients from_env builds.
+    With ``strong=None`` this is the single-model baseline."""
+    session = _synthetic_session()
+    try:
+        return AgentRouter(session, routine, strong_model=strong, max_steps=max_steps).run(task)
+    finally:
+        try:
+            session.conn.close()
+        except Exception:
+            pass
+
+
+def _describe_model(m: ModelClient | None) -> str:
+    if m is None:
+        return "(none)"
+    name = getattr(m, "model", None) or type(m).__name__
+    base = getattr(m, "base_url", None)
+    return f"{name} via {base}" if base else str(name)
+
+
+def main(argv: list[str] | None = None) -> int:
+    """`python -m intake.agent_router` - run the live hybrid self-test.
+
+    Exit codes: 0 ran; 2 keys not configured (a config gap, not a crash);
+    1 the live run raised (e.g. a bad key or an unreachable host)."""
+    import argparse
+
+    parser = argparse.ArgumentParser(
+        prog="python -m intake.agent_router",
+        description="Run the hybrid analysis agent live on the SYNTHETIC practice "
+                    "company, to confirm the configured model keys work. No real "
+                    "seller data is ever sent to a model.")
+    parser.add_argument("--baseline", action="store_true",
+                        help="run the routine model alone (no Claude synthesis), the "
+                             "single-model baseline to compare the hybrid against")
+    parser.add_argument("--task", default=DEFAULT_SELFTEST_TASK,
+                        help="the instruction given to the agent (default: the standard tie-out task)")
+    parser.add_argument("--max-steps", type=int, default=8,
+                        help="maximum routine tool-calling steps before the loop stops (default 8)")
+    parser.add_argument("--json", action="store_true",
+                        help="print the full RunResult (every step and tool result) as JSON")
+    args = parser.parse_args(argv)
+
+    try:
+        routine, strong = from_env()
+    except RuntimeError as exc:
+        print("Not configured:", exc)
+        print("Set the missing values in the repo's .env (see .env.example), then rerun.")
+        return 2
+
+    if args.baseline:
+        strong = None
+
+    print(f"Routine model: {_describe_model(routine)}")
+    print(f"Strong model:  {_describe_model(strong)}"
+          + ("  [baseline: routine model alone]" if args.baseline else ""))
+    print(f"Task: {args.task}\n")
+
+    try:
+        result = run_selftest(routine, strong, task=args.task, max_steps=args.max_steps)
+    except Exception as exc:  # a bad key, an unreachable host, a malformed response
+        print(f"Live run failed ({type(exc).__name__}): {str(exc)[:400]}")
+        print("Check the keys, base URL and model name in .env, then rerun.")
+        return 1
+
+    if args.json:
+        print(json.dumps(result.to_dict(), indent=2))
+        return 0
+
+    print(f"Stopped: {result.stopped}   Steps: {len(result.steps)}")
+    print("Tools called:", ", ".join(result.tool_calls_made()) or "(none)")
+    print("\n--- synthesis (SYNTHETIC business) ---")
+    print(result.final_text or "(no final text)")
+    return 0
+
+
+if __name__ == "__main__":
+    import sys
+    sys.exit(main())
