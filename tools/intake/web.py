@@ -25,7 +25,7 @@ from pathlib import Path
 
 from flask_login import current_user
 
-from . import (account_web, accounts, ai_assist, staff_ops, analysis, assets, auth, briefing, config, demo, economics, exhibit, inquiries, notify, pipeline,
+from . import (account_web, accounts, ai_assist, ai_reconcile, staff_ops, analysis, assets, auth, briefing, config, demo, economics, exhibit, inquiries, notify, pipeline,
                portal, portal_db, prospects, report, requests_owner, sample, scorecard, staff_portal, store, tieout)
 from .auth import access
 from .classify import DOC_TYPES
@@ -49,7 +49,8 @@ TABS = [("about", "About"), ("client_page", "Files"), ("numbers", "Numbers"), ("
         ("issues", "Issues"), ("value", "Value"), ("summary", "Buyer summary")]
 
 # The data-room index down the left side: (page, index number, name)
-SECTIONS = [("about", "1", "Business overview"), ("client_page", "2", "Documents"),
+SECTIONS = [("ai_reconciliation", "AI", "AI reconciliation"),
+            ("about", "1", "Business overview"), ("client_page", "2", "Documents"),
             ("numbers", "3", "Financial tie-out"), ("addbacks", "4", "Add-backs & SDE"),
             ("issues", "5", "Diligence issues"), ("value", "6", "Valuation"), ("summary", "7", "Buyer summary"),
             ("requests", "8", "Requests to owner"), ("owner_report", "9", "Owner report")]
@@ -502,6 +503,17 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
         store.relabel(conn, doc_id, doc_type, years, months, who())
         flash(f"Saved: {d['original_name']} is now marked as {DOC_TYPES[doc_type].lower()}.")
         return redirect(request.form.get("next") or url_for("client_page", cid=cid))
+
+    # ---------- AI reconciliation ----------
+    @app.route("/demo/c/<room:cid>/ai", methods=["GET", "POST"])
+    @access("staff")
+    def ai_reconciliation(cid):
+        """Claude reads the room's documents and ties them out, with a citation on every figure."""
+        recon = None
+        if request.method == "POST" and ai_assist.available():
+            # shortcut: runs the model on each click with no caching; fine for synthetic rooms, revisit at real volume.
+            recon = ai_reconcile.reconcile(store.documents(conn, cid))
+        return page("ai_reconcile.html", cid, "ai_reconciliation", recon=recon)
 
     # ---------- Numbers ----------
     @app.get("/demo/c/<room:cid>/numbers")

@@ -1,0 +1,84 @@
+{% extends "room.html" %}
+{% block title %}AI reconciliation · {{ c.name }}{% endblock %}
+{#- Claude reads the room's documents and ties them out. Every figure carries a citation; a figure
+    whose number is not in the cited document is shown as needing a person, never as fact. -#}
+{% block room %}
+<p class="section-lead">Claude reads every document in this room — the P&amp;Ls, tax returns and bank statements — pulls
+  out the revenue each one reports, and reconciles them. Every figure it reports is checked back against the document it
+  came from, so nothing here is a number the model simply made up.</p>
+
+{% if not ai_on %}
+<div class="panel empty">
+  <strong>AI reconciliation is off.</strong>
+  <p style="margin:var(--s2) 0 0">Set <code>ANTHROPIC_API_KEY</code> (in <code>.env</code> or the environment) to turn it on.
+    Claude only ever sees the redacted text of these documents — never an SSN, EIN or account number.</p>
+</div>
+
+{% elif recon is none %}
+<section class="panel">
+  <header><h2 style="margin:0">Read the documents and reconcile</h2></header>
+  <p>Claude will read this room's {{ a.docs|length }} document{{ '' if a.docs|length == 1 else 's' }} and tie the P&amp;Ls
+    to the tax returns and bank deposits, citing the source of every figure.</p>
+  <form method="post"><button class="btn">Read the documents &amp; reconcile</button></form>
+</section>
+
+{% elif recon.note != 'ok' %}
+<div class="panel empty">
+  <strong>The reconciliation didn't finish.</strong>
+  <p style="margin:var(--s2) 0 var(--s3)">{{ recon.note }}</p>
+  <form method="post"><button class="btn secondary">Try again</button></form>
+</div>
+
+{% else %}
+{% set g = recon.grounding %}
+<div class="panel">
+  <p style="margin:0"><strong>Claude read {{ recon.rows|length }} revenue line{{ '' if recon.rows|length == 1 else 's' }}
+    across this room.</strong> {{ g.verified_figures }} of {{ g.cited_figures }} figures trace to a quoted line in a
+    document; {{ g.unverified }} could not be verified and {{ 'is' if g.unverified == 1 else 'are' }} flagged for a person.</p>
+</div>
+
+<section class="panel flush" aria-labelledby="air">
+  <header><h2 id="air" style="margin:0">Revenue: P&amp;L to tax return</h2>
+    <span class="muted" style="font-size:13px">Found and reconciled by Claude · every figure cited</span></header>
+  <div class="table-scroll">
+  <table class="schedule">
+    <thead><tr><th scope="col">Year</th><th scope="col">P&amp;L file</th><th scope="col" class="num">Revenue per P&amp;L</th>
+      <th scope="col" class="num">Per tax return</th><th scope="col" class="num">Difference</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+    {% for r in recon.rows %}
+    <tr class="{{ 'exception' if r.cls == 'bad' }}">
+      <td class="year">FY{{ r.year or '—' }}</td>
+      <td class="file">{{ r.source }}</td>
+      <td class="num">{% if r.pnl is not none %}{{ r.pnl|money }}<br>
+        {% if r.pnl_cite.verified %}<span class="tag ok" title="This figure is in {{ r.pnl_cite.doc }}">traced</span>
+        {% else %}<span class="tag warn" title="The model could not point to this figure in a document">needs a source</span>{% endif %}
+        {% else %}<span class="unavailable">Not found</span>{% endif %}</td>
+      <td class="num">{% if r.tax is not none %}{{ r.tax|money }}<br>
+        {% if r.tax_cite.verified %}<span class="tag ok" title="This figure is in {{ r.tax_cite.doc }}">traced</span>
+        {% else %}<span class="tag warn">needs a source</span>{% endif %}
+        {% else %}<span class="unavailable">—</span>{% endif %}</td>
+      <td class="num">{{ r.diff|money if r.diff is not none else '—' }}</td>
+      <td><span class="tag {{ r.cls }}">{{ r.note }}</span></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <div style="padding:12px 16px"><form method="post"><button class="btn secondary small">Re-run reconciliation</button></form></div>
+</section>
+
+{% if recon.issues %}
+<section class="panel">
+  <header><h2 style="margin:0">What a buyer would question</h2></header>
+  <ul class="attention">
+    {% for i in recon.issues %}
+    <li><span class="dot {{ 'bad' if i.severity == 'high' else 'warn' }}" aria-hidden="true"></span>
+      <div><div class="what">{{ i.title }}</div>
+        <div class="why">{{ i.why }}{% if i.cite.verified %} <span class="tag ok" title="Grounded in {{ i.cite.doc }}">{{ i.cite.doc }}</span>{% endif %}</div></div>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

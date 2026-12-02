@@ -65,3 +65,8 @@ services:
         value: tieoutai@gmail.com    # the monitored support address; the server won't open accounts without it
       - key: DATABASE_URL
         sync: false                  # a separate Neon database, or leave unset for DATA_DIR/inquiries.db
+      - key: ANTHROPIC_API_KEY
+        sync: false                  # turns on AI document review (staff "AI reconciliation"). Set in Render, never in git.
+                                     # Leaving it unset keeps AI off; the app still runs. Real documents (redacted of
+                                     # SSNs/EINs/account numbers) are sent to the Anthropic API only when this is set and
+                                     # the owner has consented (privacy page / engagement wording).

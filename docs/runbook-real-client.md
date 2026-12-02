@@ -70,6 +70,21 @@ python -m intake.offsite restore --name <file> --target /new/empty/folder
 ```
 A restore only goes into a new, empty folder. To put it into service, point `DATA_DIR` at that folder and restart. The automatic check doesn't replace practicing this: do a full restore once before the first real record, and again every 90 days.
 
+## AI review (optional)
+Set `ANTHROPIC_API_KEY` (in Render, `sync: false`) to turn on AI document review. With it set, staff get an
+**AI reconciliation** page in each data room: Claude reads the room's documents, reconciles the P&Ls to the tax
+returns and bank deposits, and flags what doesn't agree — every figure cited back to the document it came from, a
+number in no document shown as needing a person. Without the key, the page says AI is off and the app runs normally.
+
+Before enabling it on real records, two decisions are yours, not the code's:
+- **Disclosure and consent.** The working copies sent to Anthropic are redacted of SSNs, EINs and account numbers, but
+  they are still the owner's real financial records going to a third-party API. The privacy page
+  (`templates/privacy.html`, "Automated help (AI review)") discloses this; the **engagement/NDA wording must also say it
+  and get the owner's agreement** before their documents are processed. This is the "approve the NDA/engagement wording"
+  gate in `docs/client-ready-handoff.md`.
+- **Cost.** Each run is a few cents on Sonnet; it only runs when a staff member clicks it. A person reviews the result
+  before anything is released.
+
 ## Email
 Requests only add to the `outbox` table; a thread started in `wsgi.py` delivers. Any SMTP provider works. `flask send-mail` delivers
 once by hand. Failed messages appear on `/ops`, with **Try again** for plain notices. A message that carried a secure link can't be
