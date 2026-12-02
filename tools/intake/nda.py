@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import hashlib
 
-VERSION = "2026-11-30"
+VERSION = "2026-12-01"
 TITLE = "Confidentiality agreement"
 
 # (heading, paragraph). Headings may be empty.
@@ -28,6 +28,14 @@ CLAUSES: list[tuple[str, str]] = [
      "or anyone else without your written permission, except to Tieout team members and advisers who need it for the "
      "Purpose and are bound to keep it confidential, or where the law requires it, in which case we will tell you first "
      "if we lawfully can. We will protect it with reasonable care."),
+    ("Optional AI reconciliation",
+     "By signing this version, you give Tieout written permission to send redacted working copies of the Business’s "
+     "profit and loss statements, tax returns, and bank records to Anthropic, an outside AI service, for the Purpose "
+     "of comparing reported figures and flagging differences. Tieout removes sensitive identifiers such as Social "
+     "Security, tax identification, and bank account numbers from the working copies before sending them. "
+     "The copies still contain confidential financial information. A Tieout team member checks the results against "
+     "the source records before any results are shared. If you prefer us to reconcile your records without AI, "
+     "contact Tieout before signing."),
     ("What isn’t covered",
      "Information that is already public through no fault of ours, that we already lawfully had, that we receive from "
      "someone else who was free to share it, or that we develop independently without using your information."),
