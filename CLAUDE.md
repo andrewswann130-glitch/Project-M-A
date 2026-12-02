@@ -59,8 +59,6 @@ an actual session/check has been observed.
   hosted Neon Postgres inquiry storage. Consult `docs/records-architecture.md`.
 - Financial outputs are derived through the existing pipeline and
   `finance/build_model.py`; preserve the current pricing decisions.
-- Anthropic extraction is optional; no model calls without configured,
-  authorized credentials, and no real seller documents in agent prompts.
 - Tests are in `tools/tests/`. On Windows use
   `.venv\Scripts\python.exe -m pytest tools/tests -q`; on Linux/cloud use
   `python -m pytest tools/tests -q` in the prepared environment.
