@@ -911,6 +911,42 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
                                test=leads.list(is_test=True), roles=inquiries.ROLES,
                                bands=inquiries.REVENUE_BANDS, backend=leads.backend)
 
+    @app.get("/healthz/agent")
+    @access("public")
+    def healthz_agent():
+        """Self-test for the hybrid agent. Runs the router on the SYNTHETIC practice
+        company in a throwaway database and reports what it did - proof that the
+        configured keys work in this deployment and the DeepSeek/Claude loop runs.
+
+        Same auth as /admin/inquiries (ADMIN_PASSWORD, demo servers only): it makes
+        real model calls, so it stays behind a password. It never touches a real
+        room - only the synthetic sample - so no seller data reaches a model."""
+        if not cfg.admin_password or config.must_be_strict(cfg):
+            abort(404)
+        if not admin_ok():
+            return Response("Sign in to run the agent self-test.", 401,
+                            {"WWW-Authenticate": 'Basic realm="Tieout admin", charset="UTF-8"'})
+        from . import agent_router, agent_tools
+        try:
+            routine, strong = agent_router.from_env()
+        except RuntimeError as exc:
+            # Keys not set (or only partly). Not an error in the code - a config gap.
+            return {"status": "not_configured", "detail": str(exc)}, 503
+        import tempfile
+        test_conn = store.connect(Path(tempfile.mkdtemp(prefix="agent_selftest_")) / "selftest.db")
+        cid = demo.seed(test_conn)
+        sess = agent_tools.Session(test_conn, cid, demo.as_of())
+        try:
+            result = agent_router.AgentRouter(sess, routine, strong_model=strong, max_steps=8).run(
+                "Tie out revenue, summarise earnings and the main diligence issues for this "
+                "business, and give the readiness score.")
+        except Exception as exc:
+            app.logger.exception("agent self-test failed")
+            return {"status": "error", "error": type(exc).__name__, "message": str(exc)[:400]}, 502
+        return {"status": "ok", "synthetic": True, "stopped": result.stopped,
+                "steps": len(result.steps), "tools_called": result.tool_calls_made(),
+                "final_synthesis": result.final_text}, 200
+
     # ---------- document index export (every VDR has one) ----------
     @app.get("/demo/c/<room:cid>/index.csv")
     @access("staff")
