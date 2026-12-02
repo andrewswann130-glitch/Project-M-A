@@ -88,6 +88,17 @@ def test_a_figure_quoted_with_commas_still_matches_a_comma_less_document():
     assert out["rows"][0]["pnl_cite"]["verified"] is True
 
 
+def test_a_leading_thinking_block_is_skipped():
+    # Sonnet 5.5 returns a thinking block before the text block; the engine must read the text one.
+    text = json.dumps({"rows": [{"year": 2024, "source": "P.xlsx", "pnl": 100, "pnl_quote": "Total 100",
+                                  "tax": None, "tax_doc": None, "tax_quote": None}], "bank": [], "issues": []})
+    client = SimpleNamespace(messages=SimpleNamespace(create=lambda **kw: SimpleNamespace(
+        content=[SimpleNamespace(type="thinking"), SimpleNamespace(text=text)])))
+    out = ai_reconcile.reconcile([{"id": 1, "original_name": "P.xlsx", "doc_type": "pnl", "redacted_text": "Total 100"}],
+                                 client=client)
+    assert out["note"] == "ok" and out["rows"][0]["pnl"] == 100
+
+
 def test_no_api_key_returns_empty_not_an_error(monkeypatch):
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.setattr(ai_reconcile, "available", lambda: False)

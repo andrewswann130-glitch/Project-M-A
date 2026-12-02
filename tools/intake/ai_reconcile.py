@@ -131,9 +131,13 @@ def reconcile(docs: list[dict], client=None) -> dict:
                     for d in docs}
     try:
         msg = client.messages.create(
-            model=MODEL, max_tokens=2000,
+            model=MODEL, max_tokens=8000,   # room for the model's thinking block plus the full JSON
             messages=[{"role": "user", "content": PROMPT.format(documents=_bundle(docs))}])
-        data = json.loads(re.search(r"\{.*\}", msg.content[0].text, re.S).group(0))
+        raw = "".join(getattr(b, "text", "") for b in msg.content)   # the text block(s); skip any thinking block
+        match = re.search(r"\{.*\}", raw, re.S)
+        if not match:
+            return {"rows": [], "bank": [], "issues": [], "note": "Claude returned no JSON to parse", "model": MODEL}
+        data = json.loads(match.group(0))
     except Exception as exc:
         return {"rows": [], "bank": [], "issues": [], "note": f"Claude call failed ({type(exc).__name__})", "model": MODEL}
 
