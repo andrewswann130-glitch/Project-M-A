@@ -94,6 +94,31 @@ def register(app, conn, cfg, leads):
             problems=[] if cfg.demo_mode else config.opening_problems(cfg), me_id=current_user.id,
             backups=offsite.status(cfg.data_dir), show_backups=not cfg.demo_mode)
 
+    def new_room_for(uid, business):
+        """Create the client's own room as part of approving them, under the same rules as creating one from the
+        data rooms page. Returns the room, or None (with a message) when this server may not hold it."""
+        u = portal_db.user_by_id(conn, uid)
+        # Check everything approval will check before making anything, so a refusal never leaves an empty room behind.
+        if not u or u["role"] != "pending" or not u["active"]:
+            flash("That account isn't waiting for approval.")
+            return None
+        if not u["email_verified_at"]:
+            flash(f"{u['name']} hasn't confirmed their email yet, so they can't be approved.")
+            return None
+        if not business:
+            flash(f"Type the business name for {u['name']}'s new room.")
+            return None
+        synthetic = "synthetic" in business.lower()
+        if not synthetic and (cfg.demo_mode or cfg.deployment == "staging" or config.synthetic_only(cfg)):
+            flash("This server only holds practice rooms: put SYNTHETIC in the business name.")
+            return None
+        if not synthetic and not config.real_uploads_open(cfg):
+            flash("This server isn't open for real records yet, so it can't create a client's room.")
+            return None
+        cid = store.add_client(conn, business, who())
+        store.log(conn, who(), "room created for approval", cid, detail=f"user {uid}")
+        return store.client(conn, cid)
+
     @app.post("/ops/accounts/<int:uid>/approve")
     @access("staff")
     @auth.fresh_required
@@ -101,7 +126,12 @@ def register(app, conn, cfg, leads):
         if (r := locked()):
             return r
         # The room comes only from this signed-in staff member's decision, checked against what this server may hold.
-        c = store.client_by_uid(conn, request.form.get("room") or "")
+        if request.form.get("room") == "new":
+            c = new_room_for(uid, " ".join((request.form.get("business") or "").split())[:120])
+            if c is None:
+                return redirect(url_for("ops"))
+        else:
+            c = store.client_by_uid(conn, request.form.get("room") or "")
         if not c:
             flash("Choose a room first.")
             return redirect(url_for("ops"))
