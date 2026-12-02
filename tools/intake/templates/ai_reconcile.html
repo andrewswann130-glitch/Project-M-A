@@ -67,6 +67,38 @@
   <div style="padding:12px 16px"><form method="post"><button class="btn secondary small">Re-run reconciliation</button></form></div>
 </section>
 
+{% if recon.bank %}
+<section class="panel flush" aria-labelledby="ai-bank">
+  <header><h2 id="ai-bank" style="margin:0">Bank deposits in the records provided</h2>
+    <span class="muted">Partial statement coverage may leave annual revenue unreconciled.</span></header>
+  <div class="table-scroll">
+    <table class="schedule">
+      <thead><tr><th scope="col">Year</th><th scope="col" class="num">Months found</th>
+        <th scope="col" class="num">Reported deposits</th><th scope="col">Source</th></tr></thead>
+      <tbody>
+        {% for b in recon.bank %}
+        <tr>
+          <td class="year">FY{{ b.year or '—' }}</td>
+          <td class="num">{{ b.months if b.months is not none else '—' }}</td>
+          <td class="num">{{ b.deposits|money if b.deposits is not none else '—' }}</td>
+          <td>
+            {% if b.cite.verified %}
+              <div class="file">{{ b.cite.doc }}</div>
+              {% if b.cite.quote %}<div class="muted">{{ b.cite.quote }}</div>{% endif %}
+            {% elif b.deposits is not none %}
+              <span class="tag warn">Bank total needs a source</span>
+            {% else %}
+              <span class="unavailable">—</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
 {% if recon.issues %}
 <section class="panel">
   <header><h2 style="margin:0">What a buyer would question</h2></header>
