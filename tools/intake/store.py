@@ -220,6 +220,18 @@ def add_client(conn, name: str, who: str) -> int:
     return cur.lastrowid
 
 
+def rename_practice_room(conn, client_id: int, name: str, who: str):
+    with conn:
+        room = client(conn, client_id)
+        if not room or not room["is_synthetic"]:
+            raise ValueError("Only practice rooms can be renamed here.")
+        if not name.upper().startswith("SYNTHETIC ") or len(name) > 160:
+            raise ValueError("Start the room name with SYNTHETIC followed by the business name (160 characters maximum).")
+        if room["name"] != name:
+            conn.execute("UPDATE clients SET name=? WHERE id=?", (name, client_id))
+            log(conn, who, "rename practice room", client_id=client_id, detail=f'{room["name"]} -> {name}')
+
+
 def clients(conn) -> list[dict]:
     rows = conn.execute("""
         SELECT c.*, COUNT(d.id) AS n_docs FROM clients c
