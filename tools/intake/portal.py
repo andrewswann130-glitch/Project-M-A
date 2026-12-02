@@ -267,19 +267,27 @@ def register(app, conn, cfg):
     @access("owner")
     def portal_upload_post():
         c = room()
+        folder_batch = request.form.get("folder_batch") == "1"
         blocked = nda_problem(c)
         if blocked:
+            if folder_batch:
+                return jsonify({"error": blocked}), 403
             flash(blocked)
             return redirect(url_for("portal_upload"))
         files = [f for f in request.files.getlist("files") if f and f.filename]
         if not files:
+            if folder_batch:
+                return jsonify({"error": "Please choose at least one file."}), 400
             flash("Please choose at least one file.")
             return redirect(url_for("portal_upload"))
-        valid_items = {i["id"] for i in portal_db.checklist(conn, c["id"])}
-        replace = portal_db.file(conn, request.form.get("replace") or "")
+        checklist = portal_db.checklist(conn, c["id"])
+        valid_items = {i["id"] for i in checklist}
+        replace = None if folder_batch else portal_db.file(conn, request.form.get("replace") or "")
         if replace and (replace["client_id"] != c["id"] or not replace["stored_path"] or replace["withdrawn_at"]):
             replace = None
         if cfg.demo_mode and len(portal_db.files(conn, c["id"], include_inactive=True)) + len(files) > DEMO_FILE_CAP:
+            if folder_batch:
+                return jsonify({"error": "This practice room is full."}), 409
             flash("This practice room is full. Withdraw a few files and try again.")
             return redirect(url_for("portal_upload"))
         ok, problems = [], []
@@ -301,16 +309,22 @@ def register(app, conn, cfg):
             if replace:
                 item = replace["item_id"]
             year = request.form.get(f"year_{n}", type=int) or request.form.get("year", type=int)
+            if folder_batch:
+                guess = uploads.guess(name, checklist)
+                item, year = guess["item_id"], guess["year"]
             year = year if year and 1990 <= year <= 2100 else None
             save_upload(c, name, data, mime, item, year, replace, reason=(request.form.get("replace_reason") or "").strip()[:300] or None if replace else None)
             replace = None                  # only the first file replaces
             ok.append(name)
         if ok:
             notify.new_upload(conn, c, who(), ok)
+        target = url_for("portal_documents")
+        if folder_batch:
+            return jsonify({"received": len(ok), "problems": problems})
+        if ok:
             flash(f"Thank you. We received {len(ok)} file{'s' if len(ok) != 1 else ''}: " + ", ".join(ok) + ". A person at Tieout checks each one next.")
         for p in problems:
             flash(p)
-        target = url_for("portal_documents")
         if request.headers.get("X-Upload-Progress"):      # the page's script follows this itself, so the messages above aren't used up
             return jsonify({"redirect": target})
         return redirect(target)
