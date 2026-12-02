@@ -16,7 +16,7 @@ from .redact import leftovers, redact
 
 
 def process(conn, client_id: int, filename: str, data: bytes, who: str, use_ai: bool = True,
-            ai_client=None) -> int:
+            ai_client=None, routine_client=None) -> int:
     sha = hashlib.sha256(data).hexdigest()
     same = store.find_same_file(conn, client_id, sha)
 
@@ -33,9 +33,18 @@ def process(conn, client_id: int, filename: str, data: bytes, who: str, use_ai: 
     if ex.readable:
         result = classify(filename, clean)
         if (result.doc_type == "other" or result.confidence == "low") and use_ai:
-            ai, note = ai_assist.ask(filename, clean, client=ai_client)
-            if ai and ai.doc_type != "other":
-                result, sorted_by = ai, "claude"
+            # Hybrid sort: the cheap routine (open-weight) model goes first; Claude
+            # handles only what the routine model can't confidently and verifiably
+            # place. Both see only redacted text and must quote the document, so
+            # neither can invent a type. With no routine model configured, ask_routine
+            # returns nothing and this falls straight through to Claude, as before.
+            routine, _ = ai_assist.ask_routine(filename, clean, routine_client=routine_client)
+            if routine and routine.doc_type != "other":
+                result, sorted_by = routine, "routine"
+            else:
+                ai, note = ai_assist.ask(filename, clean, client=ai_client)
+                if ai and ai.doc_type != "other":
+                    result, sorted_by = ai, "claude"
         if result.doc_type == "other":
             needs_human, human_reason = True, "Document type not recognized."
         elif result.confidence == "low":
