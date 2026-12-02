@@ -23,6 +23,17 @@
     <input type="file" id="files" name="files" multiple accept="{{ accept }}" style="display:block;margin:14px auto 0;max-width:100%">
   </label>
 
+  {% if not replace %}
+  <div id="folder-choice" hidden>
+    <label for="folder">Or choose a folder</label>
+    <input type="file" id="folder" webkitdirectory multiple style="display:block;max-width:100%">
+    <p class="muted">Includes subfolders. Tieout uses file names to suggest a document type and year.</p>
+    <p id="folder-status" role="status" hidden></p>
+    <details id="folder-skipped" hidden><summary>See skipped files</summary><ul id="folder-problems" style="overflow-wrap:anywhere"></ul></details>
+    <p><a href="{{ url_for('portal_documents') }}" id="folder-documents" hidden>View your documents</a></p>
+  </div>
+  {% endif %}
+
   <div id="rows" hidden>
     <h2>Tell us what each file is</h2>
     <p class="muted">We made a guess from each file name. Please check it.</p>
@@ -70,7 +81,8 @@
   const input = document.getElementById('files'), drop = document.getElementById('drop'), go = document.getElementById('go');
   const rows = document.getElementById('rows'), list = document.getElementById('rowlist'), tpl = document.getElementById('rowtpl');
   const preItem = {{ (replace_item or pre or none)|tojson }}, replacing = {{ 'true' if replace else 'false' }};
-  let buildVersion = 0;
+  const folder = document.getElementById("folder");
+  let buildVersion = 0, folderSelection = null, folderSending = false;
   go.disabled = true;
   async function build() {
     const version = ++buildVersion, files = [...input.files]; list.innerHTML = ''; go.disabled = !files.length;
@@ -108,14 +120,116 @@
       if (g.year && !year.dataset.edited) year.value = g.year;
     });
   }
-  input.addEventListener('change', build);
+  function clearFolder() {
+    if (!folder) return;
+    folder.value = '';
+    folderSelection = null;
+    renderFolder();
+  }
+  input.addEventListener('change', () => { clearFolder(); build(); });
   ['dragenter', 'dragover'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add('over'); }));
   ['dragleave', 'drop'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove('over'); }));
-  drop.addEventListener('drop', ev => { input.files = ev.dataTransfer.files; build(); });
+  drop.addEventListener('drop', ev => {
+    if (folderSending) return;
+    clearFolder();
+    input.files = ev.dataTransfer.files;
+    build();
+  });
   const form = document.getElementById('up'), box = document.getElementById('progress'), bar = document.getElementById('bar'),
         words = document.getElementById('progress-words'), err = document.getElementById('up-error');
+  const folderStatus = document.getElementById('folder-status'), folderSkipped = document.getElementById('folder-skipped'),
+        folderProblems = document.getElementById('folder-problems'), folderDocuments = document.getElementById('folder-documents');
+  function renderFolder() {
+    if (!folder) return;
+    const selection = folderSelection;
+    folderStatus.hidden = !selection;
+    folderSkipped.hidden = !selection?.problems.length;
+    folderDocuments.hidden = !selection?.finishedBatches;
+    const issues = document.createDocumentFragment();
+    for (const problem of selection?.problems || []) {
+      const li = document.createElement('li');
+      li.textContent = problem;
+      issues.appendChild(li);
+    }
+    folderProblems.replaceChildren(issues);
+    if (!selection) return;
+    const remaining = selection.batches.reduce((total, batch) => total + batch.length, 0);
+    folderStatus.textContent = [
+      remaining ? remaining + ' ready to send.' : '',
+      selection.received ? selection.received + ' received.' : '',
+      selection.problems.length ? selection.problems.length + ' skipped.' : '',
+      !remaining && !selection.finishedBatches && !selection.problems.length ? 'This folder has no files.' : ''
+    ].filter(Boolean).join(' ');
+    go.disabled = !remaining;
+    go.textContent = remaining ? 'Send folder (' + remaining + ')' : (selection.finishedBatches ? 'Folder checked' : 'Send');
+  }
+  if (folder && 'webkitdirectory' in folder) {
+    document.getElementById('folder-choice').hidden = false;
+    const allowed = new Set({{ accept|tojson }}.split(','));
+    const perFileLimit = {{ max_mb|tojson }} * 1024 ** 2;
+    folder.addEventListener('change', () => {
+      input.value = '';
+      build();
+      err.hidden = true;
+      const selection = {batches: [], problems: [], received: 0, finishedBatches: 0};
+      let batch = [], bytes = 0;
+      for (const file of folder.files) {
+        const ext = file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
+        const reason = !allowed.has(ext) ? 'Unsupported file type' :
+                       !file.size ? 'Empty file' : file.size > perFileLimit ? 'Over the per-file size limit' : '';
+        if (reason) {
+          selection.problems.push((file.webkitRelativePath || file.name) + ' — ' + reason);
+          continue;
+        }
+        // Leave room under the request limit for multipart headers and cap work per request.
+        if (batch.length === 10 || bytes + file.size > 50 * 1024 ** 2) {
+          selection.batches.push(batch);
+          batch = [];
+          bytes = 0;
+        }
+        batch.push(file);
+        bytes += file.size;
+      }
+      if (batch.length) selection.batches.push(batch);
+      folderSelection = selection;
+      renderFolder();
+    });
+  }
+  async function sendFolder(selection) {
+    if (folderSending || !selection.batches.length) return;
+    folderSending = true;
+    input.disabled = folder.disabled = go.disabled = true;
+    go.textContent = 'Sending folder…';
+    err.hidden = true;
+    try {
+      while (selection.batches.length) {
+        const batch = selection.batches[0], data = new FormData();
+        data.append('folder_batch', '1');
+        for (const file of batch) data.append('files', file, file.name);
+        folderStatus.textContent = selection.received + ' received. Sending the next ' + batch.length + '…';
+        const response = await fetch(form.action, {method: 'POST', headers: {'X-CSRF-Token': '{{ csrf_token() }}'}, body: data});
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || !Number.isInteger(result.received) || !Array.isArray(result.problems)) {
+          throw new Error(result.error || 'Upload paused. Select Send folder again to retry the remaining files.');
+        }
+        selection.batches.shift();
+        selection.finishedBatches++;
+        selection.received += result.received;
+        selection.problems.push(...result.problems);
+      }
+    } catch (error) {
+      err.textContent = error instanceof TypeError
+        ? 'The connection dropped. Select Send folder again to retry the remaining files.' : error.message;
+      err.hidden = false;
+    } finally {
+      folderSending = false;
+      input.disabled = folder.disabled = false;
+      renderFolder();
+    }
+  }
   form.addEventListener('submit', ev => {
     ev.preventDefault();
+    if (folderSelection) { sendFolder(folderSelection); return; }
     const label = go.textContent;
     go.disabled = true; go.textContent = 'Sending…'; box.hidden = false; err.hidden = true; bar.value = 0; words.textContent = '';
     const fail = why => { box.hidden = true; err.textContent = why; err.hidden = false; go.disabled = false; go.textContent = label; err.focus && err.focus(); };
