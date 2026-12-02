@@ -319,6 +319,23 @@ def from_env() -> tuple[ModelClient, ModelClient | None]:
     return routine, strong
 
 
+def routine_from_env() -> ModelClient | None:
+    """Just the routine (open-weight) client, or None when it isn't configured.
+
+    Unlike ``from_env``, this never raises: it is for callers that can fall back to
+    Claude (or to a person) when the cheap model isn't set up - e.g. the intake
+    classifier. Returns None unless all of OPENWEIGHT_BASE_URL/_API_KEY/_MODEL are
+    present, so a missing config is a quiet fallback, never a half-built client."""
+    from . import ai_assist
+    ai_assist._load_env()
+    base = os.environ.get("OPENWEIGHT_BASE_URL")
+    key = os.environ.get("OPENWEIGHT_API_KEY")
+    model = os.environ.get("OPENWEIGHT_MODEL")
+    if base and key and model:
+        return OpenAICompatibleModel(model, base, key)
+    return None
+
+
 # --------------------------------------------------------------------------- #
 # Live smoke test - the credentialed check the adapters above are NOT given in
 # CI. It runs the real hybrid loop on the SYNTHETIC practice company (never a

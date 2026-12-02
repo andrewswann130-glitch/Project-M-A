@@ -72,7 +72,7 @@
     <details class="panel">
       <summary>How it was filed</summary>
       <dl class="kv" style="margin-top:var(--s3)">
-        <dt>Classified by</dt><dd>{{ {'rules': 'Rules', 'claude': 'Claude'}.get(d.sorted_by, d.sorted_by) }} · {{ d.confidence }} confidence</dd>
+        <dt>Classified by</dt><dd>{{ {'rules': 'Rules', 'claude': 'Claude', 'routine': 'Open-weight model'}.get(d.sorted_by, d.sorted_by) }} · {{ d.confidence }} confidence</dd>
         <dt>Reason</dt><dd>{{ d.reason }}</dd>
         <dt>Size</dt><dd>{{ '{:,.1f}'.format(d.bytes / 1024) }} KB</dd>
         <dt>Fingerprint</dt><dd class="mono" title="SHA-256 of the uploaded file, used to spot duplicates">{{ d.sha256[:20] }}…</dd>

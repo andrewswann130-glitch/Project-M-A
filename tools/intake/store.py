@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS documents (
     doc_type        TEXT NOT NULL,
     confidence      TEXT NOT NULL,
     reason          TEXT NOT NULL,
-    sorted_by       TEXT NOT NULL,          -- 'rules', 'claude', or a person's name
+    sorted_by       TEXT NOT NULL,          -- 'rules', 'routine', 'claude', or a person's name
     years           TEXT NOT NULL,          -- JSON list
     months          TEXT NOT NULL,          -- JSON list
     lease_end       TEXT,
