@@ -969,7 +969,7 @@ def test_signing_needs_a_typed_name_and_the_box_ticked(tmp_path, monkeypatch):
 def test_an_e_signed_agreement_is_recorded_with_its_version_and_opens_uploads(tmp_path, monkeypatch):
     from intake import nda
     world, real, c = _real_owner(tmp_path, monkeypatch)
-    r = world.post(c, "/portal/agreement", {"signature": "Pat  Owner", "agree": "1"})
+    r = world.post(c, "/portal/agreement", {"signature": "Pat  Owner", "agree": "1", "agreement_hash": nda.text_hash()})
     assert r.status_code == 302 and r.headers["Location"].endswith("/portal/upload")
     e = store.engagement(world.conn, real)
     assert e["nda_signed_on"] and e["nda_signer"] == "Pat Owner (e-signed)"
@@ -993,6 +993,36 @@ def test_staff_viewing_as_the_client_cannot_sign_for_them(tmp_path, monkeypatch)
     assert "Only the business owner can sign" in page and 'name="signature"' not in page
     assert world.post(staff, "/portal/agreement", {"signature": "Staff One", "agree": "1"}).status_code == 403
     assert not store.engagement(world.conn, real).get("nda_signed_on")
+    world.conn.close()
+
+
+
+def test_an_owner_can_sign_the_current_agreement_after_signing_an_older_version(tmp_path, monkeypatch):
+    from intake import nda
+    world, real, c = _real_owner(tmp_path, monkeypatch)
+    current_version = nda.VERSION
+    monkeypatch.setattr(nda, "VERSION", "2026-11-30")
+    previous_hash = nda.text_hash()
+    form = {"signature": "Pat Owner", "agree": "1", "agreement_hash": previous_hash}
+    world.post(c, "/portal/agreement", form)
+
+    monkeypatch.setattr(nda, "VERSION", current_version)
+    assert "Review updated agreement" in c.get("/portal").get_data(as_text=True)
+    assert 'name="signature"' in c.get("/portal/agreement").get_data(as_text=True)
+    _upload(world, c)
+    assert len(portal_db.files(world.conn, real)) == 1
+
+    outdated = world.post(c, "/portal/agreement", form)
+    assert outdated.headers["Location"].endswith("/portal/agreement")
+    current = world.post(c, "/portal/agreement", {**form, "agreement_hash": nda.text_hash()})
+    assert current.headers["Location"].endswith("/portal/upload")
+    assert 'name="signature"' not in c.get("/portal/agreement").get_data(as_text=True)
+    assert "Review updated agreement" not in c.get("/portal").get_data(as_text=True)
+    signatures = world.conn.execute(
+        "SELECT detail FROM access_log WHERE action='NDA e-signed' AND client_id=? ORDER BY id", (real,),
+    ).fetchall()
+    assert len(signatures) == 2
+    assert previous_hash in signatures[0][0] and nda.text_hash() in signatures[1][0]
     world.conn.close()
 
 
