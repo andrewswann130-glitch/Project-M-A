@@ -57,6 +57,13 @@ body.app { --text-size: 14px; --app-header-h: 56px; }
 .nav ul { list-style: none; margin: 0; padding: 0; }
 .nav a { display: flex; align-items: center; gap: var(--s2); min-height: 36px; padding: 6px var(--s4) 6px 13px;
   border-left: 3px solid transparent; color: var(--text); text-decoration: none; font-size: 14px; }
+.nav .document-section { position: relative; }
+.nav .document-menu > summary { position: absolute; inset: 0 auto auto 8px; width: 32px; height: 36px;
+  display: grid; place-items: center; cursor: pointer; list-style: none; color: var(--text-3); }
+.nav .document-menu > summary::-webkit-details-marker { display: none; }
+.nav .document-menu > summary::before { content: ""; width: 7px; height: 7px; border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); }
+.nav .document-menu[open] > summary::before { transform: rotate(45deg); }
 .nav a:hover { background: var(--bg); }
 .nav a[aria-current="page"] { border-left-color: var(--accent); background: var(--accent-bg); color: var(--accent-2); font-weight: 600; border-radius: 0 var(--radius) var(--radius) 0; }
 .nav a[aria-current="page"] .ix { color: var(--accent-2); }

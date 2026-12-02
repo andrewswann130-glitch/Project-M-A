@@ -386,6 +386,9 @@ def test_staff_drawer_works_from_the_keyboard(new_page, site):
     assert p.get_attribute("#nav", "role") == "dialog" and p.evaluate("document.activeElement.closest('#nav') !== null")
     assert p.locator("#nav .folders a").first.is_visible()
     toggle = p.locator("#nav .document-menu summary")
+    assert toggle.inner_text() == ""
+    assert toggle.get_attribute("aria-label") == "Document folders"
+    assert p.locator("#nav .document-section > a .lbl").inner_text() == "Documents"
     toggle.focus()
     toggle.press("Enter")
     assert p.locator("#nav .folders a").first.is_hidden()
