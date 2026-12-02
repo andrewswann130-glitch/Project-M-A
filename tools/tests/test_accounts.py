@@ -1004,6 +1004,29 @@ def test_a_practice_room_needs_no_agreement(w):
     assert not store.engagement(w.conn, w.room_a).get("nda_signed_on")
 
 
+def test_folder_batch_reports_accepted_and_skipped_files(w):
+    c = _ready_owner(w)
+    page = c.get("/portal/upload").get_data(as_text=True)
+    assert 'id="folder" webkitdirectory' in page
+    first = w.post(c, "/portal/upload", {
+        "folder_batch": "1",
+        "files": [(io.BytesIO(b"Month,Revenue\nJan,100\n"), "P&L 2024.csv"),
+                  (io.BytesIO(b"ignore"), "desktop.ini")],
+    }, content_type="multipart/form-data")
+    assert first.status_code == 200
+    assert first.json["received"] == 1
+    assert "desktop.ini" in first.json["problems"][0]
+    saved = portal_db.files(w.conn, w.room_a)
+    assert len(saved) == 1 and saved[0]["year"] == 2024
+    retry = w.post(c, "/portal/upload", {
+        "folder_batch": "1",
+        "files": [(io.BytesIO(b"Month,Revenue\nJan,100\n"), "Copied P&L 2024.csv"),
+                  (io.BytesIO(b"Month,Deposits\nJan,300\n"), "Bank 2024.csv")],
+    }, content_type="multipart/form-data")
+    assert retry.json["received"] == 1 and "same file" in retry.json["problems"][0]
+    assert len(portal_db.files(w.conn, w.room_a)) == 2
+
+
 def test_upload_and_replacement_keep_the_reason_and_the_history(w):
     c = _ready_owner(w)
     _upload(w, c, "first.csv", CSV)
