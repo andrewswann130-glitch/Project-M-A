@@ -26,6 +26,11 @@ Course requirements live in `reference/` and in the project doc `claude/bus3221-
 5. Tests live in `tools/tests/` and must run with `python3 -m pytest tools/tests -q` (or
    `python3 tools/tests/test_importer.py` with no pytest installed).
 6. When you change the evidence schema, migrate `evidence/evidence.db` and bump `SCHEMA_VERSION`.
+7. Every UI change must follow `design.md` (repo root). Read it before touching any template,
+   CSS or JavaScript that affects what a person sees. Use the tokens in
+   `tools/intake/assets/tieout.css`, never raw color, size, spacing or shadow values. If a change
+   needs something `design.md` does not cover, update `design.md` and the tokens in the same
+   change, and say so in the PR.
 
 ## Shared engineering and release policy
 

@@ -66,6 +66,27 @@
   --lift: 0 1px 2px rgba(15, 33, 56, .06), 0 12px 32px -8px rgba(15, 33, 56, .18);
   --control-h: 38px;
   --touch-h: 44px;
+
+  /* ---- design.md additions (additive: nothing above changed) ---- */
+  --accent-on-ink: #a5b0ff;  /* links and accents on --ink bands; --accent itself fails contrast there */
+  /* type scale: size / line-height pairs, line heights on the 4px grid */
+  --fs-display: 56px; --lh-display: 60px;
+  --fs-h1: 40px;      --lh-h1: 44px;
+  --fs-h2: 32px;      --lh-h2: 40px;
+  --fs-h3: 24px;      --lh-h3: 32px;
+  --fs-h4: 18px;      --lh-h4: 28px;
+  --fs-lead: 18px;    --lh-lead: 28px;
+  --fs-body: 16px;    --lh-body: 24px;
+  --fs-small: 14px;   --lh-small: 20px;
+  --fs-caption: 12px; --lh-caption: 16px;
+  /* section spacing and widths */
+  --s9: 96px; --s10: 128px;
+  --content: 1200px;
+  --measure: 68ch;
+  --radius-pill: 999px;
+  /* elevation: 0 = border only, 1 = resting card that needs separation, 2 = hover/raised, --lift = floating */
+  --shadow-1: 0 1px 2px rgba(15, 33, 56, .06);
+  --shadow-2: 0 1px 2px rgba(15, 33, 56, .06), 0 4px 12px -2px rgba(15, 33, 56, .08);
 }
 
 *, *::before, *::after { box-sizing: border-box; }

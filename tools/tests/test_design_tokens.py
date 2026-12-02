@@ -27,7 +27,7 @@ def _ratio(a, b):
 
 @pytest.mark.parametrize("fg, bg", [
     ("text", "surface"), ("text", "bg"), ("text-2", "surface"), ("text-2", "bg"), ("text-3", "surface"), ("text-3", "bg"), ("text-3", "surface-2"),
-    ("link", "surface"), ("link", "bg"), ("accent-2", "accent-bg"), ("on-ink", "ink"), ("on-ink-2", "ink"),
+    ("link", "surface"), ("link", "bg"), ("accent-2", "accent-bg"), ("on-ink", "ink"), ("on-ink-2", "ink"), ("accent-on-ink", "ink"),
     ("ok", "ok-bg"), ("warn", "warn-bg"), ("bad", "bad-bg"), ("bad", "surface"), ("info", "info-bg"), ("text", "bad-bg"), ("text", "warn-bg")])
 def test_text_colors_meet_wcag_aa(fg, bg):
     assert _ratio(TOKENS[fg], TOKENS[bg]) >= 4.5, (fg, bg, round(_ratio(TOKENS[fg], TOKENS[bg]), 2))
