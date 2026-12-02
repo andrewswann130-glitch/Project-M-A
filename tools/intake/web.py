@@ -265,6 +265,12 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
         if (r := need_name()):
             return r
         if request.method == "POST":
+            if request.form.get("form") == "rename":
+                try:
+                    store.rename_practice_room(conn, cid, request.form.get("name", "").strip(), who())
+                except ValueError as exc:
+                    flash(str(exc))
+                return redirect(url_for("about", cid=cid))
             if request.form.get("form") == "engagement":
                 raw = request.form.get("fee", "").replace(",", "").replace("$", "").strip()
                 store.save_engagement(conn, cid, who(), request.form.get("nda_signed_on"),
