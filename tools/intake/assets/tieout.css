@@ -1,70 +1,73 @@
 /* ==========================================================================================
    Tieout design system: one foundation for the public site, staff workspace and client portal.
-   Modern fintech: white surfaces, deep ledger navy for text, one indigo action color, and two
-   meaning colors that carry the product's whole idea: mint when the numbers tie, red when they don't.
+   The values are design.md (the governing spec; change it first): a white page, navy-charcoal
+   ink, one accent (Signal Blue) for every action and active place, semantic colors that carry
+   meaning only, Inter throughout, an 8px grid, modest radii and subtle navy-tinted depth.
    Each surface adds only its layout (site.css, app.css, portal.css) and sets --text-size on <body>.
    Fonts and photographs are self-hosted: docs/image-sources.md.
    ========================================================================================== */
 
 @font-face { font-family: "Inter"; src: url("/assets/inter-latin.woff2") format("woff2");
   font-weight: 100 900; font-style: normal; font-display: swap; }
-@font-face { font-family: "Instrument Sans"; src: url("/assets/instrument-sans-latin.woff2") format("woff2");
-  font-weight: 400 700; font-style: normal; font-display: swap; }
 
 :root {
-  /* ledger navy */
-  --ink: #0f2138;            /* headings, dark bands */
-  --ink-2: #1c3150;
-  --ink-3: #3d4f6b;
-  --on-ink: #ffffff;
-  --on-ink-2: #c9d3e3;
+  /* ink: navy-charcoal text; --navy is the brand dark for bands and the footer (design.md §1) */
+  --ink: #0c1322;            /* headings, text */
+  --ink-2: #1a2537;
+  --ink-3: #35445a;
+  --navy: #0b1526;
+  --on-ink: #f4f7fb;
+  --on-ink-2: #aeb8c8;
 
-  /* the one action color */
-  --accent: #4338ca;
-  --accent-2: #3529a8;       /* hover */
-  --accent-bg: #eef0fe;
-  --accent-line: #c9cdf8;
+  /* the one accent: Signal Blue — every action, link and active place */
+  --accent: #1d5bff;
+  --accent-2: #1548d1;       /* hover */
+  --accent-bg: #e9f0ff;      /* tint */
+  --accent-line: #bfd0ff;
 
   /* the tie: numbers agree */
-  --tie: #0ea371;
-  --tie-bg: #e6f7f0;
+  --tie: #146a47;
+  --tie-bg: #e6f4ec;
 
-  /* surfaces */
-  --bg: #f4f6fa;
+  /* surfaces: white page, white border-only panels, one cool alternate */
+  --bg: #ffffff;
   --surface: #ffffff;
-  --surface-2: #f8f9fc;
-  --border: #dde3ec;
-  --border-2: #eaeef4;
-  --control-line: #7f8ba0;
+  --surface-2: #f6f8fb;
+  --border: #e5eaf1;
+  --border-2: #eef2f7;
+  --control-line: #7a8595;   /* input borders: must stay visible, >= 3:1 on white */
 
   /* text */
-  --text: #0f2138;
-  --text-2: #4a5872;
-  --text-3: #5d6a82;
+  --text: #0c1322;
+  --text-2: #4b5565;
+  --text-3: #5f6b7c;
 
-  /* meaning */
-  --link: #4338ca;
-  --focus: #4338ca;
-  --ok: #0b7550;     --ok-bg: #e6f6ee;     --ok-line: #b6e1cb;
-  --warn: #8a5a00;   --warn-bg: #fdf4e1;   --warn-line: #f0d9a4;   --warn-dot: #d9940f;
-  --bad: #b42331;    --bad-bg: #fdeced;    --bad-line: #f4c3c7;
-  --info: #3f3bc4;   --info-bg: #eef0fe;   --info-line: #cbcff7;
+  /* meaning: these carry meaning only, never decoration */
+  --link: #1d5bff;
+  --focus: #1d5bff;
+  --ok: #146a47;     --ok-bg: #e6f4ec;     --ok-line: #bfe0cc;
+  --warn: #8a5a00;   --warn-bg: #fbf0df;   --warn-line: #ecd5a4;   --warn-dot: #c07d10;
+  --bad: #b8301f;    --bad-bg: #fbe9e6;    --bad-line: #f0c6c2;
+  --info: #1d5bff;   --info-bg: #e9f0ff;   --info-line: #bfd0ff;
 
-  /* type */
-  --head: "Instrument Sans", "Inter", "Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif;
+  /* type: Inter only (design.md §2); a monospace for figures, code and file names */
+  --head: "Inter", "Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif;
   --sans: "Inter", "Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif;
   --mono: ui-monospace, "SF Mono", Consolas, "Liberation Mono", monospace;
   --text-size: 15px;
 
-  /* one spacing scale */
+  /* one spacing scale: the 8px grid (4px for fine nudges inside components) */
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px; --s8: 72px;
-  /* corners follow hierarchy: controls are tight, panels softer, feature media softest */
-  --radius: 8px;
-  --radius-panel: 12px;
-  --radius-media: 18px;
-  /* depth only for things that float above the page (menus, the hero figure), never under every card */
-  --lift: 0 1px 2px rgba(15, 33, 56, .06), 0 12px 32px -8px rgba(15, 33, 56, .18);
-  --control-h: 38px;
+  /* corners: hierarchy by size, never by mixing radii (design.md §4) */
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-panel: 14px;
+  --radius-media: 20px;
+  /* depth: subtle and navy-tinted, only for things that float above the page */
+  --shadow-sm: 0 1px 2px rgba(12, 19, 34, .06);
+  --lift: 0 4px 12px rgba(12, 19, 34, .08), 0 1px 2px rgba(12, 19, 34, .05);
+  --shadow-lg: 0 16px 40px rgba(12, 19, 34, .12);
+  --control-h: 44px;
   --touch-h: 44px;
 }
 
