@@ -385,6 +385,12 @@ def test_staff_drawer_works_from_the_keyboard(new_page, site):
     p.click("#nav-open")
     assert p.get_attribute("#nav", "role") == "dialog" and p.evaluate("document.activeElement.closest('#nav') !== null")
     assert p.locator("#nav .folders a").first.is_visible()
+    toggle = p.locator("#nav .document-menu summary")
+    toggle.focus()
+    toggle.press("Enter")
+    assert p.locator("#nav .folders a").first.is_hidden()
+    toggle.press("Enter")
+    assert p.locator("#nav .folders a").first.is_visible()
     p.keyboard.press("Escape")
     assert p.get_attribute("#nav-open", "aria-expanded") == "false" and p.evaluate("document.activeElement.id") == "nav-open"
     p.click("#search-toggle")
