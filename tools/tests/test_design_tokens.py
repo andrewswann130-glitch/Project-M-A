@@ -51,3 +51,22 @@ def test_fonts_are_allow_listed_and_self_hosted(tmp_path):
     from intake import assets
     assert assets.ASSETS["inter-latin.woff2"][1] == "font/woff2" and assets.ASSETS["instrument-sans-latin.woff2"][1] == "font/woff2"
     assert 'url("/assets/inter-latin.woff2")' in CSS and "font-display: swap" in CSS
+
+
+# The public homepage and sample report (body.site.ed in site.css) use their own ivory, ink and green.
+SITE_CSS = (REPO / "tools/intake/assets/site.css").read_text(encoding="utf-8")
+ED = dict(re.findall(r"--([a-z0-9-]+):\s*(#[0-9a-fA-F]{6})", SITE_CSS.split("body.site.ed {", 1)[1].split("}", 1)[0]))
+
+
+@pytest.mark.parametrize("fg, bg", [
+    ("text", "bg"), ("text", "surface"), ("text", "surface-2"), ("text-2", "bg"), ("text-2", "surface"), ("text-2", "surface-2"),
+    ("text-3", "bg"), ("text-3", "surface"), ("text-3", "surface-2"), ("link", "bg"), ("link", "surface"),
+    ("ok", "ok-bg"), ("warn", "warn-bg"), ("bad", "bad-bg"), ("bad", "surface"), ("text", "warn-bg"), ("text-2", "warn-bg"),
+    ("on-ink", "ink"), ("on-ink-2", "ink")])
+def test_homepage_and_sample_report_colors_meet_wcag_aa(fg, bg):
+    assert _ratio(ED[fg], ED[bg]) >= 4.5, (fg, bg, round(_ratio(ED[fg], ED[bg]), 2))
+
+
+def test_homepage_action_color_and_field_borders_hold_up():
+    assert _ratio("#ffffff", ED["accent"]) >= 4.5 and _ratio("#ffffff", ED["accent-2"]) >= 4.5
+    assert _ratio(ED["control-line"], ED["surface"]) >= 3

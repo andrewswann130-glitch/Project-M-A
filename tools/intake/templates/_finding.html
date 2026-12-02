@@ -1,0 +1,29 @@
+{#- The one finding, shown the same way on the landing page and in the sample report.
+    bad / good are rows from exhibit.rows(): every figure is derived from the practice files, never typed here.
+    The rules follow accounting convention: a single rule above the computed difference, a double rule below it. -#}
+{% macro money(v) %}{{ '${:,.0f}'.format(v) if v is not none else '—' }}{% endmacro %}
+
+{% macro exhibit(bad, good, heading_id, heading_tag='p', title=None) %}
+<figure class="finding" aria-labelledby="{{ heading_id }}">
+  <div class="finding-head">
+    <{{ heading_tag }} class="finding-title" id="{{ heading_id }}">{{ title or ("FY" ~ bad.year ~ " revenue does not agree to the tax return") }}</{{ heading_tag }}>
+    <span class="synthetic-mark">Synthetic</span>
+  </div>
+  <p class="finding-co">Fictional example: Hollins Creek Lawn &amp; Landscape is a made-up company.</p>
+  <table class="finding-table">
+    <caption class="sr-only">FY{{ bad.year }} revenue per the profit and loss statement against the filed tax return</caption>
+    <tbody>
+      <tr><th scope="row">Profit and loss statement<span class="src">{{ bad.source }}</span></th><td class="tnum">{{ money(bad.pnl) }}</td></tr>
+      <tr><th scope="row">Tax return<span class="src">Filed return, FY{{ bad.year }}</span></th><td class="tnum">{{ money(bad.tax) }}</td></tr>
+      <tr class="finding-diff"><th scope="row">Difference<span class="src">The P&amp;L is {{ 'lower' if bad.diff < 0 else 'higher' }} than the return</span></th>
+        <td class="tnum">{{ money(bad.diff|abs) }}</td></tr>
+    </tbody>
+  </table>
+  <p class="finding-status"><span class="flag bad">Does not agree</span>{% if good %}<span class="flag ok">{{ good.source }} agrees to the return</span>{% endif %}</p>
+  <div class="open-q">
+    <p class="open-q-label"><span class="flag warn">Open question</span> <span>for the owner</span></p>
+    <p class="open-q-text">Which P&amp;L is final?</p>
+    {% if good %}<p class="open-q-why">Two FY{{ bad.year }} files are marked “FINAL”. We keep both visible until the owner confirms which one is final.</p>{% endif %}
+  </div>
+</figure>
+{% endmacro %}

@@ -237,7 +237,8 @@ def test_exhibit_a_on_a_fresh_start_and_public_navigation(new_page, site):
     p = new_page()
     p.goto(site["base"] + "/")
     text = " ".join(p.inner_text("body").split())
-    assert "Two “final” numbers. One of them is wrong." in text and "(12,650)" in text and "$12,650" in text
+    assert "Get your records ready for a buyer." in text and "(12,650)" in text and "$12,650" in text
+    assert "Which P&L is final?" in text and "Fictional example" in text
     assert "sign-in required" in text and "3,500" not in text and "of the sale price, through a licensed partner" in text
     assert not re.findall(r"(?i)\b(audit\w*|review\w*|compilation\w*)", text)
     for word in ("not a CPA firm", "no assurance", "legal, tax or investment advice"):
@@ -249,6 +250,49 @@ def test_exhibit_a_on_a_fresh_start_and_public_navigation(new_page, site):
     assert p.locator("#site-nav a", has_text="Client sign in").is_visible()
     p.keyboard.press("Escape")
     assert p.evaluate("document.activeElement.id") == "menu-toggle"
+
+
+def test_the_finding_sits_beside_the_headline_on_desktop_and_below_the_actions_on_a_phone(new_page, site):
+    """The redesign's main visual: the SYNTHETIC FY2024 finding. Desktop: to the right of the headline.
+    Phone: straight after the two actions, before anything else."""
+    p = new_page()
+    p.goto(site["base"] + "/")
+    h1, ex = p.locator("#hero-h").bounding_box(), p.locator(".hero .finding").bounding_box()
+    assert ex["x"] > h1["x"] + h1["width"] and ex["y"] < h1["y"] + h1["height"], (h1, ex)
+    assert p.locator(".hero .cta .btn").nth(0).inner_text() == "Request a readiness check"
+    assert p.locator(".hero .cta .btn").nth(1).inner_text() == "See a sample report"
+    p.set_viewport_size({"width": 390, "height": 844})
+    p.goto(site["base"] + "/")
+    actions = p.locator(".hero .cta").bounding_box()
+    ex = p.locator(".hero .finding").bounding_box()
+    assert actions["y"] + actions["height"] <= ex["y"] < actions["y"] + actions["height"] + 140, (actions, ex)
+    assert p.evaluate(OVERFLOW) == 0
+
+
+def test_sample_report_separates_the_finding_records_and_open_questions(new_page, site):
+    p = new_page()
+    p.goto(site["base"] + "/sample-report")
+    ys = [p.locator(s).bounding_box()["y"] for s in ("#finding", "#records", "#questions")]
+    assert ys == sorted(ys)
+    for anchor in ("#finding", "#records", "#questions"):
+        assert p.locator(f'.report-map a[href="{anchor}"]').count() == 1
+    assert "Does not agree" in p.inner_text("#finding") and "Which P&L is final?" in p.inner_text("#finding")
+
+
+def test_public_page_screenshots_for_the_evidence_artifact(new_page, site):
+    """Proposed visual baselines for the public homepage and sample report, kept in CI's test-evidence artifact
+    (test-artifacts/public-pages/) when TIEOUT_KEEP_SCREENS=1. Each page must also fit its width."""
+    folder = ARTIFACTS / "public-pages" if SCREENS else None
+    if folder:
+        folder.mkdir(parents=True, exist_ok=True)
+    for w, h in ((1440, 900), (390, 844)):
+        p = new_page(viewport={"width": w, "height": h})
+        for path, name in (("/", "home"), ("/sample-report", "sample-report")):
+            p.goto(site["base"] + path)
+            p.wait_for_load_state("networkidle")
+            assert p.evaluate(OVERFLOW) == 0, (w, path, p.evaluate(WIDEST))
+            if folder:
+                p.screenshot(path=str(folder / f"{name}-{w}.png"), full_page=True)
 
 
 def test_readiness_form_explains_errors_and_keeps_answers(new_page, site):
