@@ -396,10 +396,13 @@ def test_ai_analysis_runs_once_and_reads_on_a_phone(new_page, site, monkeypatch)
     p = _staff(new_page, site)
     url = site["base"] + _room(p, site) + "/ai-analysis"
     p.goto(url)
-    assert p.locator('input[name=mode][value=hybrid]').is_checked()
-    p.locator('input[name=mode][value=baseline]').focus()
-    p.keyboard.press("ArrowUp")                # radios move with the arrow keys
-    assert p.locator('input[name=mode][value=hybrid]').is_checked()
+    hybrid, baseline = p.locator('input[name=mode][value=hybrid]'), p.locator('input[name=mode][value=baseline]')
+    assert hybrid.is_checked()
+    hybrid.focus()
+    p.keyboard.press("ArrowDown")              # radios move with the arrow keys
+    assert baseline.is_checked() and not hybrid.is_checked()
+    p.keyboard.press("ArrowUp")
+    assert hybrid.is_checked()
     assert p.get_by_role("button", name="Run AI analysis").is_visible()
     # Click, look at the busy state, and send again, all in one step inside the page: Playwright's own click waits
     # for the navigation, and a separate evaluate can land after the result page replaces this one.

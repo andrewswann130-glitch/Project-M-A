@@ -220,6 +220,15 @@ def add_client(conn, name: str, who: str) -> int:
     return cur.lastrowid
 
 
+def is_practice_room(room: dict | None) -> bool:
+    """A practice room: flagged synthetic AND named with the capitalised prefix "SYNTHETIC ", as every
+    practice room is. The flag alone isn't enough: add_client sets it whenever "synthetic" appears
+    anywhere in the name, in any case, so a real seller called "Synthetic Fuels LLC" carries it too.
+    (A real business written entirely in capitals, "SYNTHETIC FUELS LLC", would still pass: the lasting
+    fix is a practice flag chosen at creation, not read from the name.)"""
+    return bool(room and room["is_synthetic"] and (room["name"] or "").startswith("SYNTHETIC "))
+
+
 def rename_practice_room(conn, client_id: int, name: str, who: str):
     with conn:
         room = client(conn, client_id)

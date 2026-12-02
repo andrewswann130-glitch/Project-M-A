@@ -6,10 +6,10 @@
 {% block room %}
 <p class="section-lead">An open-weight model works through this room's records with the same tie-out tools staff use —
   revenue against the tax return and bank, adjusted earnings, add-backs, issues and the readiness score. The tools do
-  all the arithmetic. Claude then writes a short buyer-facing synthesis from what the tools returned, and every
-  dollar figure in it is checked back against those results.</p>
+  all the arithmetic. Claude then writes a short buyer-facing synthesis from what the tools returned. Amounts written
+  with a $ are checked against those results, and room names are flagged; a person still reads it before any use.</p>
 
-{% if not c.is_synthetic %}
+{% if not is_practice_room(c) %}
 <div class="panel empty">
   <strong>AI analysis runs on practice rooms only.</strong>
   <p style="margin:var(--s2) 0 0">It sends this room's figures, file names and issue notes to an open-weight model host

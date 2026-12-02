@@ -185,10 +185,20 @@
   /* ------------------------------------------------------------------ slow, paid actions */
   // A form marked data-busy (the AI analysis run) says it is working and can't be sent twice:
   // a second click would start a second set of paid model calls.
+  const busyButton = form => $("button:not([type]), button[type=submit]", form);
   $$("form[data-busy]").forEach(form => form.addEventListener("submit", e => {
     if (form.getAttribute("aria-busy") === "true") { e.preventDefault(); return; }
     form.setAttribute("aria-busy", "true");
-    const button = $("button:not([type]), button[type=submit]", form);
-    if (button) setTimeout(() => { button.disabled = true; button.textContent = form.dataset.busy; });
+    const button = busyButton(form);
+    if (button) setTimeout(() => { button.dataset.label = button.textContent; button.disabled = true; button.textContent = form.dataset.busy; });
   }));
+  // Back to this page from the browser's cache: it was left mid-send, so make it usable again.
+  window.addEventListener("pageshow", e => {
+    if (!e.persisted) return;
+    $$("form[data-busy]").forEach(form => {
+      form.removeAttribute("aria-busy");
+      const button = busyButton(form);
+      if (button && button.dataset.label) { button.disabled = false; button.textContent = button.dataset.label; }
+    });
+  });
 })();

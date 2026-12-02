@@ -62,15 +62,40 @@ def test_nav_entry_only_in_practice_rooms(monkeypatch):
     assert ">AI analysis<" not in web.get(f"/demo/c/{_uid(d, real)}/overview").get_data(as_text=True)
 
 
-def test_real_room_is_refused_before_any_model_call(monkeypatch):
-    routine = Spy(ar.ScriptedModel.sweeping("overview"))
-    monkeypatch.setattr(ar, "from_env", lambda **kw: (routine, None))
+def test_real_room_is_refused_before_any_model_is_built(monkeypatch):
+    built = []
+    monkeypatch.setattr(ar, "from_env", lambda **kw: built.append(kw) or (ar.ScriptedModel.sweeping("overview"), None))
     _, web, d = _site(demo=False)
     conn, _, real = _rooms(d)
     page = web.get(_url(d, real)).get_data(as_text=True)
     assert "practice rooms only" in page and "Run AI analysis" not in page
     assert web.post(_url(d, real), data={"mode": "hybrid"}).status_code == 403
-    assert routine.called == 0 and _runs(conn, real) == []
+    assert built == [] and _runs(conn, real) == []
+
+
+def test_a_real_business_with_synthetic_in_its_name_is_not_a_practice_room(monkeypatch):
+    """store.add_client flags any name containing "synthetic"; this page needs the SYNTHETIC prefix too."""
+    built = []
+    monkeypatch.setattr(ar, "from_env", lambda **kw: built.append(kw) or (ar.ScriptedModel.sweeping("overview"), None))
+    _, web, d = _site(demo=False)
+    conn = store.connect(Path(d) / "intake.db")
+    fuels = store.add_client(conn, "Synthetic Fuels LLC", "test-runner")
+    assert store.client(conn, fuels)["is_synthetic"] == 1            # the flag alone would have let it through
+    assert ">AI analysis<" not in web.get(f"/demo/c/{_uid(d, fuels)}/overview").get_data(as_text=True)
+    assert web.post(_url(d, fuels), data={"mode": "hybrid"}).status_code == 403
+    assert built == [] and _runs(conn, fuels) == []
+
+
+def test_an_owner_cannot_run_it(monkeypatch):
+    routine = Spy(ar.ScriptedModel.sweeping("overview"))
+    monkeypatch.setattr(ar, "from_env", lambda **kw: (routine, None))
+    app, _, d = _site(demo=True)
+    conn, practice, _ = _rooms(d)
+    owner = app.test_client()
+    owner.post("/login", data={"email": "owner@hollinscreek.example", "password": app.config["TIEOUT"].demo_owner_password})
+    assert owner.get("/portal").status_code == 200                    # really signed in as the room's owner
+    assert owner.post(_url(d, practice), data={"mode": "hybrid"}).status_code == 403
+    assert routine.called == 0 and _runs(conn, practice) == []
 
 
 def test_not_configured_says_what_to_set_and_runs_nothing(monkeypatch):
@@ -173,3 +198,26 @@ def test_a_model_failure_is_shown_and_logged(monkeypatch):
     assert "Run again" in html                                       # the person can retry from the same page
     (entry,) = _runs(conn, practice)
     assert entry["action"] == "AI analysis failed" and "Insufficient Balance" in entry["detail"]
+
+
+def test_a_hung_model_call_is_cut_off_and_logged(monkeypatch):
+    """A socket timeout restarts whenever bytes arrive (DeepSeek sends keep-alive bytes while it
+    waits), so the page puts a wall-clock limit on each call."""
+    import threading
+    from intake import web as web_mod
+    release = threading.Event()
+
+    class Hangs:
+        def complete(self, system, messages, tools):
+            release.wait(5)
+            return ar.ModelResponse(text="too late")
+    monkeypatch.setattr(ar, "from_env", lambda **kw: (Hangs(), None))
+    monkeypatch.setattr(web_mod, "AGENT_CALL_TIMEOUT", 0.2)
+    _, web, d = _site(demo=True)
+    conn, practice, _ = _rooms(d)
+    try:
+        html = web.post(_url(d, practice), data={"mode": "baseline"}).get_data(as_text=True)
+    finally:
+        release.set()
+    assert "didn't finish (TimeoutError)" in html and "longer than 0.2 seconds" in html
+    assert _runs(conn, practice)[0]["action"] == "AI analysis failed"

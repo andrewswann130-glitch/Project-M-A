@@ -196,17 +196,49 @@ class AgentRouter:
         return RunResult(final_text, steps, stopped, time.monotonic() - start)
 
 
+class Deadline:
+    """A ModelClient whose complete() returns, or raises TimeoutError, within ``seconds`` of
+    wall-clock time - for callers with a hard limit (the staff page under gunicorn's 120 s).
+
+    Socket timeouts alone aren't a total limit: each one restarts whenever bytes arrive, and
+    some hosts (DeepSeek) send keep-alive bytes while a non-streaming reply is pending. So the
+    call runs in a daemon thread; on timeout that thread is left to finish on its own and its
+    answer is thrown away. Model calls touch no database, so nothing it does can collide with
+    the request that gave up on it."""
+
+    def __init__(self, inner: ModelClient, seconds: float):
+        self.inner, self.seconds = inner, seconds
+
+    def complete(self, system: str, messages: list[dict], tools: list[dict]) -> ModelResponse:
+        import threading
+        box: dict = {}
+
+        def call():
+            try:
+                box["response"] = self.inner.complete(system, list(messages), tools)
+            except BaseException as exc:  # handed back to the caller's thread below
+                box["error"] = exc
+        worker = threading.Thread(target=call, name="model-call", daemon=True)
+        worker.start()
+        worker.join(self.seconds)
+        if worker.is_alive():
+            raise TimeoutError(f"the model took longer than {self.seconds:g} seconds to answer")
+        if "error" in box:
+            raise box["error"]
+        return box["response"]
+
+
 # --------------------------------------------------------------------------- #
 # Figure check - the deterministic half of "Claude verifies". The models never
 # compute, so every dollar amount in the write-up should be one a tool returned.
 # This finds the ones that aren't, so a person checks them before anything is used.
 # --------------------------------------------------------------------------- #
 
-# "$96,325", "$1,157,750.00", "$1.16 million", "$1.2M", "$97k". A minus sign or
-# brackets don't matter: amounts are compared by size.
-_DOLLARS = re.compile(r"\$\s?(\d[\d,]*)(?:\.(\d+))?(?:\s?(million|thousand|mm|m|k)\b)?", re.I)
+# "$96,325", "$1,157,750.00", "$-12,650", "$1.16 million", "$1.2M", "$97k", "$1.2bn".
+# A minus sign or brackets don't matter: amounts are compared by size.
+_DOLLARS = re.compile(r"\$\s?-?(\d[\d,]*)(?:\.(\d+))?(?:\s?(billion|million|thousand|bn|mm|b|m|k)\b)?", re.I)
 _NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
-_SCALE = {"k": 1e3, "thousand": 1e3, "m": 1e6, "mm": 1e6, "million": 1e6}
+_SCALE = {"k": 1e3, "thousand": 1e3, "m": 1e6, "mm": 1e6, "million": 1e6, "b": 1e9, "bn": 1e9, "billion": 1e9}
 
 
 def _known_numbers(obj, out: set[float]) -> set[float]:
@@ -235,8 +267,8 @@ def check_figures(result: RunResult) -> dict:
     """Which dollar amounts in the final text can be matched to a tool result.
 
     An amount matches when some tool-result number rounds to it at the precision it
-    was written: "$96,325" must be within $1, "$96,300" within $50, "$1.16 million"
-    within $5,000. Only dollar amounts are checked (not percentages or counts), and a
+    was written: "$96,325" must be within 50 cents, "$96,300" within $50, "$1.16 million"
+    within $5,000. Only amounts written with a "$" are read ("1,157,750 dollars" is not). Only dollar amounts are checked (not percentages or counts), and a
     match says the number came from a tool, not that the sentence around it is right.
     """
     known = set()
@@ -246,22 +278,27 @@ def check_figures(result: RunResult) -> dict:
     checked, unmatched = [], []
     for m in _DOLLARS.finditer(result.final_text or ""):
         whole, frac, scale = m.group(1).replace(",", ""), m.group(2) or "", (m.group(3) or "").lower()
-        if not whole.strip("0") and not frac.strip("0"):
-            continue                                  # "$0" carries no claim to check
-        value = float(f"{whole}.{frac}" if frac else whole) * _SCALE.get(scale, 1)
-        if scale:
-            unit = _SCALE[scale] / 10 ** len(frac)
-        elif frac:
-            unit = 10 ** -len(frac)
-        else:
-            unit = 10 ** (len(whole) - len(whole.rstrip("0")))
-        # Read at least two significant figures, so "$1,000,000" or "$1M" can't pass
-        # for $1,157,750 - a round number that far off is for a person to look at.
-        unit = min(unit, 10 ** (math.floor(math.log10(value)) - 1))
-        tol = max(unit / 2, 1.0)
         written = m.group(0).strip()
+        written = written if len(written) <= 40 else written[:37] + "..."
+        try:
+            value = float(f"{whole}.{frac}" if frac else whole) * _SCALE.get(scale, 1)
+            if value == 0:
+                continue                              # "$0" carries no claim to check
+            if scale:
+                unit = _SCALE[scale] / 10 ** len(frac)
+            elif frac:
+                unit = 10.0 ** -len(frac)
+            else:
+                unit = 10.0 ** (len(whole) - len(whole.rstrip("0")))
+            # Read at least two significant figures, so "$1,000,000" or "$1M" can't pass
+            # for $1,157,750 - a round number that far off is for a person to look at.
+            unit = min(unit, 10.0 ** (math.floor(math.log10(value)) - 1))
+            tol = unit / 2
+            ok = math.isfinite(value) and any(abs(k - value) <= tol for k in known)
+        except (ValueError, OverflowError, ZeroDivisionError):
+            ok = False                                # an amount no tool could have returned
         checked.append(written)
-        if not any(abs(k - value) <= tol for k in known):
+        if not ok:
             unmatched.append(written)
     return {"checked": len(checked), "matched": len(checked) - len(unmatched), "unmatched": unmatched}
 

@@ -212,3 +212,48 @@ def test_no_dollar_figures_and_zero_amounts():
         {"checked": 0, "matched": 0, "unmatched": []}
     assert ar.check_figures(_run_with("No debt: $0.", {}))["checked"] == 0
     assert ar.check_figures(ar.RunResult(None, [], "done"))["checked"] == 0
+
+
+def test_check_figures_survives_absurd_amounts():
+    """A degenerate write-up must not crash the page (a 500) and lose the run's log entry."""
+    got = ar.check_figures(_run_with("$" + "9" * 400 + " and $0." + "0" * 400 + "1 and $1." + "5" * 400 + " million", {}))
+    assert got["checked"] == 2 and got["matched"] == 0           # the underflow-to-zero amount carries no claim
+    assert all(len(f) <= 40 for f in got["unmatched"])
+
+
+def test_check_figures_reads_billions_negatives_and_small_amounts_strictly():
+    tools = {"diff": -12650, "value": 1.2e9, "count": 6}
+    got = ar.check_figures(_run_with("A gap of $-12,650 on $1.2 billion ($1.2bn). Fee $5.", tools))
+    assert got == {"checked": 4, "matched": 3, "unmatched": ["$5"]}   # $5 is not "close enough" to a count of 6
+
+
+# --------------------------------------------------------------------------- #
+# Deadline: a wall-clock limit per model call
+# --------------------------------------------------------------------------- #
+
+def test_deadline_passes_answers_and_errors_through():
+    assert ar.Deadline(ar.ScriptedModel([ar.ModelResponse(text="hi")]), 5).complete("s", [], []).text == "hi"
+
+    class Broken:
+        def complete(self, system, messages, tools):
+            raise ValueError("bad key")
+    with pytest.raises(ValueError, match="bad key"):
+        ar.Deadline(Broken(), 5).complete("s", [], [])
+
+
+def test_deadline_cuts_off_a_call_that_never_ends():
+    import threading
+    import time as _time
+    release = threading.Event()
+
+    class Hangs:
+        def complete(self, system, messages, tools):
+            release.wait(5)
+            return ar.ModelResponse(text="late")
+    started = _time.monotonic()
+    try:
+        with pytest.raises(TimeoutError):
+            ar.Deadline(Hangs(), 0.2).complete("s", [], [])
+    finally:
+        release.set()
+    assert _time.monotonic() - started < 2
