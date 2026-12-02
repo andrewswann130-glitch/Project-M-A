@@ -20,7 +20,12 @@ CANNED = {
          "pnl_cite": {"doc": "P and L 2025.csv", "quote": "Total 2000000", "verified": False},
          "tax_cite": {"doc": None, "quote": "", "verified": False}},
     ],
-    "bank": [],
+    "bank": [
+        {"year": 2024, "months": 1, "deposits": 96325,
+         "cite": {"doc": "December bank statement.pdf", "quote": "Total deposits 96,325", "verified": True}},
+        {"year": 2025, "months": 2, "deposits": 160000,
+         "cite": {"doc": None, "quote": "", "verified": False}},
+    ],
     "issues": [{"title": "Conflicting 2024 revenue figures", "why": "One P&L ties to the return, one does not.",
                 "severity": "high", "cite": {"doc": "QB export FINAL.xlsx", "quote": "Total Income 1145100", "verified": True}}],
     "grounding": {"cited_figures": 3, "verified_figures": 2, "unverified": 1},
@@ -62,3 +67,7 @@ def test_results_render_with_grounded_and_flagged_figures(tmp_path, monkeypatch)
     assert "traced" in html and "needs a source" in html                 # grounded vs flagged figures both marked
     assert "2 of 3 figures" in html                                      # the grounding score
     assert "Conflicting 2024 revenue figures" in html                    # the AI-found issue
+    assert "Bank deposits in the records provided" in html
+    assert "$96,325" in html and "December bank statement.pdf" in html
+    assert "Total deposits 96,325" in html
+    assert "$160,000" in html and "Bank total needs a source" in html
