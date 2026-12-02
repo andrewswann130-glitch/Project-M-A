@@ -6,8 +6,9 @@
 {% set owner_action = questions_waiting or next_items or owner_steps %}
 <div class="owner-page-head">
   <div><p class="owner-context">{{ 'Hello, ' ~ first ~ '.' if first else 'Your workspace' }}</p>
-    <h1>{% if agreement_needed %}We're getting your workspace ready{% elif owner_action %}What we need from you next{% else %}You're all caught up{% endif %}</h1>
+    <h1>{% if agreement_needed %}We're getting your workspace ready{% elif agreement_update_needed %}Review your updated agreement{% elif owner_action %}What we need from you next{% else %}You're all caught up{% endif %}</h1>
     <p class="lead">{% if agreement_needed %}First, please read and sign our confidentiality agreement. Then you can send your records.
+      {% elif agreement_update_needed %}The updated agreement explains how Tieout can use AI to reconcile your records.
       {% elif owner_action %}Send the records below and answer any open questions. You can return whenever you're ready.
       {% else %}Nothing is waiting on you right now. New requests and released reports will appear here.{% endif %}</p></div>
 </div>
@@ -22,12 +23,16 @@
 
 <div class="home-grid">
 <div class="home-next">
-<section class="card next-action {{ 'attn' if agreement_needed or owner_action }}" aria-labelledby="next-action-title">
+<section class="card next-action {{ 'attn' if agreement_needed or agreement_update_needed or owner_action }}" aria-labelledby="next-action-title">
   <div class="section-heading"><h2 id="next-action-title">Your next action</h2><span class="stage">{{ stage }}</span></div>
   {% if agreement_needed %}
   <div class="question-action"><div><h3>Sign the confidentiality agreement</h3>
     <p class="muted">A short NDA that keeps your records private. You sign it here by typing your name; uploads open as soon as it's signed.</p></div>
     <a class="btn small" href="{{ url_for('portal_agreement') }}">Read and sign</a></div>
+  {% elif agreement_update_needed %}
+  <div class="question-action"><div><h3>Review the updated confidentiality agreement</h3>
+    <p class="muted">Read the new AI reconciliation disclosure and sign if you agree.</p></div>
+    <a class="btn small" href="{{ url_for('portal_agreement') }}">Review updated agreement</a></div>
   {% endif %}
   {% if questions_waiting %}
   <div class="question-action"><div><h3>{{ questions_waiting }} question{{ '' if questions_waiting == 1 else 's' }} awaiting your answer</h3>
@@ -52,7 +57,7 @@
   <div class="question-action"><div><h3>{{ step.label }}</h3><p class="muted">{{ step.detail }}</p></div>
     {% if step.href %}<a class="btn small" href="{{ url_for(step.href) }}">{{ step.label }}</a>{% endif %}</div>
   {% endif %}
-  {% if not agreement_needed and not owner_action %}<div class="owner-empty"><h3>No action needed</h3><p>We'll ask here if we need another record or answer from you.</p></div>{% endif %}
+  {% if not agreement_needed and not agreement_update_needed and not owner_action %}<div class="owner-empty"><h3>No action needed</h3><p>We'll ask here if we need another record or answer from you.</p></div>{% endif %}
 </section>
 
 <section class="card owner-releases" aria-labelledby="owner-releases-title">
