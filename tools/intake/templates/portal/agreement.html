@@ -4,6 +4,7 @@
 <div class="owner-page-head"><div><p class="owner-context">Before you send records</p>
   <h1>{{ title }}</h1>
   <p class="lead">{% if synthetic %}This is a practice room, so no agreement is needed here.
+    {% elif needed and signed_on %}Your earlier agreement is on file. Please read and sign this version if you agree to its updated AI reconciliation disclosure.
     {% elif needed %}Please read it, then sign at the bottom by typing your name.
     {% else %}Signed on {{ signed_on }}{% if signer %} by {{ signer }}{% endif %}.{% endif %}</p></div></div>
 
@@ -20,6 +21,7 @@
   <div class="card"><p style="margin:0">You're viewing as the client. Only the business owner can sign.</p></div>
   {% else %}
   <form method="post" action="{{ url_for('portal_agreement_sign') }}" class="card">
+    <input type="hidden" name="agreement_hash" value="{{ agreement_hash }}">
     <label for="signature" style="margin-top:0">Type your full name to sign</label>
     <input type="text" id="signature" name="signature" maxlength="120" required autocomplete="name" value="">
     <label class="check" style="margin-top:12px"><input type="checkbox" name="agree" value="1" required>
