@@ -6,7 +6,7 @@
 {% set cur = section_of(active) %}
 {% set curfolder = (folders|selectattr(0, 'equalto', folder)|first) if folder else None %}
 {# Pages whose numbers depend on the "records as of" date (checklist windows, tie-out years). #}
-{% set asof_pages = ('overview', 'client_page', 'numbers', 'addbacks', 'issues', 'value', 'summary', 'requests', 'owner_report') %}
+{% set asof_pages = ('overview', 'client_page', 'numbers', 'addbacks', 'issues', 'value', 'summary', 'requests', 'owner_report', 'ai_analysis') %}
 <div class="app-shell">
   <nav class="nav" id="nav" aria-label="Room navigation">
     <div class="nav-close"><button type="button" class="btn secondary small" id="nav-close" aria-label="Close navigation">{{ icon('x') }} Close</button></div>
@@ -25,7 +25,7 @@
     </ul>
     <h2 id="nav-index">Preparation</h2>
     <ul aria-labelledby="nav-index">
-      {% for ep, ix, label in sections %}
+      {% for ep, ix, label in sections if ep != 'ai_analysis' or c.is_synthetic %}
       <li{% if ep == 'client_page' %} class="document-section"{% endif %}><a href="{{ url_for(ep, cid=c.id) }}" {{ 'aria-current="page"'|safe if ep == active and not curfolder }}>
           <span class="ix">{% if ep != 'client_page' %}{{ ix }}{% endif %}</span><span class="lbl">{{ label }}</span>
           {%- if a %}

@@ -1,0 +1,104 @@
+{% extends "room.html" %}
+{% block title %}AI analysis · {{ c.name }}{% endblock %}
+{#- The hybrid agent run on this room's own records. The open-weight model decides which tie-out tools
+    to call; the tools (deterministic code) do every calculation; Claude writes the synthesis from the
+    tool results. Practice rooms only. Every step is shown, and every run is in the activity log. -#}
+{% block room %}
+<p class="section-lead">An open-weight model works through this room's records with the same tie-out tools staff use —
+  revenue against the tax return and bank, adjusted earnings, add-backs, issues and the readiness score. The tools do
+  all the arithmetic. Claude then writes a short buyer-facing synthesis from what the tools returned, and every
+  dollar figure in it is checked back against those results.</p>
+
+{% if not c.is_synthetic %}
+<div class="panel empty">
+  <strong>AI analysis runs on practice rooms only.</strong>
+  <p style="margin:var(--s2) 0 0">It sends this room's figures, file names and issue notes to an open-weight model host
+    as well as to Anthropic. The privacy page and engagement terms don't cover that host yet, so a real seller's room
+    stays out until they do. Use a room whose name starts with SYNTHETIC to try it.</p>
+</div>
+
+{% elif gap %}
+<div class="panel empty">
+  <strong>AI analysis is off.</strong>
+  <p style="margin:var(--s2) 0 0">Set <code>OPENWEIGHT_BASE_URL</code>, <code>OPENWEIGHT_API_KEY</code> and
+    <code>OPENWEIGHT_MODEL</code> for the open-weight model, and <code>ANTHROPIC_API_KEY</code> for Claude
+    (in <code>.env</code> or the server's environment). See <code>.env.example</code>.</p>
+</div>
+
+{% else %}
+<section class="panel" aria-labelledby="agent-run">
+  <header><h2 id="agent-run" style="margin:0">Run the analysis</h2>
+    <span>Takes up to two minutes · uses paid model calls</span></header>
+  <form method="post" data-busy="Running — this can take a minute or two…" class="agent-form">
+    <fieldset>
+      <legend>Who writes the result</legend>
+      <label><input type="radio" name="mode" value="hybrid" {{ 'checked' if models.strong and mode != 'baseline' }}
+        {{ 'disabled' if not models.strong }}><span>Hybrid — the open-weight model gathers, Claude writes
+        <small>{{ models.routine }}{% if models.strong %} + {{ models.strong }}{% endif %}</small></span></label>
+      <label><input type="radio" name="mode" value="baseline" {{ 'checked' if not models.strong or mode == 'baseline' }}><span>Baseline
+        — the open-weight model alone <small>for comparing against the hybrid</small></span></label>
+      {% if not models.strong %}<p class="caption">Claude isn't configured (<code>ANTHROPIC_API_KEY</code>), so only the
+        baseline can run.</p>{% endif %}
+    </fieldset>
+    <button class="btn">{{ 'Run again' if run or error else 'Run AI analysis' }}</button>
+  </form>
+</section>
+
+{% if error %}
+<div class="panel empty" role="alert">
+  <strong>The analysis didn't finish ({{ error.type }}).</strong>
+  <p style="margin:var(--s2) 0 0">{{ error.message }}</p>
+  <p class="caption">Nothing in the room changed. The attempt is in the activity log; check the keys and the
+    host's balance, then run it again.</p>
+</div>
+{% endif %}
+
+{% if run %}
+<section class="panel" aria-labelledby="agent-result">
+  <header><h2 id="agent-result" style="margin:0">Result</h2>
+    <span>{{ 'Hybrid' if mode == 'hybrid' else 'Baseline' }} · {{ run.steps|length }} step{{ '' if run.steps|length == 1 else 's' }}
+      · {{ '%.0f'|format(run.elapsed) }} s</span></header>
+  <ul class="agent-checks">
+    {% if run.stopped != 'done' %}
+    <li><span class="tag warn">Stopped early</span>
+      {% if run.stopped == 'time_budget' %}The open-weight model was still gathering when the time limit came, so the
+      write-up rests on the tools it had called.{% else %}The open-weight model hit the step limit before it finished
+      gathering.{% endif %}</li>
+    {% endif %}
+    <li>{% if not figures.checked %}<span class="tag info">No dollar figures</span> The write-up states no dollar amounts to check.
+      {% elif figures.unmatched %}<span class="tag bad">{{ figures.unmatched|length }} unmatched</span>
+      {{ figures.matched }} of {{ figures.checked }} dollar figures match a tool result. Check these before using any of it:
+      {% for f in figures.unmatched %}<mark>{{ f }}</mark>{{ ', ' if not loop.last }}{% endfor %}
+      {% else %}<span class="tag ok">All matched</span> All {{ figures.checked }} dollar figures match a tool result.{% endif %}</li>
+    <li>{% if names %}<span class="tag bad">Names</span> The write-up names {% for n in names %}<mark>{{ n }}</mark>{{ ', ' if not loop.last }}{% endfor %},
+      which a blind summary must not.{% else %}<span class="tag ok">Blind</span> None of the room's names appear in the write-up.{% endif %}</li>
+    <li>Tools called: {{ tools_used|join(', ') if tools_used else 'none' }}.</li>
+  </ul>
+  <h3 class="agent-h">Write-up <span class="muted">(draft for staff — not saved or sent anywhere)</span></h3>
+  {% if run.final_text %}<pre class="email agent-text">{{ run.final_text }}</pre>
+  {% else %}<p class="unavailable">The model returned no text.</p>{% endif %}
+</section>
+
+<section class="panel" aria-labelledby="agent-steps">
+  <header><h2 id="agent-steps" style="margin:0">Every step</h2><span>What each model did and what each tool returned</span></header>
+  <ol class="agent-steps">
+    {% for s in run.steps %}
+    <li>
+      <div class="agent-who">{% if s.model == 'strong' %}Claude · synthesis{% else %}Open-weight model{% endif %}
+        <span class="muted">{{ models.strong if s.model == 'strong' else models.routine }}</span></div>
+      {% if s.text %}<pre class="email agent-text">{{ s.text }}</pre>{% endif %}
+      {% for call in s.tool_calls %}
+      {% set r = s.tool_results[loop.index0].result if loop.index0 < s.tool_results|length else none %}
+      <details class="agent-call">
+        <summary>Called <code>{{ call.name }}</code>{% if r and r.error %} <span class="tag bad">{{ r.error }}</span>{% endif %}</summary>
+        <pre class="email agent-json">{{ r|tojson(indent=2) }}</pre>
+      </details>
+      {% endfor %}
+      {% if s.model == 'routine' and not s.tool_calls and not s.text %}<p class="muted">Stopped calling tools.</p>{% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

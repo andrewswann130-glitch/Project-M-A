@@ -25,7 +25,8 @@ from pathlib import Path
 
 from flask_login import current_user
 
-from . import (account_web, accounts, ai_assist, ai_reconcile, staff_ops, analysis, assets, auth, briefing, config, demo, economics, exhibit, inquiries, notify, pipeline,
+from . import (account_web, accounts, agent_router, agent_tools, ai_assist, ai_reconcile, staff_ops, analysis, assets, auth, briefing,
+               config, demo, economics, exhibit, inquiries, notify, pipeline,
                portal, portal_db, prospects, report, requests_owner, sample, scorecard, staff_portal, store, tieout)
 from .auth import access
 from .classify import DOC_TYPES
@@ -44,12 +45,13 @@ ACTION_LABELS = {"upload": "Uploaded", "view list": "Opened documents", "view fi
                  "export buyer summary": "Exported buyer summary", "export owner report": "Exported Sell-Ready Report",
                  "score against answer key": "Scored against answer key", "search": "Searched",
                  "export activity log": "Exported activity log", "view overview": "Opened overview",
-                 "upload refused (demo)": "Upload refused (demo)", "export index": "Exported document index"}
+                 "upload refused (demo)": "Upload refused (demo)", "export index": "Exported document index",
+                 "run AI analysis": "Ran AI analysis", "AI analysis failed": "AI analysis failed"}
 TABS = [("about", "About"), ("client_page", "Files"), ("numbers", "Numbers"), ("addbacks", "Add-backs"),
         ("issues", "Issues"), ("value", "Value"), ("summary", "Buyer summary")]
 
 # The data-room index down the left side: (page, index number, name)
-SECTIONS = [("ai_reconciliation", "AI", "AI reconciliation"),
+SECTIONS = [("ai_reconciliation", "AI", "AI reconciliation"), ("ai_analysis", "AI", "AI analysis"),
             ("about", "1", "Business overview"), ("client_page", "2", "Documents"),
             ("numbers", "3", "Financial tie-out"), ("addbacks", "4", "Add-backs & SDE"),
             ("issues", "5", "Diligence issues"), ("value", "6", "Valuation"), ("summary", "7", "Buyer summary"),
@@ -520,6 +522,58 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
             # shortcut: runs the model on each click with no caching; fine for synthetic rooms, revisit at real volume.
             recon = ai_reconcile.reconcile(store.documents(conn, cid))
         return page("ai_reconcile.html", cid, "ai_reconciliation", recon=recon)
+
+    # ---------- AI analysis: the hybrid agent on this room's records ----------
+    # gunicorn ends a request at 120 s (render*.yaml). The routine model starts no new call
+    # after AGENT_BUDGET seconds and every call is capped at AGENT_CALL_TIMEOUT, so the worst
+    # case is 45 + one routine call (30) + Claude's synthesis (30) = 105 s.
+    AGENT_BUDGET, AGENT_CALL_TIMEOUT = 45, 30
+
+    @app.route("/demo/c/<room:cid>/ai-analysis", methods=["GET", "POST"])
+    @access("staff")
+    def ai_analysis(cid):
+        """Run the hybrid agent on this room: the open-weight model calls the tie-out tools
+        over the room's own records, Claude writes the synthesis, and the page shows every
+        step. Practice (SYNTHETIC) rooms only: the privacy page and engagement terms don't
+        yet cover sending a real seller's figures to the open-weight model's host."""
+        c = load(cid)
+        try:
+            routine, strong = agent_router.from_env(timeout=AGENT_CALL_TIMEOUT)
+            gap = None
+        except RuntimeError as exc:
+            routine, strong, gap = None, None, str(exc)
+        models = {"routine": agent_router.describe_model(routine) if routine else None,
+                  "strong": agent_router.describe_model(strong) if strong else None}
+        if request.method == "GET":
+            return page("ai_analysis.html", cid, "ai_analysis", models=models, gap=gap)
+        if not c["is_synthetic"]:
+            abort(403)                                     # the page offers no button here; this is the real gate
+        if gap:                                            # the page says what to set; no status above 499 (test_portal matrix)
+            return page("ai_analysis.html", cid, "ai_analysis", models=models, gap=gap)
+
+        mode = "baseline" if request.form.get("mode") == "baseline" or strong is None else "hybrid"
+        sess = agent_tools.Session(conn, cid, as_of_date())
+        try:
+            result = agent_router.AgentRouter(
+                sess, routine, strong_model=strong if mode == "hybrid" else None, max_steps=8,
+            ).run(agent_router.DEFAULT_SELFTEST_TASK, time_budget=AGENT_BUDGET)
+        except Exception as exc:          # a bad key, a timeout, an out-of-credit host: say so, keep the page
+            app.logger.exception("AI analysis failed")
+            error = {"type": type(exc).__name__, "message": str(exc)[:300]}
+            store.log(conn, who(), "AI analysis failed", cid, detail=f"{mode}: {error['type']}: {error['message'][:160]}")
+            return page("ai_analysis.html", cid, "ai_analysis", models=models, gap=None, mode=mode, error=error)
+
+        a = sess.bundle()
+        figures = agent_router.check_figures(result)
+        names = briefing.names_in_text(result.final_text or "", a, c)
+        tools_used = result.tool_calls_made()
+        store.log(conn, who(), "run AI analysis", cid, detail=(
+            f"{mode} ({models['routine']}" + (f" + {models['strong']}" if mode == "hybrid" else "") + "); "
+            f"stopped: {result.stopped}; {len(result.steps)} steps in {result.elapsed:.0f}s; "
+            f"tools: {', '.join(tools_used) or 'none'}; "
+            f"dollar figures matched {figures['matched']}/{figures['checked']}; names flagged: {len(names)}"))
+        return page("ai_analysis.html", cid, "ai_analysis", a=a, models=models, gap=None, mode=mode,
+                    run=result, figures=figures, names=names, tools_used=tools_used)
 
     # ---------- Numbers ----------
     @app.get("/demo/c/<room:cid>/numbers")

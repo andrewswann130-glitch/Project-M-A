@@ -181,4 +181,14 @@
       if (link) { e.preventDefault(); location.href = link.href; }
     });
   }
+
+  /* ------------------------------------------------------------------ slow, paid actions */
+  // A form marked data-busy (the AI analysis run) says it is working and can't be sent twice:
+  // a second click would start a second set of paid model calls.
+  $$("form[data-busy]").forEach(form => form.addEventListener("submit", e => {
+    if (form.getAttribute("aria-busy") === "true") { e.preventDefault(); return; }
+    form.setAttribute("aria-busy", "true");
+    const button = $("button:not([type]), button[type=submit]", form);
+    if (button) setTimeout(() => { button.disabled = true; button.textContent = form.dataset.busy; });
+  }));
 })();

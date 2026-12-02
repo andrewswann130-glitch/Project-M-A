@@ -377,6 +377,46 @@ def test_document_index_search_and_source_findings_work_at_desktop_and_phone(new
     assert "owner can see" in p.locator("label", has_text="Reply to owner").first.inner_text()
 
 
+def test_ai_analysis_runs_once_and_reads_on_a_phone(new_page, site, monkeypatch):
+    """The AI analysis page: keyboard-reachable choices, a run button that can't start a second set of paid calls,
+    and a result (write-up, checks, every step) that fits a desktop and a phone. Scripted models, no network."""
+    from intake import agent_router as ar
+    calls = {"routine": 0}
+
+    class SlowRoutine:                         # slow enough to see the busy state, then gathers and stops
+        def __init__(self):
+            self.inner = ar.ScriptedModel.sweeping("tie_out", "list_issues", text="Gathered.")
+
+        def complete(self, system, messages, tools):
+            calls["routine"] += 1
+            time.sleep(0.6)
+            return self.inner.complete(system, messages, tools)
+    strong = ar.ScriptedModel([ar.ModelResponse(text="SYNTHETIC write-up. Revenue figure $123,456 is not from a tool.")])
+    monkeypatch.setattr(ar, "from_env", lambda **kw: (SlowRoutine(), strong))
+    p = _staff(new_page, site)
+    url = site["base"] + _room(p, site) + "/ai-analysis"
+    p.goto(url)
+    assert p.locator('input[name=mode][value=hybrid]').is_checked()
+    p.locator('input[name=mode][value=baseline]').focus()
+    p.keyboard.press("ArrowUp")                # radios move with the arrow keys
+    assert p.locator('input[name=mode][value=hybrid]').is_checked()
+    assert p.get_by_role("button", name="Run AI analysis").is_visible()
+    # Click, look at the busy state, and send again, all in one step inside the page: Playwright's own click waits
+    # for the navigation, and a separate evaluate can land after the result page replaces this one.
+    busy, disabled, label = p.evaluate("""() => new Promise(done => {
+      const f = document.querySelector('form[data-busy]'), b = f.querySelector('button');
+      b.click();
+      setTimeout(() => { const seen = [f.getAttribute('aria-busy'), b.disabled, b.textContent]; f.requestSubmit(); done(seen); }, 50);
+    })""")
+    assert busy == "true" and disabled and "Running" in label
+    p.wait_for_selector("text=Every step", timeout=20_000)
+    assert calls["routine"] == 2               # one run: two routine calls (tools, then stop), not four
+    assert "<mark>$123,456</mark>" in p.content()
+    for width in (1440, 390):
+        p.set_viewport_size({"width": width, "height": 900})
+        assert not _layout_problems(p), (width, _layout_problems(p))
+
+
 def test_staff_drawer_works_from_the_keyboard(new_page, site):
     p = _staff(new_page, site)
     room = _room(p, site)
