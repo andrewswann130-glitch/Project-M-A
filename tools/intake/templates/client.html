@@ -26,8 +26,11 @@
   <a class="workspace-tab" href="{{ url_for('client_page', cid=c.id, checklist=1) }}#required">Required documents</a>
   <a class="workspace-tab" href="{{ url_for('activity', cid=c.id) }}">Activity log</a>
 </div>
+{% set mix = namespace(rules=0, routine=0, claude=0, person=0) %}
+{% for d in docs %}{% if d.sorted_by == 'rules' %}{% set mix.rules = mix.rules + 1 %}{% elif d.sorted_by == 'routine' %}{% set mix.routine = mix.routine + 1 %}{% elif d.sorted_by == 'claude' %}{% set mix.claude = mix.claude + 1 %}{% else %}{% set mix.person = mix.person + 1 %}{% endif %}{% endfor %}
 <div class="index-meta">
   <span>{{ ns.total }} document{{ '' if ns.total == 1 else 's' }}{% if curf %} in this folder{% else %} in this room{% endif %}</span>
+  {% if not curf %}<span>Sorted by {{ mix.rules }} rules{% if mix.routine %}, {{ mix.routine }} open-weight model{% endif %}{% if mix.claude %}, {{ mix.claude }} Claude{% endif %}{% if mix.person %}, {{ mix.person }} by hand{% endif %}</span>{% endif %}
   <span>Grouped by classification · select a file to read its redacted text</span>
 </div>
 {% if not uploads_on %}
@@ -100,7 +103,7 @@
         <td class="period {{ 'unknown' if d|period == '-' }}">{{ d|period if d|period != '-' else 'Not identified' }}</td>
         <td>{% if st == 'review' %}<span class="status warn">Needs review</span><div class="docmeta">{{ d.human_reason }}</div>
             {% elif st == 'duplicate' %}<span class="status">Duplicate</span><div class="docmeta">Same file as {{ d.duplicate_of }}</div>
-            {% else %}<span class="status ok">Filed</span>{% endif %}</td>
+            {% else %}<span class="status ok">Filed</span>{% if d.sorted_by == 'routine' %} <span class="tag info" title="Classified by the open-weight model">Open-weight</span>{% elif d.sorted_by == 'claude' %} <span class="tag" title="Escalated to Claude">Claude</span>{% endif %}{% endif %}</td>
         <td class="added opt">{{ d.uploaded_at[:10] }}</td>
         <td class="added-by opt-wide">{{ d.uploaded_by }}</td>
         <td class="acts opt">{% if d.owner_file_id %}<a class="btn link small" href="{{ url_for('staff_file', cid=c.id, fid=d.owner_file_id) }}"
