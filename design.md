@@ -1,13 +1,14 @@
 # Design system
 
-The visual system for the firm — an AI consulting practice that builds AI systems for small
-businesses — and for the products it ships (Tieout is the first). One identity across the marketing
-site, the staff workspace and the client portal. **Every UI change follows this file** (see `CLAUDE.md`).
+The visual system for **Tieout** — an AI consulting firm that builds AI systems for small
+businesses — one identity across the marketing site, the staff workspace and the client portal.
+**Every UI change follows this file** (see `CLAUDE.md`).
 
-The target is the polish of **Accenture and McKinsey** (institutional trust: a dark base, generous
-whitespace, restraint) fused with **Stripe and Linear** (product craft: a sharp type scale, one accent
-used with discipline, subtle depth, a strict 8px grid). The result should read as *a serious firm
-that builds real software* — never as a template, a SaaS card kit, or an "AI" cliché.
+The primary references are **Carta and Middesk** (trust-first B2B fintech: the product as the hero
+image, a logo-and-stat trust strip, a quote band, compliance shown plainly, generous air between
+hairline-separated sections — see §10). Behind them, the institutional restraint of **Accenture and
+McKinsey** and the product craft of **Stripe and Linear**. The result should read as *a serious
+firm that builds real software* — never as a template, a SaaS card kit, or an "AI" cliché.
 
 ---
 
@@ -51,7 +52,8 @@ A figure that is *wrong* is red; a figure that *ties* is green; nothing else get
 
 Same roles, inverted ground. `--bg #0B1018`, `--surface-2 #121A26`, `--border #1F2A3A`,
 `--ink/#text #E8ECF2`, `--text-2 #A9B4C4`, accent unchanged (`#1D5BFF` passes on dark). Dark mode
-is optional for the marketing site and expected in the workspace.
+is for the **workspace and client portal only**. The marketing site is always light; its dark
+`--navy` bands are a light-site device, not a theme.
 
 ### Contrast (checked)
 
@@ -94,8 +96,9 @@ inside components, never for layout).
 
 `4 · 8 · 12 · 16 · 24 · 32 · 40 · 48 · 64 · 80 · 96 · 128`
 
-- **Section rhythm:** 96–128px vertical padding on desktop, 56–72px on phones. Whitespace is a
-  feature; never fill a gap with decoration.
+- **Section rhythm:** 96–160px vertical padding on desktop (feature lists and proof sections at the
+  top of that range — Carta and Middesk both run wider than feels safe), 56–72px on phones.
+  Whitespace is a feature; never fill a gap with decoration.
 - **Container:** max-width **1200px**, side gutters 24px (16px on phones). Reading columns 640–720px.
 - **Component padding:** cards 24px, compact cards 16px, buttons 0 × 20px (md), inputs 0 × 14px.
 - **Stacks:** related items 8–12px apart, groups 24px, sections 48–64px.
@@ -160,10 +163,35 @@ a box; never shrink the type.
 
 **Sheet / drawer** — slides from the right, 480px, `--shadow-lg`, dim scrim 40% navy.
 
-**Footer** — `--navy`, `--on-navy` text, wordmark, ≤ 2 link columns, the disclosures.
+**Trust strip** — directly under the hero: one headline figure in Figure style (a real, traceable
+count) beside a single row of client/partner logos in `--text-3` monochrome, 32px tall, evenly
+spaced, optionally auto-scrolling. Only real logos used with permission; never a fabricated one.
 
-**Wordmark** — the existing two-records-and-a-tie mark is kept; the tie line is `--accent`, the
-records `--ink` (or `--on-navy` on dark). Never stretch, recolor, or add a tagline to it.
+**Stat row** — 3 (max 4) figures in a hairline-separated row: the number at Figure/H1 size, a
+Caption beneath. Every stat must be real and sourced (`ESTIMATE` if modeled). Never invent a stat
+to fill the row — fewer real numbers beat a full row of fake ones.
+
+**Testimonial band** — a full-width `--surface-2` (or `--navy`) band with one quote at Body L /
+H3 weight, the attribution in Caption, optionally a 3-stat row beneath. One per page. Only real,
+attributed quotes.
+
+**Compliance / security cards** — a 2×2 grid mixing dark (`--navy`, `--on-navy` text) and light
+cards: what is protected, how, and any audited claim (e.g. a SOC 2 report) stated plainly with its
+date. Never show a badge for a certification the firm does not hold.
+
+**Dark card** — a card on `--navy` with `--on-navy` text and a `rgba(255,255,255,.12)` hairline
+border; used only inside the compliance grid and dark bands, never mixed into a light card row.
+
+**Repeated primary CTA** — the same primary button and label (e.g. "Request a readiness check")
+appears in the nav, the hero, and once more at the end of the page. Nowhere else.
+
+**Footer** — `--navy`, `--on-navy` text, wordmark, ≤ 4 link columns, a hairline separator, the
+disclosures and legal line.
+
+**Wordmark** — the Tieout two-records-and-a-tie mark is the firm's mark and appears on every
+surface (marketing, workspace, portal); the tie line is `--accent`, the records `--ink` (or
+`--on-navy` on dark). Never stretch, recolor, or add a tagline to it. An oversized wordmark as the
+footer's final sign-off (as Middesk does) is allowed on the marketing site only.
 
 ---
 
@@ -226,19 +254,58 @@ with Escape to close.
 
 ---
 
-## 10. References compared and decisions left open
+## 10. Reference patterns (Carta and Middesk — primary)
 
-**Compared (by principle, not copied):** Accenture and McKinsey — the dark institutional base,
-long-form whitespace, and restraint with imagery; Stripe — the tight display tracking, one brand
-accent used with discipline, tabular figures; Linear — low-contrast chrome so content leads, a
-compact nav with one clear current item, subtle layered shadows. UXKIN comparison tools were not
-connected in this session; these are their established conventions, not a live crawl.
+Both homepages were loaded live and read in full (Playwright, 2026-12-02). Patterns only — no
+logos, copy or exact layouts are reused.
 
-**Decisions left to the owner**
-1. **The firm's name.** This file is written for "the firm"; the wordmark is still the Tieout mark.
-2. **The accent.** `#1D5BFF` (Signal Blue) is the recommendation — trust + modern. Alternatives that
-   fit the brief: a deeper royal `#1F4FD8`, or an indigo `#4F46E5`. Pick one; never more than one.
-3. **Dark mode scope** — workspace only, or the marketing site too.
-4. **Applying it to the live code.** The current site runs *two* older systems (a violet app, a
-   green/ivory marketing pair). Migrating `tools/intake/assets/tieout.css` and the React `frontend/`
-   to these tokens is the next project, done once, everywhere — not page by page.
+**Shared section structure** (the order both follow; Tieout's marketing pages follow it too):
+1. Nav — logo, ≤ 6 items, *Sign in* + one filled CTA.
+2. Hero — one statement, one CTA, the **product itself** as the image (Middesk floats an app
+   screenshot; Carta uses an abstract dark field). Tieout uses the real tie-out exhibit.
+3. **Trust strip** — immediately under the hero: a headline figure beside a monochrome
+   client-logo row (Carta's scrolling marquee; Middesk's static row).
+4. Feature/product sections — Middesk stacks numbered, hairline-separated features with very large
+   gaps between them; both alternate light sections with full-bleed **dark bands**.
+5. **Proof** — a testimonial band (Carta: a full-width quote band; Middesk: a quote card with a
+   3-stat row beneath it).
+6. **Trust / compliance** — Middesk's 2×2 grid of dark + light cards (regulated industries,
+   audit-friendly data, SOC 2, regulatory compliance).
+7. **Stat row** — 3 oversized numerals with captions.
+8. "The latest from …" — 3–4 resource cards with date, title, tag.
+9. Closing CTA — the same primary button again.
+10. Footer — 4–6 link columns, a separator, a legal line; Middesk ends with an oversized wordmark.
+
+**How they show trust:** logos and one big number *before* any feature claim; real stats with
+captions; one attributed quote; compliance stated as plain cards, not badges-as-decoration;
+product screenshots instead of illustrations. Tieout adopts all of these, under the Honor-System
+constraint that every number, logo and quote must be real and sourced.
+
+**Cards and buttons:** both use generously rounded cards (≈12–16px) with hairline borders and
+almost no shadow at rest; Middesk mixes dark-navy and light cards in one grid. Buttons are a
+single filled accent CTA with a quiet secondary, and the primary label repeats verbatim down the
+page. Tieout's `--r-lg` 14px border-only cards and the repeated-CTA rule match this.
+
+**Whitespace:** both run wider than a typical SaaS page — roughly 120–160px between sections, with
+features separated by hairlines and air rather than boxes. That is why the section rhythm in §3
+tops out at 160px and why "don't put everything in a card" is a rule.
+
+**Deliberately not adopted:** their serif display faces (Inter stays, per the brief); Middesk's
+lime-green and Carta's orange accents (one accent, `#1D5BFF`); Carta's dot-grid texture; and any
+dark-mode marketing theme (Tieout's marketing site is light, with dark bands only).
+
+## 11. References compared and the one decision left open
+
+**Primary (loaded live):** Carta — headline-stat + logo marquee, full-width quote band, dark/light
+alternation, dense footer. Middesk — product-screenshot hero, hairline numbered features, quote +
+stat row, compliance card grid, oversized wordmark sign-off.
+**Secondary (by principle):** Accenture/McKinsey — institutional dark base and restraint; Stripe —
+tight tracking, disciplined accent, tabular figures; Linear — low-contrast chrome, compact nav,
+layered subtle shadows.
+
+**Settled:** firm name **Tieout**; accent **`#1D5BFF`** (Signal Blue); dark mode **workspace and
+client portal only**, marketing always light.
+
+**Left to the owner — applying it to the live code.** The site still runs two older systems (a
+violet app, a green/ivory marketing pair). Migrating `tools/intake/assets/tieout.css` and the React
+`frontend/` to these tokens is the next project — once, everywhere, not page by page.
