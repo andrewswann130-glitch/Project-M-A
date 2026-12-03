@@ -12,6 +12,7 @@ Pages for each business (the tabs across the top), in the order the work happens
 from __future__ import annotations
 
 import os
+import sqlite3
 
 import click
 import re
@@ -99,11 +100,24 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
     app.before_request(lambda: auth.enforce(conn))
     app.after_request(auth.inject_csrf)
 
+    @app.before_request
+    def release_leaked_transaction():
+        # A transaction still open when a new request starts leaked from an earlier one. Left alone it keeps a
+        # read snapshot, and this connection's next write fails at once ("database is locked", BUSY_SNAPSHOT).
+        if conn.in_transaction:
+            app.logger.warning("sqlite: a transaction leaked from an earlier request; rolled back")
+            conn.rollback()
+
     @app.teardown_request
     def release_failed_transaction(exc):
         # A write that fails mid-request leaves the shared connection inside its transaction, holding a read
         # lock that keeps the mail worker from committing; every later write then fails too. Roll it back.
-        if exc is not None and conn.in_transaction:
+        if exc is None:
+            return
+        if isinstance(exc, sqlite3.OperationalError):
+            app.logger.error("sqlite: %s (%s) journal=%s in_transaction=%s", getattr(exc, "sqlite_errorname", "?"), exc,
+                             conn.execute("PRAGMA journal_mode").fetchone()[0], conn.in_transaction)
+        if conn.in_transaction:
             conn.rollback()
 
     @app.after_request
@@ -876,7 +890,8 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
         """Render's health check: the app is up and its database answers."""
         conn.execute("SELECT 1").fetchone()
         return {"status": "ok", "demo_mode": cfg.demo_mode, "commit": (os.environ.get("RENDER_GIT_COMMIT") or "unknown")[:7],
-                "schema": store.SCHEMA_VERSION}, 200
+                "schema": store.SCHEMA_VERSION, "journal": conn.execute("PRAGMA journal_mode").fetchone()[0],
+                "in_transaction": conn.in_transaction}, 200
 
     # Exhibit A is computed from the isolated public practice sample, then kept for five
     # minutes: the free server has a tenth of a CPU and the landing page is the busiest page.
