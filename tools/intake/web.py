@@ -864,13 +864,49 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
                         mimetype="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                         headers={"Content-Disposition": 'attachment; filename="SYNTHETIC_Sample_Sell_Ready_Report.docx"'})
 
+    # The marketing pages. Facts come from the model (pct), the sample exhibit and the repo docs; nothing else.
+    def render_page(name, **extra):
+        m, _ = economics.model_inputs()
+        return render_template(name, pct=m["pct"], ex=landing_exhibit(), contact=portal.contact(), **extra)
+
+    @app.get("/services")
+    @access("public")
+    def services():
+        return render_page("services.html")
+
+    @app.get("/how-it-works")
+    @access("public")
+    def how_it_works():
+        return render_page("how_it_works.html")
+
+    @app.get("/brokers")
+    @access("public")
+    def brokers():
+        return render_page("brokers.html")
+
+    @app.get("/pricing")
+    @access("public")
+    def pricing():
+        return render_page("pricing.html")
+
+    def render_contact(form, error, status=200):
+        return render_page("contact.html", roles=inquiries.ROLES, bands=inquiries.REVENUE_BANDS, form=form, error=error), status
+
+    @app.get("/contact")
+    @access("public")
+    def contact():
+        role = request.args.get("role")
+        return render_contact({"role": role} if role in inquiries.ROLES else {}, None)
+
     @app.post("/request")
     @access("public")
     def request_check():
         try:
             leads.add(request.form)
         except inquiries.InvalidInquiry as exc:
-            return render_landing(request.form, str(exc), 400)
+            # The error goes back to the page the form was on, with the answers kept.
+            back = render_contact if request.form.get("origin") == "contact" else render_landing
+            return back(request.form, str(exc), 400)
         return redirect(url_for("thanks"))
 
     # Square serif "T" in a frame: the same mark as the top bar.

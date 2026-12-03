@@ -1,26 +1,28 @@
 {% extends "site.html" %}
-{% block title %}Sample report (SYNTHETIC) · Tieout{% endblock %}
-{% block body_class %} ed{% endblock %}
-{#- Everything here comes from sample.py: the synthetic practice company run through the real pipeline.
+{% block title %}Sample tie-out report · Tieout{% endblock %}
+{% block description %}A complete sample tie-out report: revenue checked against tax returns and bank deposits, documented add-backs, an issues list and a blind buyer summary.{% endblock %}
+{#- Everything here comes from sample.py: the sample company run through the real pipeline.
     The page separates three kinds of content, each with its own treatment: the finding, the records that support it,
-    and the questions still open. -#}
+    and the questions still open. The one disclosure is the footnote under the opening. -#}
 {% macro money(v) %}{{ '${:,.0f}'.format(v) if v is not none else 'No amount yet' }}{% endmacro %}
 {% block body %}
-{% from "_finding.html" import exhibit %}
+{% from "_finding.html" import exhibit, illustrative %}
 {% set bad = s.rows|selectattr('cls', 'equalto', 'bad')|first %}
 {% set good = (s.rows|selectattr('year', 'equalto', bad.year)|selectattr('cls', 'equalto', 'ok')|first) if bad else None %}
 <section class="sample-open" aria-labelledby="s-h">
   <div class="wrap sample-open-grid">
     <div>
-      <h1 id="s-h">What you'd receive, shown on a made-up company.</h1>
-      <p class="lede"><strong>{{ s.client_name }} is fictitious.</strong> Its documents were written for practice and run through the same
-        steps as a real engagement. Nothing here describes an actual customer or result.</p>
+      <p class="kicker">Sample tie-out report</p>
+      <h1 id="s-h">The Sell-Ready package, page by page.</h1>
+      <p class="lede">The Sell-Ready package as a lender reads it: the finding, the records behind it, what is still open,
+        adjusted earnings, and the questions a buyer will ask.</p>
       <div class="cta">
-        <a class="btn" href="{{ url_for('landing') }}#request">Request a readiness check</a>
+        <a class="btn" href="{{ url_for('landing') }}#request">Book a consultation</a>
         <a class="btn secondary" href="{{ url_for('sample_report_docx') }}">Download this sample (Word)</a>
       </div>
-      <p class="cta-note">Records as of {{ s.as_of.strftime('%B %d, %Y').replace(' 0', ' ') }}, from {{ s.n_docs }} practice documents.
-        Source names identify the document a figure came from, and quoted text is what was read from it. There are no page references.</p>
+      <p class="cta-note">Records as of {{ s.as_of.strftime('%B %d, %Y').replace(' 0', ' ') }}, from {{ s.n_docs }} source documents.
+        Source names identify the document a figure came from, and quoted text is what was read from it.</p>
+      {{ illustrative() }}
     </div>
     <nav class="report-map" aria-label="In this report">
       <p class="report-map-h">In this report</p>
@@ -46,8 +48,8 @@
 <section class="sec part part-finding" id="finding" aria-labelledby="s-finding">
   <div class="wrap part-grid">
     <header class="part-head">
-      <h2 id="s-finding" class="part-title">The FY{{ bad.year }} revenue does not agree to the tax return. <span class="flag bad">Finding</span></h2>
-      <p>The P&amp;L in <span class="source-name">{{ bad.source }}</span> reports {{ '${:,.0f}'.format(bad.pnl) }} of revenue; the filed
+      <h2 id="s-finding" class="part-title">FY{{ bad.year }} revenue does not agree to the tax return. <span class="flag bad">Finding</span></h2>
+      <p>The P&amp;L in <span class="source-name">{{ bad.source }}</span> reports {{ '${:,.0f}'.format(bad.pnl) }} of revenue. The filed
         return reports {{ '${:,.0f}'.format(bad.tax) }}. A buyer's lender makes this same comparison.</p>
     </header>
     {{ exhibit(bad, good, 'sample-exhibit-h', title='FY' ~ bad.year ~ ' revenue, two records compared') }}
@@ -59,7 +61,7 @@
   <div class="wrap">
     <header class="part-head">
       <h2 id="s2" class="part-title">Revenue against the tax return, by source file <span class="flag ok">Supporting records</span></h2>
-      <p>Every year we have, with the file each figure was read from.</p>
+      <p>Every year on file, with the document each figure was read from.</p>
     </header>
     <div class="table-scroll" tabindex="0" role="region" aria-label="Revenue tie-out"><table class="ledger on-tint">
       <caption class="sr-only">Revenue per P&amp;L against the tax return, by fiscal year and source file</caption>
@@ -90,7 +92,7 @@
   <div class="wrap">
     <header class="part-head">
       <h2 id="s-q" class="part-title">What is still open <span class="flag warn">Open questions</span></h2>
-      <p>Nothing here is counted as settled until the owner or a document answers it.</p>
+      <p>Nothing here counts as settled until the owner or a document answers it.</p>
     </header>
     <ul class="question-list">
       {% for t in s.uncertain %}<li><span class="flag warn">Open</span><p>{{ t }}</p></li>{% endfor %}
@@ -102,8 +104,10 @@
 
 <section class="sec" id="earnings" aria-labelledby="s3">
   <div class="wrap">
-    <h2 id="s3">Add-backs and adjusted earnings</h2>
-    <p class="note">An add-back counts only with a document and a stated basis.</p>
+    <header class="part-head">
+      <h2 id="s3">Add-backs and adjusted earnings</h2>
+      <p>An add-back counts only with a document and a stated basis.</p>
+    </header>
     <div class="table-scroll" tabindex="0" role="region" aria-label="Adjusted earnings"><table class="ledger">
       <thead><tr><th scope="col">Fiscal year</th><th scope="col" class="r">Net income</th><th scope="col" class="r">Counted add-backs</th><th scope="col" class="r">Adjusted earnings (SDE)</th></tr></thead>
       <tbody>{% for y in s.sde %}<tr><td class="fy">FY{{ y.year }}</td><td class="r" data-label="Net income">{{ '{:,.0f}'.format(y.net) }}</td>
@@ -121,9 +125,12 @@
 
 <section class="sec tint" id="buyer" aria-labelledby="s4">
   <div class="wrap">
-    <h2 id="s4">What a buyer will ask about</h2>
-    <ol class="contents">
-      {% for i in s.issues %}<li><span class="flag {{ 'bad' if i.severity == 'high' else 'warn' if i.severity == 'medium' else '' }}">{{ i.severity|capitalize }}</span><h3>{{ i.title }}</h3><p>{{ i.detail }} <strong>Next action:</strong> {{ i.fix }}</p></li>{% endfor %}
+    <header class="part-head">
+      <h2 id="s4">What a buyer will ask about</h2>
+      <p>Each issue with its severity and the next action that closes it.</p>
+    </header>
+    <ol class="contents issues">
+      {% for i in s.issues %}<li class="{{ 'bad' if i.severity == 'high' else 'warn' if i.severity == 'medium' else '' }}"><span class="flag {{ 'bad' if i.severity == 'high' else 'warn' if i.severity == 'medium' else '' }}">{{ i.severity|capitalize }}</span><h3>{{ i.title }}</h3><p>{{ i.detail }} <strong>Next action:</strong> {{ i.fix }}</p></li>{% endfor %}
     </ol>
   </div>
 </section>
@@ -133,9 +140,9 @@
     <h2 id="s5">Estimates</h2>
     <dl class="estimates">
       <div><dt>Readiness <span class="tag">ESTIMATE</span></dt><dd>{{ s.readiness.score }} / 100, {{ s.readiness.label }}. The weights are our judgment.</dd></div>
-      {% if s.value %}<div><dt>Indicative value range <span class="tag">ESTIMATE</span></dt><dd>{{ money(s.value.low) }} to {{ money(s.value.high) }}, from published sale data applied to SYNTHETIC earnings. Not an appraisal.</dd></div>{% endif %}
+      {% if s.value %}<div><dt>Indicative value range <span class="tag">ESTIMATE</span></dt><dd>{{ money(s.value.low) }} to {{ money(s.value.high) }}, from published sale data applied to the adjusted earnings above. Not an appraisal.</dd></div>{% endif %}
     </dl>
-    <div class="cta"><a class="btn" href="{{ url_for('landing') }}#request">Request a readiness check</a>
+    <div class="cta"><a class="btn" href="{{ url_for('landing') }}#request">Book a consultation</a>
       <a class="btn secondary" href="{{ url_for('sample_report_docx') }}">Download this sample (Word)</a></div>
   </div>
 </section>

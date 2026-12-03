@@ -12,7 +12,7 @@
 <section class="panel flush" aria-labelledby="t1">
   <header><h2 id="t1" style="margin:0">Revenue: financial statements to tax returns</h2>
     <span class="muted" style="font-size:13px">Agrees within {{ tol.dollars|money }} or {{ (tol.pct * 100)|round(1) }}%, whichever is larger</span></header>
-  <div class="table-scroll">
+  <div class="table-scroll" tabindex="0" role="region" aria-label="Revenue against tax returns, table">
   <table class="schedule">
     <thead><tr><th scope="col">Fiscal year</th><th scope="col">Financial statement</th><th scope="col" class="num">Revenue per financials</th>
       <th scope="col" class="num">Revenue per tax return</th><th scope="col" class="num">Difference</th><th scope="col">Result</th></tr></thead>
@@ -53,7 +53,7 @@
 <section class="panel flush" aria-labelledby="t2">
   <header><h2 id="t2" style="margin:0">Revenue: financial statements to bank deposits</h2>
     <span class="muted" style="font-size:13px">Consistent within ±{{ (tol.bank * 100)|round|int }}%</span></header>
-  <div class="table-scroll">
+  <div class="table-scroll" tabindex="0" role="region" aria-label="Revenue against bank deposits, table">
   <table class="schedule">
     <thead><tr><th scope="col">Fiscal year</th><th scope="col">Months of statements</th><th scope="col" class="num">Deposits</th>
       <th scope="col" class="num">Revenue, same months</th><th scope="col" class="num">Difference</th><th scope="col">Result</th></tr></thead>
@@ -80,7 +80,7 @@
 <section class="panel flush" aria-labelledby="t3">
   <header><h2 id="t3" style="margin:0">Summary by year</h2>
     {% if a.growth is not none %}<span class="muted" style="font-size:13px">Revenue growth, FY{{ a.trend[0][0] }}–FY{{ a.trend[-1][0] }}: {{ a.growth|pct }} a year</span>{% endif %}</header>
-  <div class="table-scroll">
+  <div class="table-scroll" tabindex="0" role="region" aria-label="Summary by year, table">
   <table class="schedule">
     <thead><tr><th scope="col">Fiscal year</th><th scope="col" class="num">Revenue</th><th scope="col" class="num">Gross profit</th>
       <th scope="col" class="num">Net income</th><th scope="col" class="num">SDE</th></tr></thead>

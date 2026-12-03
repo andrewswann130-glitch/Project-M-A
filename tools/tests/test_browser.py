@@ -237,8 +237,8 @@ def test_exhibit_a_on_a_fresh_start_and_public_navigation(new_page, site):
     p = new_page()
     p.goto(site["base"] + "/")
     text = " ".join(p.inner_text("body").split())
-    assert "Get your records ready for a buyer." in text and "(12,650)" in text and "$12,650" in text
-    assert "Which P&L is final?" in text and "Fictional example" in text
+    assert "Financials a buyer's lender will accept." in text and "(12,650)" in text and "$12,650" in text
+    assert "Which P&L is final?" in text and "Illustrative engagement" in text
     assert "sign-in required" in text and "3,500" not in text and "of the sale price, through a licensed partner" in text
     assert not re.findall(r"(?i)\b(audit\w*|review\w*|compilation\w*)", text)
     for word in ("not a CPA firm", "no assurance", "legal, tax or investment advice"):
@@ -259,8 +259,8 @@ def test_the_finding_sits_beside_the_headline_on_desktop_and_below_the_actions_o
     p.goto(site["base"] + "/")
     h1, ex = p.locator("#hero-h").bounding_box(), p.locator(".hero .finding").bounding_box()
     assert ex["x"] > h1["x"] + h1["width"] and ex["y"] < h1["y"] + h1["height"], (h1, ex)
-    assert p.locator(".hero .cta .btn").nth(0).inner_text() == "Request a readiness check"
-    assert p.locator(".hero .cta .btn").nth(1).inner_text() == "See a sample report"
+    assert p.locator(".hero .cta .btn").nth(0).inner_text() == "Book a consultation"
+    assert p.locator(".hero .cta .btn").nth(1).inner_text() == "See how it works"
     p.set_viewport_size({"width": 390, "height": 844})
     p.goto(site["base"] + "/")
     actions = p.locator(".hero .cta").bounding_box()
@@ -319,7 +319,7 @@ def test_sample_report_opens_and_downloads_without_sign_in(new_page, site):
     p.goto(site["base"] + "/")
     p.locator(".report-preview a", has_text="sample report").click()
     p.wait_for_url("**/sample-report")
-    assert "fictitious" in p.inner_text("main") and p.locator(".synthetic-mark").count() >= 1
+    assert "fictional" in p.inner_text("main") and p.locator(".footnote").count() == 1
     with p.expect_download() as dl:
         p.click("text=Download this sample")
     assert "SYNTHETIC" in dl.value.suggested_filename
@@ -718,7 +718,7 @@ def test_the_client_journey_in_a_real_browser(new_page, open_site, tmp_path):
 
     # Create account: errors are announced, answers are kept, and focus can reach everything.
     p.goto(base + "/")
-    assert p.locator("a", has_text="Request a readiness check").first.is_visible()
+    assert p.locator("a", has_text="Book a consultation").first.is_visible()
     p.locator("a", has_text="Create an account").first.click()
     assert p.url.endswith("/register")
     _check_widths(p, base + "/register", "1_create_account")

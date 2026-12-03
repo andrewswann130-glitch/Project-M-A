@@ -5,7 +5,7 @@
   <div class="kicker">Tieout client portal</div>
   <h1>Create an account</h1>
   <p class="lede">An account gives you a place to work with Tieout once we've agreed to work together. It doesn't start an engagement.
-    Not ready for that? <a href="{{ url_for('landing') }}#request">Request a readiness check</a> instead.</p>
+    Not ready for that? <a href="{{ url_for('contact') }}">Book a consultation</a> instead.</p>
   {% if error %}<div class="err" role="alert" id="reg-error">{{ error }}</div>{% endif %}
   <form method="post" class="panel" {% if error %}aria-describedby="reg-error"{% endif %}>
     <label for="name" style="margin-top:0">Your name</label>

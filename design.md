@@ -32,7 +32,8 @@ only. Nothing else. If a design "needs" another color, it needs a layout fix ins
 | `--border` | `#E5EAF1` | Hairline rules and card edges. |
 | `--border-strong` | `#CBD3DE` | Input borders, dividers that must be seen. |
 | `--text-2` | `#4B5565` | Secondary text, labels, captions. |
-| `--text-3` | `#7A8595` | Tertiary text, placeholders, disabled. |
+| `--text-3` | `#5F6B7C` | Tertiary text, captions, placeholders. (Darker than it looks it should be: `#7A8595` only reaches 3.7:1 on white.) |
+| `--input-border` | `#7A8595` | Input and textarea borders — must stay ≥ 3:1 against white; `--border-strong` is too faint for a form field. |
 | `--on-navy` | `#F4F7FB` | Text on `--navy`. |
 | `--on-navy-2` | `#AEB8C8` | Secondary text on `--navy`. |
 
@@ -40,9 +41,9 @@ only. Nothing else. If a design "needs" another color, it needs a layout fix ins
 
 | Token | Hex | Role |
 |---|---|---|
-| `--success` | `#17865A` | Confirmed, agrees, done. |
-| `--warning` | `#B45F06` | Needs attention, pending. |
-| `--danger` | `#C8321E` | Does not agree, error, destructive. |
+| `--success` | `#146A47` | Confirmed, agrees, done. |
+| `--warning` | `#8A5A00` | Needs attention, pending. |
+| `--danger` | `#B8301F` | Does not agree, error, destructive. |
 | `--info` | `--accent` | Informational — reuses the accent. |
 
 Each semantic color pairs with a tint (`#E6F4EC`, `#FBF0DF`, `#FBE9E6`) for chips and callouts.
@@ -57,8 +58,11 @@ is for the **workspace and client portal only**. The marketing site is always li
 
 ### Contrast (checked)
 
-White on `--accent` = 5.3:1 ✓ · `--accent` on white = 5.3:1 ✓ · `--text-2` on white = 7.9:1 ✓ ·
-`--text-3` on white = 4.6:1 ✓ (body text and above only). Keep every text/background pair ≥ 4.5:1.
+White on `--accent` = 5.3:1 ✓ · `--accent` on white = 5.3:1 ✓ · `--text-2` on white = 7.5:1 ✓ ·
+`--text-3` on white = 5.4:1 ✓ · each semantic color on its own tint ≥ 4.5:1 ✓. Keep every
+text/background pair ≥ 4.5:1 — `tools/tests/test_design_tokens.py` enforces these pairs on the live
+tokens, including the semantic colors against their tints, so a value that only passes on white is not
+enough.
 
 ---
 

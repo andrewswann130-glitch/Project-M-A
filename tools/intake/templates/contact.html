@@ -1,0 +1,29 @@
+{% extends "site.html" %}
+{% block title %}Book a consultation · Tieout{% endblock %}
+{% block description %}Tell Tieout about the business. A member of the team reads every request and replies by email. No documents until an NDA is signed.{% endblock %}
+{% from "_request_form.html" import request_form %}
+{% block body %}
+<section class="sample-open" aria-labelledby="p-h">
+  <div class="wrap narrow-col">
+    <p class="kicker">Contact</p>
+    <h1 id="p-h">Book a consultation.</h1>
+    <p class="lede">Tell us about the business. A member of the Tieout team will read it and reply by email, usually with a few questions and a proposed scope.</p>
+  </div>
+</section>
+
+<section class="sec" id="request" aria-labelledby="req-h">
+  <div class="wrap request">
+    <div class="request-copy">
+      <h2 id="req-h">What to expect</h2>
+      <dl class="referral-steps">
+        <div><dt>A reply by email</dt><dd>From a person, not an autoresponder. There is no automatic confirmation.</dd></div>
+        <div><dt>A short first call</dt><dd>What the business is, roughly what it earns, and whether P&amp;Ls, returns and bank statements exist.</dd></div>
+        <div><dt>Then a scope and fee</dt><dd>In writing, before any work starts.</dd></div>
+      </dl>
+      <p class="note">Please don't attach documents or financial details here. Records change hands only after an NDA.</p>
+      <p class="note">Prefer email? {{ contact.name }}{% if contact.email %}: <a href="mailto:{{ contact.email }}">{{ contact.email }}</a>{% endif %}{% if contact.phone %} · {{ contact.phone }}{% endif %}</p>
+    </div>
+    {{ request_form(form, error, roles, bands, origin='contact') }}
+  </div>
+</section>
+{% endblock %}

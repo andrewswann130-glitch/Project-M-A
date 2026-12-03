@@ -9,7 +9,7 @@
 {% set states = [('requested', 'Requested'), ('uploaded', 'Uploaded'), ('received', 'Received'), ('needs_replacement', 'Needs replacement'), ('accepted', 'Accepted')] %}
 <div class="box flush">
   <table>
-    <tr><th>Folder</th><th>Item</th><th>Files</th><th style="width:330px">Status</th><th></th></tr>
+    <tr><th>Folder</th><th>Item</th><th>Files</th><th style="width:330px">Status</th><th><span class="sr-only">Actions</span></th></tr>
     {% for i in items %}
     {% set mine = files|selectattr('item_id', 'equalto', i.id)|list %}
     <tr id="i{{ i.id }}">
