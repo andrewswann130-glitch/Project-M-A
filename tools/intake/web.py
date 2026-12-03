@@ -12,14 +12,17 @@ Pages for each business (the tabs across the top), in the order the work happens
 from __future__ import annotations
 
 import os
+import sqlite3
+from contextlib import closing
 
 import click
 import re
 from datetime import date
 
-from flask import (Flask, Response, abort, flash, redirect, render_template, request, session,
+from flask import (Flask, Response, abort, flash, g, redirect, render_template, request, session,
                    url_for)
 from markupsafe import Markup, escape
+from werkzeug.local import LocalProxy
 
 from pathlib import Path
 
@@ -89,7 +92,20 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
         SESSION_COOKIE_SECURE=cfg.secure_cookies, REMEMBER_COOKIE_SECURE=cfg.secure_cookies,
         REMEMBER_COOKIE_HTTPONLY=True, CSRF_ENABLED=True)
     db_path = Path(db_path or os.environ.get("INTAKE_DB") or cfg.data_dir / "intake.db")
-    conn = store.connect(db_path)
+    with closing(store.connect(db_path)) as initial:
+        if cfg.demo_mode:
+            demo.seed_portal(initial, cfg.data_dir, cfg.demo_staff_password, cfg.demo_owner_password)
+
+    def request_connection():
+        if "room_db" not in g:
+            # Keep a contended write below the host's five-second health-check deadline.
+            db = sqlite3.connect(db_path, timeout=2)
+            db.row_factory = sqlite3.Row
+            db.execute("PRAGMA foreign_keys=ON")
+            g.room_db = db
+        return g.room_db
+
+    conn = LocalProxy(request_connection)
     notify.configure(cfg)
     app.url_map.converters["room"] = auth.room_converter(conn)
     auth.init_login(app, conn)
@@ -99,12 +115,11 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
     app.before_request(lambda: auth.enforce(conn))
     app.after_request(auth.inject_csrf)
 
-    @app.teardown_request
-    def release_failed_transaction(exc):
-        # A write that fails mid-request leaves the shared connection inside its transaction, holding a read
-        # lock that keeps the mail worker from committing; every later write then fails too. Roll it back.
-        if exc is not None and conn.in_transaction:
-            conn.rollback()
+    @app.teardown_appcontext
+    def close_room_db(_exc):
+        db = g.pop("room_db", None)
+        if db is not None:
+            db.close()  # SQLite rolls back unfinished work and releases open cursors.
 
     @app.after_request
     def security_headers(response):
@@ -113,8 +128,6 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         return response
     leads = inquiries.Store(cfg.database_url, db_path.parent)
-    if cfg.demo_mode:
-        demo.seed_portal(conn, cfg.data_dir, cfg.demo_staff_password, cfg.demo_owner_password)
     app.config["TIEOUT"] = cfg
     app.config["DB_PATH"] = str(db_path)
 
