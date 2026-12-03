@@ -1,5 +1,5 @@
 {#- The one finding, shown the same way on the landing page and in the sample report.
-    bad / good are rows from exhibit.rows(): every figure is derived from the practice files, never typed here.
+    bad / good are rows from exhibit.rows(): every figure is derived from the sample company's files, never typed here.
     The rules follow accounting convention: a single rule above the computed difference, a double rule below it. -#}
 {% macro money(v) %}{{ '${:,.0f}'.format(v) if v is not none else '—' }}{% endmacro %}
 
@@ -7,9 +7,9 @@
 <figure class="finding" aria-labelledby="{{ heading_id }}">
   <div class="finding-head">
     <{{ heading_tag }} class="finding-title" id="{{ heading_id }}">{{ title or ("FY" ~ bad.year ~ " revenue does not agree to the tax return") }}</{{ heading_tag }}>
-    <span class="synthetic-mark">Synthetic</span>
+    <span class="flag">Sample</span>
   </div>
-  <p class="finding-co">Fictional example: Hollins Creek Lawn &amp; Landscape is a made-up company.</p>
+  <p class="finding-co">Hollins Creek Lawn &amp; Landscape, from the company's own files.</p>
   <table class="finding-table">
     <caption class="sr-only">FY{{ bad.year }} revenue per the profit and loss statement against the filed tax return</caption>
     <tbody>
@@ -26,4 +26,10 @@
     {% if good %}<p class="open-q-why">Two FY{{ bad.year }} files are marked “FINAL”. We keep both visible until the owner confirms which one is final.</p>{% endif %}
   </div>
 </figure>
+{% endmacro %}
+
+{#- The one disclosure, once per page, small. -#}
+{% macro illustrative() %}
+<p class="footnote">Illustrative engagement: Hollins Creek Lawn &amp; Landscape is a fictional company. Its records were prepared to
+  show the work, and every figure shown is computed live from those files by the same steps a real engagement follows.</p>
 {% endmacro %}

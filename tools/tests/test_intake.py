@@ -779,8 +779,8 @@ def test_32_exhibit_a_index_export_error_page_and_icon():
     _, web_local, _ = _site(demo=False)
     local_page = web_local.get("/")
     local_html = local_page.get_data(as_text=True)
-    check("32b. with no runtime practice room, the landing page uses the isolated SYNTHETIC example",
-          local_page.status_code == 200 and "Exhibit A" in local_html and "SYNTHETIC" in local_html
+    check("32b. with no runtime practice room, the landing page uses the isolated sample example, disclosed as illustrative",
+          local_page.status_code == 200 and "Exhibit A" in local_html and "Illustrative engagement" in local_html
           and "QB export FINAL v2.xlsx" in local_html and "(12,650)" in local_html)
     conn = store.connect(d / "intake.db")
     cid = next(c["id"] for c in store.clients(conn) if c["name"] == "SYNTHETIC Hollins Creek Lawn")

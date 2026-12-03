@@ -5,7 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <title>{% block title %}Tieout · Business records ready for a buyer{% endblock %}</title>
-<meta name="description" content="Tieout prepares owner-run businesses for sale: financials tied to the tax returns and bank deposits, add-backs with support, and a blind buyer summary.">
+{% set page_description %}{% block description %}Tieout prepares owner-run businesses for sale: financials tied to the tax returns and bank deposits, add-backs with support, and a blind buyer summary.{% endblock %}{% endset %}
+<meta name="description" content="{{ page_description|trim }}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Tieout">
+<meta property="og:title" content="{{ self.title()|trim }}">
+<meta property="og:description" content="{{ page_description|trim }}">
+<meta property="og:url" content="{{ request.base_url }}">
+<meta property="og:image" content="{{ request.url_root.rstrip('/') }}{{ asset_url('og-image.png') }}">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="{{ asset_url('tieout.css') }}">
 <link rel="stylesheet" href="{{ asset_url('site.css') }}">
 {% block head %}{% endblock %}
@@ -21,10 +30,9 @@
     {# Someone signed in, on an account screen, is here to work: no sales navigation around them. #}
     {% set selling = not (me and me.is_authenticated) or request.endpoint in ('landing', 'sample_report') %}
     {% if selling %}
-    <a href="{{ home }}#how">How it works</a>
-    <a href="{{ home }}#deliverables">What you receive</a>
-    <a href="{{ url_for('sample_report') }}" {{ 'aria-current="page"'|safe if request.endpoint == 'sample_report' }}>Sample report</a>
-    <a href="{{ home }}#brokers">For brokers</a>
+    {% for ep, label in (('services', 'Services'), ('how_it_works', 'How it works'), ('brokers', 'For brokers'), ('pricing', 'Pricing'), ('sample_report', 'Sample report')) %}
+    <a href="{{ url_for(ep) }}" {{ 'aria-current="page"'|safe if request.endpoint == ep }}>{{ label }}</a>
+    {% endfor %}
     {# Places people go to, rather than parts of this page: grouped on the right, beside the main action. #}
     <a class="push dest" href="{{ url_for('marketplace') }}" {{ 'aria-current="page"'|safe if request.endpoint in ('marketplace', 'marketplace_listing') }}>Marketplace</a>
     {% endif %}
@@ -34,8 +42,8 @@
     {% elif request.endpoint != 'login' %}
       <a class="{{ 'dest' if selling else 'push' }}" href="{{ url_for('login') }}">Client sign in</a>
     {% endif %}
-    {% if request.endpoint == 'landing' %}<a class="btn small" href="#request">Request a readiness check</a>
-    {% elif selling %}<a class="btn small" href="{{ url_for('landing') }}#request">Request a readiness check</a>{% endif %}
+    {% if request.endpoint == 'landing' %}<a class="btn small" href="#request">Book a consultation</a>
+    {% elif selling %}<a class="btn small" href="{{ url_for('contact') }}">Book a consultation</a>{% endif %}
   </nav>
 </div></header>
 <main id="main">
@@ -44,7 +52,7 @@
 <footer class="site-footer"><div class="wrap footer-grid">
   <div>
     <a class="tie-brand" href="{{ url_for('landing') }}" aria-label="Tieout home">{% include "_brand.html" %}</a>
-    <p class="foot-links"><a href="{{ url_for('sample_report') }}">Sample report</a> <a href="{{ url_for('landing') }}#pricing">Fees</a> <a href="{{ url_for('help_page') }}">Help</a> <a href="{{ url_for('privacy') }}">How we handle information</a></p>
+    <p class="foot-links"><a href="{{ url_for('services') }}">Services</a> <a href="{{ url_for('how_it_works') }}">How it works</a> <a href="{{ url_for('brokers') }}">For brokers</a> <a href="{{ url_for('pricing') }}">Pricing and FAQ</a> <a href="{{ url_for('sample_report') }}">Sample report</a> <a href="{{ url_for('contact') }}">Contact</a> <a href="{{ url_for('help_page') }}">Help</a> <a href="{{ url_for('privacy') }}">How we handle information</a></p>
   </div>
   <div>
     <h2>Disclosures</h2>
@@ -63,6 +71,11 @@
     // A form that came back with an error: take the visitor to the message, not the top of the page.
     const err = document.querySelector("form .err, .err[role=alert]");
     if (err) { err.tabIndex = -1; err.scrollIntoView({ block: "center" }); err.focus({ preventScroll: true }); }
+    // One quiet reveal per section as it scrolls in (CSS skips it under prefers-reduced-motion).
+    if ("IntersectionObserver" in window) {
+      const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { rootMargin: "0px 0px -8% 0px" });
+      document.querySelectorAll("main > section:not(:first-child) > .wrap").forEach(el => { el.classList.add("reveal"); io.observe(el); });
+    }
   })();
 </script>
 </body>

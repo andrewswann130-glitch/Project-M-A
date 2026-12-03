@@ -1,41 +1,89 @@
 {% extends "site.html" %}
-{#- Every figure on this page comes from the model (pct) or from the practice room's analysis (ex):
-    nothing is typed in. No testimonials, logos, counts or results. -#}
+{#- Every figure on this page comes from the model (pct) or from the sample company's analysis (ex):
+    nothing is typed in. No testimonials, logos, counts or results: there are none yet. -#}
 {% block body %}
 {% set bad = (ex.rows|selectattr('cls', 'equalto', 'bad')|first) if ex else None %}
 {% set good = (ex.rows|selectattr('year', 'equalto', bad.year)|selectattr('cls', 'equalto', 'ok')|first) if bad else None %}
 {% macro whole(v) %}{{ '{:,.0f}'.format(v) if v is not none else '—' }}{% endmacro %}
 {% macro signed(v) %}{% if v is none %}—{% elif v < 0 %}({{ '{:,.0f}'.format(-v) }}){% else %}{{ '{:,.0f}'.format(v) }}{% endif %}{% endmacro %}
+{% from "_finding.html" import exhibit, illustrative %}
+{% from "_request_form.html" import request_form %}
 
-{% from "_finding.html" import exhibit %}
 <section class="hero" aria-labelledby="hero-h">
   <div class="wrap hero-grid">
     <div class="hero-copy">
-      <h1 id="hero-h">Get your records ready for a buyer.</h1>
-      <p class="lede">Tieout helps owners of small businesses prepare for a sale. We compare your profit and loss
-        statements with your tax returns and bank deposits, explain every difference, and prepare a report you can
-        share with a buyer.</p>
+      <h1 id="hero-h">Financials a buyer's lender will accept.</h1>
+      <p class="lede">Tieout ties your profit and loss statements to your tax returns and bank deposits, documents every
+        add-back, and hands you a report that holds up in diligence.</p>
       <div class="cta">
-        <a class="btn" href="#request">Request a readiness check</a>
-        <a class="btn secondary" href="{{ url_for('sample_report') }}">See a sample report</a>
+        <a class="btn" href="#request">Book a consultation</a>
+        <a class="btn secondary" href="#how">See how it works</a>
       </div>
-      <p class="hero-note">For businesses with roughly $1M to $10M in revenue. Already working with us?
-        <a href="{{ url_for('login') }}">Client sign in</a></p>
+      <p class="hero-note">For owner-run businesses with $1M to $10M in revenue. Already a client?
+        <a href="{{ url_for('login') }}">Sign in</a></p>
     </div>
     {% if bad %}<div class="hero-exhibit">{{ exhibit(bad, good, 'hero-exhibit-h') }}</div>{% endif %}
+  </div>
+</section>
+
+{# Credibility: who it is for, and one process fact that is true of every report. #}
+<section class="trust" aria-label="Who Tieout is built for">
+  <div class="wrap trust-grid">
+    <div class="trust-stat">
+      <p class="figure">100%</p>
+      <p>of figures traced to a source document. Every number in a Tieout report names the file it was read from.</p>
+    </div>
+    <ul class="built-for" aria-label="Built for">
+      <li><h2>Owners preparing to sell</h2><p>Businesses with $1M to $10M in revenue, before a buyer or lender looks.</p></li>
+      <li><h2>Business brokers</h2><p>Listings whose books would slow the deal in diligence.</p></li>
+      <li><h2>CPAs and advisers</h2><p>Clients heading to market who need their records organized.</p></li>
+    </ul>
+  </div>
+</section>
+
+<section class="sec" id="deliverables" aria-labelledby="del-h">
+  <div class="wrap">
+    <header class="sec-head">
+      <h2 id="del-h">What you receive</h2>
+      <p class="lede">One Sell-Ready package in four parts. Each is built from your documents, and each names its source.</p>
+    </header>
+    <ul class="services">
+      <li><h3><a href="{{ url_for('services') }}#tieout">Financial tie-out</a></h3>
+        <p>Each year's revenue checked against the tax return and bank deposits. Every difference is listed beside the documents it came from.</p></li>
+      <li><h3><a href="{{ url_for('services') }}#addbacks">Earnings and add-backs</a></h3>
+        <p>Adjusted earnings with an add-back counted only when a document supports it. A person accepts or rejects each one.</p></li>
+      <li><h3><a href="{{ url_for('services') }}#issues">Issues and missing records</a></h3>
+        <p>What a buyer will ask about and what is still missing, each with the next step to close it.</p></li>
+      <li><h3><a href="{{ url_for('services') }}#summary">Blind buyer summary</a></h3>
+        <p>A short description of the business with names removed. Nothing goes out until you approve it.</p></li>
+    </ul>
+  </div>
+</section>
+
+<section class="sec tint records" id="how" aria-labelledby="how-h">
+  <div class="wrap">
+    <header class="sec-head">
+      <h2 id="how-h">How we work</h2>
+      <p class="lede">Three steps. Your records stay in a private portal, and nothing is shared until you say so.</p>
+    </header>
+    <ol class="flow three">
+      <li><h3>NDA, then a request list</h3><p>We sign an NDA and ask for P&amp;Ls, tax returns, bank statements and a few key records. You upload them to a portal only you and the team can open.</p></li>
+      <li><h3>Tie-out and add-backs</h3><p>We compare each year's revenue with the return and the deposits, then test every add-back against its support. Identifiers are hidden in the copy we work from.</p></li>
+      <li><h3>Your package</h3><p>You get the report and the blind summary first, and decide who sees them.</p></li>
+    </ol>
+    <p class="note"><a href="{{ url_for('how_it_works') }}">The full process</a>, and <a href="{{ url_for('privacy') }}">how we handle information</a>.</p>
   </div>
 </section>
 
 {% if ex %}
 <section class="example-section" aria-labelledby="exa">
   <div class="wrap">
+    <header class="sec-head">
+      <h2 id="exa">See what you get</h2>
+      <p class="lede">Exhibit A from a sample tie-out report: every year, every source file, and the one difference a lender would catch.</p>
+    </header>
     <div class="example-workspace">
-      <header class="example-heading">
-        <div><h2 id="exa">Every year, every source file <span class="synthetic-mark">Synthetic example</span></h2>
-          <p>Exhibit A: the full revenue tie-out behind the example above, for SYNTHETIC Hollins Creek Lawn &amp; Landscape.</p></div>
-        <div class="report-preview"><a class="btn secondary small" href="{{ url_for('sample_report') }}">See a sample report</a></div>
-      </header>
-      <p class="example-source"><span>{{ ex.n_docs }} practice documents</span><span>Records as of {{ ex.as_of.strftime('%B %d, %Y').replace(' 0', ' ') }}</span><span>Computed live from the made-up company's files</span></p>
+      <p class="example-source"><span>{{ ex.n_docs }} source documents</span><span>Records as of {{ ex.as_of.strftime('%B %d, %Y').replace(' 0', ' ') }}</span><span>Computed live from the files</span></p>
       <div class="table-scroll" tabindex="0" role="region" aria-label="Revenue tie-out schedule">
         <table class="ledger">
           <caption class="sr-only">Revenue per P&amp;L against the tax return, by fiscal year and source file</caption>
@@ -54,148 +102,83 @@
       <div class="example-resolution">
         <div><h3>FY{{ bad.year }} difference to settle: <strong>{{ signed(bad.diff) }}</strong></h3>
           <p><span class="source-name">{{ bad.source }}</span> is {{ '$' ~ '{:,.0f}'.format(bad.diff|abs) }} {{ 'short of' if bad.diff < 0 else 'over' }} the return.</p></div>
-        <div><h3>Keep the source and the next step together</h3>
+        <div><h3>The source and the next step stay together</h3>
           <p>Two P&amp;L files are named “FINAL”. <span class="source-name">{{ good.source }}</span> agrees to the filed return.
-            We'd ask the owner: “Which P&amp;L is final?” Keep both files visible until they confirm.</p></div>
+            We ask the owner: “Which P&amp;L is final?” Both files stay visible until they confirm.</p></div>
       </div>
       {% endif %}
-    <details class="footnotes">
-      <summary>Notes on this exhibit</summary>
-      <p>Dollars. Parentheses mean the P&amp;L is lower than the return. “—” means there is no figure to compare, not zero.</p>
-      {% for b in ex.bank %}<p>FY{{ b.year }} bank deposits, {{ b.months }} months on file: ${{ '{:,.0f}'.format(b.deposits) }},
-        {% if b.pct is not none %}{{ '{:+.1%}'.format(b.pct) }} against reported revenue for the same months, {{ 'within' if b.ok else 'outside' }} our ±15% range.
-        {% else %}A percentage is unavailable because reported revenue is zero. {{ 'Deposits also total zero.' if b.ok else 'Deposits do not match the reported zero revenue.' }}{% endif %}</p>{% endfor %}
-      <p>In the demo data room each figure links to the document it was read from.</p>
-    </details>
+      <details class="footnotes">
+        <summary>Notes on this exhibit</summary>
+        <p>Dollars. Parentheses mean the P&amp;L is lower than the return. “—” means there is no figure to compare, not zero.</p>
+        {% for b in ex.bank %}<p>FY{{ b.year }} bank deposits, {{ b.months }} months on file: ${{ '{:,.0f}'.format(b.deposits) }},
+          {% if b.pct is not none %}{{ '{:+.1%}'.format(b.pct) }} against reported revenue for the same months, {{ 'within' if b.ok else 'outside' }} our ±15% range.
+          {% else %}A percentage is unavailable because reported revenue is zero. {{ 'Deposits also total zero.' if b.ok else 'Deposits do not match the reported zero revenue.' }}{% endif %}</p>{% endfor %}
+        <p>In the data room each figure links to the document it was read from.</p>
+      </details>
     </div>
+    <p class="cta report-preview"><a class="btn secondary" href="{{ url_for('sample_report') }}">Read the full sample report</a></p>
+    {{ illustrative() }}
   </div>
 </section>
 {% endif %}
 
-{# For the people who send us clients. Triggers grounded in the exhibit above and the sample report. #}
 <section class="sec brokers" id="brokers" aria-labelledby="brk-h">
   <div class="wrap">
-    <h2 id="brk-h">When to send us a client</h2>
-    <p class="lede">If you're a broker or CPA with a seller whose books will slow the deal down, we get the records
-      straight before a buyer's lender does, so the listing holds up in diligence. We prepare records only — we
-      don't find buyers, negotiate, or take a share of your fee.</p>
+    <header class="sec-head">
+      <h2 id="brk-h">When to send us a client</h2>
+      <p class="lede">For brokers and CPAs. We prepare records only: we don't find buyers, negotiate, or take a share of your fee.</p>
+    </header>
     <ol class="triggers" aria-label="Reasons to refer a client">
-      <li><h3>Two “final” statements that don't agree</h3><p>The owner hands you more than one year-end P&amp;L and the
-        revenue doesn't match{% if bad %}, like the {{ '${:,.0f}'.format(bad.diff|abs) }} gap in the example above{% endif %}.
-        A buyer will question every number after it.</p></li>
-      <li><h3>Add-backs with nothing behind them</h3><p>The owner adjusts earnings for personal or one-off costs but
-        can't show the receipt. We count an add-back only when a document supports it.</p></li>
-      <li><h3>Records a lender will ask for are missing</h3><p>A tax return, a few months of bank statements, or a debt
-        schedule isn't there yet. We list what's missing and chase it through the owner's portal.</p></li>
+      <li><h3>Two “final” statements that don't agree</h3><p>The owner has more than one year-end P&amp;L and the revenue
+        doesn't match{% if bad %}, like the {{ '${:,.0f}'.format(bad.diff|abs) }} gap in the example above{% endif %}. A buyer questions every number after that.</p></li>
+      <li><h3>Add-backs with nothing behind them</h3><p>Earnings are adjusted for personal or one-off costs with no receipt. We count an add-back only when a document supports it.</p></li>
+      <li><h3>Records a lender will ask for are missing</h3><p>A tax return, bank statements or a debt schedule isn't there yet. We list what's missing and collect it through the owner's portal.</p></li>
     </ol>
-    <dl class="referral-steps">
-      <div><dt>What we need from you</dt><dd>An introduction to the owner. We sign an NDA with them and request the records directly.</dd></div>
-      <div><dt>Who does the work</dt><dd>Tieout. The owner's CPA, attorney and broker stay their advisers; we don't replace anyone.</dd></div>
-      <div><dt>What the owner gets back</dt><dd>A Sell-Ready package: the tie-out, documented add-backs, an issues list and a blind buyer summary, theirs to share.</dd></div>
-      <div><dt>After the first call</dt><dd>A short scope and fee, quoted before any work starts. Nothing is published and no records move until the owner agrees.</dd></div>
-    </dl>
-    <p class="brk-cta"><a class="btn" href="{{ url_for('landing') }}?role=broker#request">Refer a client</a>
-      <a class="btn secondary" href="{{ url_for('sample_report') }}">See a sample report</a></p>
+    <p class="brk-cta"><a class="btn secondary" href="{{ url_for('landing') }}?role=broker#request">Refer a client</a>
+      <a class="text-link" href="{{ url_for('brokers') }}">How referrals work</a></p>
   </div>
 </section>
 
-<section class="sec" id="deliverables" aria-labelledby="del-h">
-  <div class="wrap receive">
-    <div><h2 id="del-h">What you receive</h2>
-      <p class="lede">A clear account of your records, in five parts, handed to you before anyone else sees it.</p>
-      <img class="side-photo" src="{{ asset_url('photo-tax-review.jpg') }}" alt="" width="1800" height="1200" loading="lazy"></div>
-    <ol class="contents-list">
-      <li><h3>Financial tie-out</h3><p>Each year's revenue checked against the tax return and bank deposits, with every difference listed beside the documents it came from.</p></li>
-      <li><h3>Earnings and add-backs</h3><p>Adjusted earnings, counting an add-back only when a document supports it.</p></li>
-      <li><h3>Issues and missing records</h3><p>What a buyer will ask about and what's still missing, each with a next step.</p></li>
-      <li><h3>Business description</h3><p>History, people, customers and operations, from your answers and records.</p></li>
-      <li><h3>Blind buyer summary</h3><p>A short summary with names removed. Nothing goes out until you approve it.</p></li>
-    </ol>
-  </div>
-</section>
-
-{# 3. What happens to their records? #}
-<section class="sec records band" id="how" aria-labelledby="how-h">
-  <div class="wrap">
-    <h2 id="how-h">How it works</h2>
-    <ol class="flow">
-      <li><h3>NDA and request list</h3><p>We sign an NDA, then ask for P&amp;Ls, tax returns, bank statements and a few key records.</p></li>
-      <li><h3>Private upload</h3><p>You upload to a portal only you and the team can open. Identifiers are hidden in the copy we work from.</p></li>
-      <li><h3>Tie-out</h3><p>We compare each year's revenue with the return and the deposits.</p></li>
-      <li><h3>Add-backs</h3><p>A person accepts or rejects each one against its support.</p></li>
-      <li><h3>Your package</h3><p>You get the report and blind summary, and decide who sees them.</p></li>
-    </ol>
-    <p class="note records-link">More on what we keep and who can see it: <a href="{{ url_for('privacy') }}">how we handle information</a>.</p>
-  </div>
-</section>
-
-<section class="sec" id="pricing" aria-labelledby="pr-h">
-  <div class="wrap pricing">
-    <div>
-      <h2 id="pr-h">Fees</h2>
-      <p class="note">For owners of businesses with roughly $1M to $10M in revenue, and the brokers and CPAs taking them to market. We don't negotiate on your behalf or give legal or tax advice.</p>
-    </div>
-    <dl class="fee-table">
-      <div><dt>To start<small>An engagement fee, quoted before work starts, for the data room, tie-out, add-back support, Sell-Ready Report and buyer summary.</small></dt><dd>Quoted first</dd></div>
-      <div class="main"><dt>When the business sells<small>of the sale price, through a licensed partner.</small></dt><dd class="price tnum">{{ '{:g}'.format(pct * 100) }}%</dd></div>
-      <div class="compare"><dt>For comparison<small>A traditional business broker's typical commission; 8–12% on sales under $1M. Figures: Morgan &amp; Westfield and MidStreet broker-fee guides.</small></dt><dd>About 10%</dd></div>
-    </dl>
-  </div>
-</section>
-
-<section class="sec team-sec" id="team" aria-labelledby="team-h">
-  <div class="wrap team">
-    <h2 id="team-h">Who you'll work with</h2>
-    <div>
-      <p class="lede">Tieout is a student company in BUS 3221 at Washington and Lee University. <strong>Andrew Swann</strong> builds the
-        tie-outs and earnings recast, working with the course team.</p>
-      <p>A member of the team reads each request and writes back by email. A person accepts or rejects every add-back, and your CPA,
-        attorney and broker stay your advisers.</p>
+<section class="sec tint" id="faq" aria-labelledby="faq-h">
+  <div class="wrap faq-grid">
+    <header class="sec-head">
+      <h2 id="faq-h">Questions owners ask</h2>
+      <p class="lede">Short answers. <a href="{{ url_for('pricing') }}">Fees and the full list</a>.</p>
+    </header>
+    <div class="faq">
+      <details><summary>What does it cost?</summary>
+        <p>An engagement fee, quoted before any work starts, covers the data room, tie-out, add-back support, the Sell-Ready Report and
+          the buyer summary. When the business sells, {{ '{:g}'.format(pct * 100) }}% of the sale price, through a licensed partner.
+          A traditional broker's commission is about 10%.</p></details>
+      <details><summary>Which records do you need?</summary>
+        <p>Profit and loss statements, filed tax returns and bank statements for recent years, plus a few key records such as a debt
+          schedule. Before the NDA we ask only whether they exist. Nothing is sent until it is signed.</p></details>
+      <details><summary>Who sees my records?</summary>
+        <p>You and the Tieout team. Identifiers such as Social Security and account numbers are hidden in the working copy. Nothing goes to a
+          buyer or anyone else unless you approve it. <a href="{{ url_for('privacy') }}">How we handle information</a>.</p></details>
+      <details><summary>Do you find buyers or negotiate?</summary>
+        <p>No. We prepare records. Your CPA, attorney and broker stay your advisers, and we don't replace any of them.</p></details>
+      <details><summary>Who does the work?</summary>
+        <p>Tieout is a student company in BUS 3221 at Washington and Lee University. Andrew Swann builds the tie-outs and earnings
+          recast with the course team. A member of the team will read it and reply by email. A person accepts or
+          rejects every add-back.</p></details>
+      <details><summary>Can I see the product first?</summary>
+        <p>Yes. Read the <a href="{{ url_for('sample_report') }}">sample report</a>, or look around the
+          <a href="{{ url_for('home') }}">demo data room</a> (sign-in required).</p></details>
     </div>
   </div>
 </section>
 
-{# 4. What should they do next? #}
-<section class="sec request-sec" id="request" aria-labelledby="req-h">
+<section class="sec band request-sec" id="request" aria-labelledby="req-h">
   <div class="wrap request">
     <div class="request-copy">
-      <h2 id="req-h">Request a readiness check</h2>
-      <p>Tell us about the business. A member of the Tieout team will read it and reply by email.</p>
-      <p class="note">Please don't attach documents or financial details here; records only change hands after an NDA.</p>
+      <h2 id="req-h">Book a consultation</h2>
+      <p class="lede">Tell us about the business. A member of the Tieout team reads every request and replies by email, usually with a few questions and a proposed scope.</p>
+      <p class="note">Please don't attach documents or financial details here. Records change hands only after an NDA.</p>
       {% if accounts_open %}<p class="note">Already working with us? <a href="{{ url_for('register_account') }}">Create an account</a> or <a href="{{ url_for('login') }}">sign in</a>.</p>
       {% else %}<p class="note">Want to look around first? <a href="{{ url_for('home') }}">See the demo data room</a> (sign-in required).</p>{% endif %}
     </div>
-    <div class="form-panel">
-      {% if error %}<div class="err" role="alert" id="form-error"><strong>Your request wasn't sent.</strong> {{ error }} Your answers are kept below.</div>{% endif %}
-      <form method="post" action="{{ url_for('request_check') }}" {% if error %}aria-describedby="form-error"{% endif %}>
-        <div class="grid2">
-          <div><label for="name">Name</label>
-            <input type="text" id="name" name="name" maxlength="100" required value="{{ form.get('name', '') }}" autocomplete="name"></div>
-          <div><label for="email">Email</label>
-            <input type="email" id="email" name="email" maxlength="254" required value="{{ form.get('email', '') }}" autocomplete="email"></div>
-          <div><label for="role">Your role</label>
-            <select id="role" name="role" required>
-              <option value="">Choose…</option>
-              {% for k, v in roles.items() %}<option value="{{ k }}" {{ 'selected' if form.get('role') == k }}>{{ v }}</option>{% endfor %}
-            </select></div>
-          <div><label for="revenue_band">Business revenue</label>
-            <select id="revenue_band" name="revenue_band" required>
-              <option value="">Choose…</option>
-              {% for k, v in bands.items() %}<option value="{{ k }}" {{ 'selected' if form.get('revenue_band') == k }}>{{ v }}</option>{% endfor %}
-            </select></div>
-        </div>
-        <label for="heard_from">How did you hear about us? <span class="note">(optional)</span></label>
-        <input type="text" id="heard_from" name="heard_from" maxlength="200" value="{{ form.get('heard_from', '') }}">
-        <label for="message">Anything we should know? <span class="note">(optional)</span></label>
-        <textarea id="message" name="message" rows="4" maxlength="2000">{{ form.get('message', '') }}</textarea>
-        <div class="hp" aria-hidden="true"><label for="website">Leave this empty</label>
-          <input type="text" id="website" name="website" tabindex="-1" autocomplete="off"></div>
-        <label class="check"><input type="checkbox" name="is_test" value="1" {{ 'checked' if form.get('is_test') }}>
-          <span>This is a test submission (team members and classmates trying the form)</span></label>
-        <div class="form-actions"><button type="submit">Send request</button>
-          <span class="note">We use these details only to reply to you.</span></div>
-      </form>
-    </div>
+    {{ request_form(form, error, roles, bands) }}
   </div>
 </section>
 {% endblock %}

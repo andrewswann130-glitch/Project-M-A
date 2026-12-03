@@ -30,7 +30,7 @@ def test_a_signed_out_visitor_gets_the_labeled_sample():
     r = client.get("/sample-report")
     page = r.get_data(as_text=True)
     assert r.status_code == 200
-    assert "SYNTHETIC" in page and "fictitious" in page and "ESTIMATE" in page and "Request a readiness check" in page
+    assert "Illustrative engagement" in page and "fictional" in page and "ESTIMATE" in page and "Book a consultation" in page
     text = re.sub(r"<[^>]+>", " ", page)
     assert not re.findall(FORBIDDEN, text), re.findall(FORBIDDEN, text)
     assert "no assurance" in text
@@ -84,8 +84,8 @@ def test_the_sample_cannot_reach_any_room():
 def test_landing_links_to_the_sample_and_keeps_its_primary_action():
     _, web, _ = _site(demo=True)
     page = web.get("/").get_data(as_text=True)
-    assert page.count('href="/sample-report"') >= 2 and "Request a readiness check" in page and "sign-in required" in page
-    assert re.findall(r'class="btn"[^>]*>Request a readiness check', page)
+    assert page.count('href="/sample-report"') >= 2 and "Book a consultation" in page and "sign-in required" in page
+    assert re.findall(r'class="btn"[^>]*>Book a consultation', page)
     rows = exhibit.build()["rows"]
     bad = next(r for r in rows if r["cls"] == "bad")
     good = next(r for r in rows if r["year"] == bad["year"] and r["cls"] == "ok")

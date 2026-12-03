@@ -1,0 +1,36 @@
+{#- The one inquiry form, shared by the homepage's closing band and the Contact page. Posts to request_check;
+    `origin` tells the server which page to re-render with the error. -#}
+{% macro request_form(form, error, roles, bands, origin='landing') %}
+<div class="form-panel">
+  {% if error %}<div class="err" role="alert" id="form-error"><strong>Your request wasn't sent.</strong> {{ error }} Your answers are kept below.</div>{% endif %}
+  <form method="post" action="{{ url_for('request_check') }}" {% if error %}aria-describedby="form-error"{% endif %}>
+    <input type="hidden" name="origin" value="{{ origin }}">
+    <div class="grid2">
+      <div><label for="name">Name</label>
+        <input type="text" id="name" name="name" maxlength="100" required value="{{ form.get('name', '') }}" autocomplete="name"></div>
+      <div><label for="email">Email</label>
+        <input type="email" id="email" name="email" maxlength="254" required value="{{ form.get('email', '') }}" autocomplete="email"></div>
+      <div><label for="role">Your role</label>
+        <select id="role" name="role" required>
+          <option value="">Choose…</option>
+          {% for k, v in roles.items() %}<option value="{{ k }}" {{ 'selected' if form.get('role') == k }}>{{ v }}</option>{% endfor %}
+        </select></div>
+      <div><label for="revenue_band">Business revenue</label>
+        <select id="revenue_band" name="revenue_band" required>
+          <option value="">Choose…</option>
+          {% for k, v in bands.items() %}<option value="{{ k }}" {{ 'selected' if form.get('revenue_band') == k }}>{{ v }}</option>{% endfor %}
+        </select></div>
+    </div>
+    <label for="heard_from">How did you hear about us? <span class="note">(optional)</span></label>
+    <input type="text" id="heard_from" name="heard_from" maxlength="200" value="{{ form.get('heard_from', '') }}">
+    <label for="message">Anything we should know? <span class="note">(optional)</span></label>
+    <textarea id="message" name="message" rows="4" maxlength="2000">{{ form.get('message', '') }}</textarea>
+    <div class="hp" aria-hidden="true"><label for="website">Leave this empty</label>
+      <input type="text" id="website" name="website" tabindex="-1" autocomplete="off"></div>
+    <label class="check"><input type="checkbox" name="is_test" value="1" {{ 'checked' if form.get('is_test') }}>
+      <span>This is a test submission (team members and classmates trying the form)</span></label>
+    <div class="form-actions"><button type="submit">Send request</button>
+      <span class="note">We use these details only to reply to you.</span></div>
+  </form>
+</div>
+{% endmacro %}
