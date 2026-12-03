@@ -71,3 +71,32 @@ def test_results_render_with_grounded_and_flagged_figures(tmp_path, monkeypatch)
     assert "$96,325" in html and "December bank statement.pdf" in html
     assert "Total deposits 96,325" in html
     assert "$160,000" in html and "Bank total needs a source" in html
+
+
+class _Routine:
+    def complete(self, system, messages, tools):
+        class R:
+            text = '{"doc_type": "lease", "years": [], "months": [], "quote": "monthly rent", "reason": "A lease."}'
+        return R()
+
+
+def test_ai_sort_sets_badge_only_from_a_real_model_answer(tmp_path, monkeypatch):
+    from intake import pipeline
+    monkeypatch.setattr(ai_assist, "available", lambda: False)
+    web, uid = _setup(tmp_path)
+    conn = store.connect(tmp_path / "intake.db")
+    cid = store.clients(conn)[0]["id"]
+    pipeline.process(conn, cid, "scan_1.txt", b"Shop lease. Monthly rent is due on the first.", "t", use_ai=False)
+    doc = store.documents(conn, cid)[0]
+    assert doc["sorted_by"] == "rules" and doc["needs_human"]
+
+    # no model configured: the click changes nothing (no fake badge)
+    monkeypatch.setattr("intake.agent_router.routine_from_env", lambda: None)
+    web.post(f"/demo/c/{uid}/ai/sort")
+    assert store.documents(conn, cid)[0]["sorted_by"] == "rules"
+
+    # a model genuinely answers: badge and type come from that answer
+    r = pipeline.sort_pending(conn, cid, "t", routine_client=_Routine())
+    assert r["routine"] == 1
+    doc = store.documents(conn, cid)[0]
+    assert doc["sorted_by"] == "routine" and doc["doc_type"] == "lease"

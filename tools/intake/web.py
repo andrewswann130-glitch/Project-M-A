@@ -521,6 +521,22 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
             recon = ai_reconcile.reconcile(store.documents(conn, cid))
         return page("ai_reconcile.html", cid, "ai_reconciliation", recon=recon)
 
+    @app.post("/demo/c/<room:cid>/ai/sort")
+    @access("staff")
+    def ai_sort(cid):
+        """Run the hybrid document sort on the room's unsorted documents (real model calls, on click only)."""
+        load(cid)
+        r = pipeline.sort_pending(conn, cid, who())
+        if not r["tried"]:
+            flash("Nothing to sort: every document is already placed.")
+        elif r["routine"] + r["claude"] == 0:
+            flash("No model could place these documents (is a model configured?). Nothing was changed.")
+        else:
+            flash(f"AI sort placed {r['routine'] + r['claude']} of {r['tried']} documents: "
+                  f"{r['routine']} by the open-weight model, {r['claude']} by Claude."
+                  + (f" {r['remaining']} more remain; run it again." if r["remaining"] else ""))
+        return redirect(url_for("ai_reconciliation", cid=cid))
+
     # ---------- Numbers ----------
     @app.get("/demo/c/<room:cid>/numbers")
     @access("staff")

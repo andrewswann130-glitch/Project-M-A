@@ -300,6 +300,20 @@ def relabel(conn, doc_id: int, doc_type: str, years: list[int], months: list[str
         f"{old['doc_type']} -> {doc_type} {years or ''}{months or ''}")
 
 
+def set_ai_sort(conn, doc_id: int, result, sorted_by: str, who: str):
+    """Record a classification a model genuinely produced for a document the rules couldn't place."""
+    old = document(conn, doc_id)
+    conn.execute("""UPDATE documents SET doc_type=?, confidence=?, reason=?, sorted_by=?, years=?, months=?,
+                    needs_human=?, human_reason=? WHERE id=?""",
+                 (result.doc_type, result.confidence, result.reason, sorted_by,
+                  json.dumps(result.years), json.dumps(result.months),
+                  int(result.confidence == "low"),
+                  "Low-confidence classification; confirm type." if result.confidence == "low" else None, doc_id))
+    conn.commit()
+    log(conn, who, "ai_sort", old["client_id"], doc_id,
+        f"{old['doc_type']} -> {result.doc_type} by {sorted_by}")
+
+
 def access_log(conn, client_id: int, limit: int = 50) -> list[dict]:
     rows = conn.execute("""SELECT l.*, d.original_name FROM access_log l
                            LEFT JOIN documents d ON d.id = l.document_id

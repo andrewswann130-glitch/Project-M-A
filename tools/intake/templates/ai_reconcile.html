@@ -7,6 +7,13 @@
   out the revenue each one reports, and reconciles them. Every figure it reports is checked back against the document it
   came from, so nothing here is a number the model simply made up.</p>
 
+<section class="panel">
+  <header><h2 style="margin:0">Sort pending documents with AI</h2></header>
+  <p>Documents the rules couldn't place are read by the open-weight model first, then Claude. Each sees only redacted
+    text and must quote the document; the "Classified by" badge shows only what a model actually answered.</p>
+  <form method="post" action="{{ url_for('ai_sort', cid=c.id) }}"><button class="btn secondary">Sort pending documents with AI</button></form>
+</section>
+
 {% if not ai_on %}
 <div class="panel empty">
   <strong>AI reconciliation is off.</strong>

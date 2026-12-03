@@ -62,3 +62,33 @@ def process(conn, client_id: int, filename: str, data: bytes, who: str, use_ai: 
     store.log(conn, who, "upload", client_id, doc_id,
               f"{filename} · {len(data) / 1024:,.1f} KB · {hidden} redaction{'s' if hidden != 1 else ''}")
     return doc_id
+
+
+MAX_SORT_PER_RUN = 10
+
+
+def sort_pending(conn, client_id: int, who: str, ai_client=None, routine_client=None,
+                 limit: int = MAX_SORT_PER_RUN) -> dict:
+    """Run the hybrid sort (routine model first, then Claude) over a room's documents the rules
+    couldn't place. sorted_by is set only from a model answer that passed the quote check; a
+    document no model could place is left untouched. Documents a person sorted are never touched."""
+    pending = [d for d in store.documents(conn, client_id)
+               if d["sorted_by"] == "rules" and d["needs_human"] and d["redacted_text"]]
+    out = {"tried": 0, "routine": 0, "claude": 0, "unplaced": 0, "remaining": max(0, len(pending) - limit)}
+    for d in pending[:limit]:
+        out["tried"] += 1
+        text = d["redacted_text"]
+        result, sorted_by = None, None
+        routine, _ = ai_assist.ask_routine(d["original_name"], text, routine_client=routine_client)
+        if routine and routine.doc_type != "other":
+            result, sorted_by = routine, "routine"
+        else:
+            ai, _ = ai_assist.ask(d["original_name"], text, client=ai_client)
+            if ai and ai.doc_type != "other":
+                result, sorted_by = ai, "claude"
+        if result:
+            store.set_ai_sort(conn, d["id"], result, sorted_by, who)
+            out[sorted_by] += 1
+        else:
+            out["unplaced"] += 1
+    return out
