@@ -76,12 +76,19 @@ Set `ANTHROPIC_API_KEY` (in Render, `sync: false`) to turn on AI document review
 returns and bank deposits, and flags what doesn't agree — every figure cited back to the document it came from, a
 number in no document shown as needing a person. Without the key, the page says AI is off and the app runs normally.
 
+Routine document sorting for owner uploads is separate and default-off for real rooms. It only opens when all of these
+are true: `ROUTINE_MODEL_REAL_UPLOADS_ENABLED=true`, `ROUTINE_MODEL_PROVIDER` names the provider in disclosures, and
+the routine destination variables (`OPENWEIGHT_BASE_URL`, `OPENWEIGHT_API_KEY`, `OPENWEIGHT_MODEL`) are set. Even then,
+real-room uploads use the routine model only after the owner has signed the current agreement text/hash that names that
+provider. Synthetic practice rooms are unaffected.
+
 Before enabling it on real records, two decisions are yours, not the code's:
 - **Disclosure and consent.** The working copies sent to Anthropic are redacted of SSNs, EINs and account numbers, but
   they are still the owner's real financial records going to a third-party API. The privacy page
   (`templates/privacy.html`, "Automated help (AI review)") discloses this; the **engagement/NDA wording must also say it
-  and get the owner's agreement** before their documents are processed. This is the "approve the NDA/engagement wording"
-  gate in `docs/client-ready-handoff.md`.
+  and get the owner's agreement** before their documents are processed. If routine-model sorting is enabled for real
+  uploads, the same disclosure/consent requirement applies to the named routine provider. This is the
+  "approve the NDA/engagement wording" gate in `docs/client-ready-handoff.md`.
 - **Cost.** Each run is a few cents on Sonnet; it only runs when a staff member clicks it. A person reviews the result
   before anything is released.
 

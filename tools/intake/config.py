@@ -86,6 +86,8 @@ class Settings:
     backup_secret_key: str | None = None
     backup_key: str | None = None
     backup_keep: int = 30
+    routine_provider: str | None = None
+    routine_real_uploads_enabled: bool = False
 
 
 TEMP_ROOTS = ("/tmp", "/var/tmp", "/dev/shm")
@@ -203,6 +205,26 @@ def real_uploads_open(cfg: Settings) -> bool:
     return accounts_open(cfg)
 
 
+def routine_disclosure_provider(cfg: Settings) -> str | None:
+    """Provider name shown in agreement/privacy text when routine-model use is approved."""
+    if not cfg.routine_real_uploads_enabled:
+        return None
+    return (cfg.routine_provider or "").strip() or None
+
+
+def _routine_destination_configured() -> bool:
+    """Whether a routine-model destination is configured in this environment."""
+    ai_assist._load_env()
+    return bool((os.environ.get("OPENWEIGHT_BASE_URL") or "").strip()
+                and (os.environ.get("OPENWEIGHT_API_KEY") or "").strip()
+                and (os.environ.get("OPENWEIGHT_MODEL") or "").strip())
+
+
+def routine_real_uploads_allowed(cfg: Settings) -> bool:
+    """May real-room owner uploads send redacted text to the routine model?"""
+    return bool(routine_disclosure_provider(cfg) and _routine_destination_configured())
+
+
 def storage_marker_ok(cfg: Settings) -> bool:
     try:
         marker = json.loads((Path(cfg.data_dir) / STORAGE_MARKER).read_text(encoding="utf-8"))
@@ -265,4 +287,6 @@ def load() -> Settings:
         backup_secret_key=os.environ.get("BACKUP_S3_SECRET_KEY") or None,
         backup_key=os.environ.get("BACKUP_ENCRYPTION_KEY") or None,
         backup_keep=int(os.environ.get("BACKUP_KEEP") or 30),
+        routine_provider=(os.environ.get("ROUTINE_MODEL_PROVIDER") or "").strip() or None,
+        routine_real_uploads_enabled=_flag("ROUTINE_MODEL_REAL_UPLOADS_ENABLED"),
     )

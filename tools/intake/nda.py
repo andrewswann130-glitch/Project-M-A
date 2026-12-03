@@ -7,12 +7,13 @@ reviewed by a lawyer; have an adviser review it, then change VERSION when the wo
 from __future__ import annotations
 
 import hashlib
+import os
 
-VERSION = "2026-12-01"
+VERSION = "2026-12-03"
 TITLE = "Confidentiality agreement"
 
 # (heading, paragraph). Headings may be empty.
-CLAUSES: list[tuple[str, str]] = [
+_BASE_CLAUSES: list[tuple[str, str]] = [
     ("Who this is between",
      "This agreement is between you, signing on behalf of the business named in your Tieout workspace (the "
      "“Business”), and Tieout, a student company at Washington and Lee University (“Tieout”, “we”)."),
@@ -36,6 +37,13 @@ CLAUSES: list[tuple[str, str]] = [
      "The copies still contain confidential financial information. A Tieout team member checks the results against "
      "the source records before any results are shared. If you prefer us to reconcile your records without AI, "
      "contact Tieout before signing."),
+    ("Optional routine document sorting",
+     "When Tieout has explicitly enabled routine-model sorting for real owner uploads and names the provider in this "
+     "agreement, by signing you also give Tieout written permission to send redacted working copies of documents you "
+     "upload to that named provider for initial document-type sorting (for example, placing a file as a bank "
+     "statement or contract). Tieout removes sensitive identifiers such as Social Security, tax identification and "
+     "bank account numbers first. If this routine-model paragraph names no provider, Tieout will not send your "
+     "real-room uploads to any routine-model provider."),
     ("What isn’t covered",
      "Information that is already public through no fault of ours, that we already lawfully had, that we receive from "
      "someone else who was free to share it, or that we develop independently without using your information."),
@@ -54,11 +62,35 @@ CLAUSES: list[tuple[str, str]] = [
 ]
 
 
+def _flag(name: str) -> bool:
+    return os.environ.get(name, "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def _routine_provider() -> str | None:
+    from . import ai_assist
+    ai_assist._load_env()
+    if not _flag("ROUTINE_MODEL_REAL_UPLOADS_ENABLED"):
+        return None
+    return (os.environ.get("ROUTINE_MODEL_PROVIDER") or "").strip() or None
+
+
+def clauses() -> list[tuple[str, str]]:
+    out = list(_BASE_CLAUSES)
+    provider = _routine_provider()
+    if provider:
+        heading, body = out[5]
+        out[5] = (heading, body + f" The named routine-model provider for this version is {provider}.")
+    return out
+
+
 def text() -> str:
     """The exact wording, as one string, for hashing and for the record."""
-    body = "\n\n".join(f"{h}\n{p}" if h else p for h, p in CLAUSES)
+    body = "\n\n".join(f"{h}\n{p}" if h else p for h, p in clauses())
     return f"{TITLE} (version {VERSION})\n\n{body}"
 
 
 def text_hash() -> str:
     return hashlib.sha256(text().encode("utf-8")).hexdigest()
+
+
+CLAUSES = clauses()
