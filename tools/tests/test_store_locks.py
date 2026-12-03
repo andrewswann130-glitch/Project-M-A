@@ -74,3 +74,26 @@ def test_rollback_journal_reproduces_the_outage(tmp_path, monkeypatch):
     assert done.wait(5)
     site.close()
     worker.close()
+
+
+def test_successful_request_releases_an_unfinished_write(tmp_path, monkeypatch):
+    from flask import g
+    from intake.web import create_app
+
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("DEMO_MODE", "false")
+    db = tmp_path / "intake.db"
+    app = create_app(db)
+
+    @app.after_request
+    def simulate_unfinished_write(response):
+        g.room_db.execute("INSERT INTO rate_events VALUES (?,?)", ("unfinished", 0))
+        return response
+
+    assert app.test_client().get("/healthz").status_code == 200
+    other = sqlite3.connect(db, timeout=0)
+    try:
+        other.execute("BEGIN IMMEDIATE")
+        assert other.execute("SELECT COUNT(*) FROM rate_events WHERE key='unfinished'").fetchone()[0] == 0
+    finally:
+        other.close()
