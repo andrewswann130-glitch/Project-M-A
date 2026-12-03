@@ -116,9 +116,11 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
     app.after_request(auth.inject_csrf)
 
     @app.teardown_appcontext
-    def close_room_db(_exc):
+    def close_room_db(exc):
         db = g.pop("room_db", None)
         if db is not None:
+            if isinstance(exc, sqlite3.OperationalError):
+                app.logger.error("sqlite request failed: %s", getattr(exc, "sqlite_errorname", "unknown"))
             db.close()  # SQLite rolls back unfinished work and releases open cursors.
 
     @app.after_request
@@ -889,7 +891,8 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
         """Render's health check: the app is up and its database answers."""
         conn.execute("SELECT 1").fetchone()
         return {"status": "ok", "demo_mode": cfg.demo_mode, "commit": (os.environ.get("RENDER_GIT_COMMIT") or "unknown")[:7],
-                "schema": store.SCHEMA_VERSION}, 200
+                "schema": store.SCHEMA_VERSION, "journal": conn.execute("PRAGMA journal_mode").fetchone()[0],
+                "in_transaction": conn.in_transaction}, 200
 
     # Exhibit A is computed from the isolated public practice sample, then kept for five
     # minutes: the free server has a tenth of a CPU and the landing page is the busiest page.
