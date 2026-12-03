@@ -3,6 +3,9 @@
 Everything shown is the SYNTHETIC Hollins Creek room. Evidence for every claim here is in
 [`docs/demo-2026-12-01-readiness.md`](demo-2026-12-01-readiness.md).
 
+> **Addresses below are historical.** Since December 3, 2026 the hosted site is https://tieoutbusiness.com on the
+> `tieout-clients` service; `tieout-app.onrender.com` is suspended. See `client-ready-handoff.md`, "Update, 2026-12-03".
+
 **Open first:** https://tieout-app.onrender.com/
 
 **Two copies of the demo**
