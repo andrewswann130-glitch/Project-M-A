@@ -3,6 +3,9 @@
 Companion to [`demo-2026-12-01-run-sheet.md`](demo-2026-12-01-run-sheet.md). Prepared with Claude Code.
 Every figure below is from the SYNTHETIC Hollins Creek fixture.
 
+> **Addresses below are historical.** Since December 3, 2026 the hosted site is https://tieoutbusiness.com on the
+> `tieout-clients` service; `tieout-app.onrender.com` is suspended. See `client-ready-handoff.md`, "Update, 2026-12-03".
+
 ## Three statuses
 
 | | Status | Evidence |

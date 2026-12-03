@@ -69,10 +69,13 @@ an actual session/check has been observed.
 ## Current scope
 
 The product has a public service site, private staff rooms, an owner portal,
-and clearly synthetic practice material. The checked-in public deployment is
-demo-only and sends no email. Accounts, the mail queue, MFA and the staff hub
-are built, and closed until a server meets `config.opening_problems`. Don't
-rebuild them. `docs/client-ready-handoff.md` says what is verified.
+and clearly synthetic practice material. The public site is
+https://tieoutbusiness.com, served by the Render service `tieout-clients`
+(`render-real-client.yaml`, `demo_mode: false`), which auto-deploys `main` on
+commit. The old demo service `tieout-app` is suspended; point nothing at it.
+Accounts, the mail queue, MFA and the staff hub are built, and closed until a
+server meets `config.opening_problems`. Don't rebuild them.
+`docs/client-ready-handoff.md` says what is verified.
 
 The new marketplace assignment starts with issue #1's analysis-only report.
 Do not assume private businesses are public listings or automatically publish

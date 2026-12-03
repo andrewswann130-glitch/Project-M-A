@@ -22,7 +22,7 @@ often don't line up"]. When a seller shows up with two "final" statements that d
 missing returns, it tends to surface late and slow the deal. We do that cleanup early so the listing holds up.
 
 Here's a sample of what a seller gets back, on a made-up company — no sign-in needed:
-https://tieout-app.onrender.com/sample-report
+https://tieoutbusiness.com/sample-report
 
 We prepare records only. We don't find buyers, negotiate, or take a share of your fee, and the owner's CPA and attorney
 stay their advisers. If it's useful, could I take 15 minutes to hear how you handle a seller whose books need work

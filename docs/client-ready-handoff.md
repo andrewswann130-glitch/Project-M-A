@@ -4,6 +4,16 @@
 deployment have not been verified by this review. Real accounts and real uploads stay closed until the launch checklist
 at the end has been demonstrated in the intended environment.
 
+## Update, 2026-12-03: where the site runs now
+
+The public site is **https://tieoutbusiness.com** (www and http redirect to it), served by the Render service
+`tieout-clients` created from `render-real-client.yaml` (Starter plan, Oregon). The dashboard has Auto-Deploy set to
+"On Commit" for `main`, so a merge is live in about three minutes; the blueprint file still says `off`, and the
+dashboard setting wins. `/healthz` on that host reported commit `16f4a4c`, `demo_mode: false`, schema 7 after the
+design-system migration (PR #74) and the staff AI-analysis action (PR #72) merged. The old demo service `tieout-app`
+(tieout-app.onrender.com) is suspended by Andrew's decision and should receive nothing; `tieout-iuz6` returns 404.
+The sections below describe earlier checks and keep their original addresses as a record.
+
 ## Current integration review (verified 2026-11-13)
 
 The public [demo health check](https://tieout-app.onrender.com/healthz) reported commit `92f8cec`,
