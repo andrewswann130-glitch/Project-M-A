@@ -71,6 +71,27 @@
   --touch-h: 44px;
 }
 
+/* Dark mode: the workspace and client portal only (design.md §1). Same roles, inverted ground; the accent stays.
+   The marketing site is always light. tools/tests/test_design_tokens.py checks these pairs too. */
+body.app, body.portal {
+  color-scheme: dark;
+  --ink: #e8ecf2; --ink-2: #cfd6e2; --ink-3: #8e9aab; --on-ink: #f4f7fb; --on-ink-2: #aeb8c8;
+  --accent: #1d5bff; --accent-2: #5c8bff; --accent-bg: #13224a; --accent-line: #2a4a9e;
+  --tie: #5fd39a; --tie-bg: #0e2a1c;
+  --bg: #0b1018; --surface: #0f1622; --surface-2: #121a26; --border: #1f2a3a; --border-2: #1a2434; --control-line: #5b697d;
+  --text: #e8ecf2; --text-2: #a9b4c4; --text-3: #8e9aab;
+  --link: #7da2ff; --focus: #7da2ff;
+  --ok: #5fd39a;     --ok-bg: #0e2a1c;     --ok-line: #1f4d35;
+  --warn: #f0b454;   --warn-bg: #2b2008;   --warn-line: #5a4515;   --warn-dot: #f0b454;
+  --bad: #ff8a7a;    --bad-bg: #3a1511;    --bad-line: #6b2a22;
+  --info: #7da2ff;   --info-bg: #13224a;   --info-line: #2a4a9e;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .4);
+  --lift: 0 4px 12px rgba(0, 0, 0, .45), 0 1px 2px rgba(0, 0, 0, .3);
+  --shadow-lg: 0 16px 40px rgba(0, 0, 0, .55);
+}
+/* On dark ground the SYNTHETIC / PRACTICE mark inverts: light label, dark text, still unmissable. */
+body.app .synthetic-mark, body.app .prac, body.portal .synthetic-mark, body.portal .prac { background: var(--text); color: var(--bg); }
+
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; scroll-padding-top: 76px; }
 body { margin: 0; background: var(--bg); color: var(--text); font: var(--text-size)/1.5 var(--sans);
@@ -141,7 +162,7 @@ input[aria-invalid="true"] { border-color: var(--bad); }
 
 /* ---------- status: one dot + a word, colour carries meaning ---------- */
 .status, .st { display: inline-flex; align-items: center; gap: 6px; font-size: .92em; white-space: nowrap; color: var(--text); }
-.status::before, .st::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #9aa3af; flex: none; }
+.status::before, .st::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--control-line); flex: none; }
 .status.ok::before, .st.ok::before { background: var(--ok); }
 .status.warn::before, .st.warn::before { background: var(--warn-dot); }
 .status.bad::before, .st.bad::before { background: var(--bad); }
@@ -185,7 +206,7 @@ details > summary { cursor: pointer; }
 details > summary::marker { color: var(--text-3); }
 
 /* ---------- demo / synthetic banner (all surfaces) ---------- */
-.demo-banner, .demo { background: var(--ink); color: var(--on-ink-2); padding: 6px var(--s4); font-size: 13px; text-align: center; font-weight: 500; }
+.demo-banner, .demo { background: var(--navy); color: var(--on-ink-2); border-bottom: 1px solid var(--border); padding: 6px var(--s4); font-size: 13px; text-align: center; font-weight: 500; }
 .demo-banner a, .demo a { color: inherit; }
 
 /* ---------- onboarding: a ledger of steps, read from the records ---------- */
