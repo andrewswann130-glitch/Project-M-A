@@ -432,6 +432,10 @@ def test_staff_drawer_works_from_the_keyboard(new_page, site):
     assert toggle.inner_text() == ""
     assert toggle.get_attribute("aria-label") == "Document folders"
     assert p.locator("#nav .document-section > a .lbl").inner_text() == "Documents"
+    row = p.locator("#nav .document-section > a")
+    assert row.locator(".ix").inner_text().isdigit()
+    count = row.locator(".n").bounding_box()
+    assert count["x"] + count["width"] <= toggle.bounding_box()["x"]
     toggle.focus()
     toggle.press("Enter")
     assert p.locator("#nav .folders a").first.is_hidden()

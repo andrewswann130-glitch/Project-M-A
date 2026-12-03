@@ -27,7 +27,7 @@
     <ul aria-labelledby="nav-index">
       {% for ep, ix, label in sections if ep != 'ai_analysis' or is_practice_room(c) %}
       <li{% if ep == 'client_page' %} class="document-section"{% endif %}><a href="{{ url_for(ep, cid=c.id) }}" {{ 'aria-current="page"'|safe if ep == active and not curfolder }}>
-          <span class="ix">{% if ep != 'client_page' %}{{ ix }}{% endif %}</span><span class="lbl">{{ label }}</span>
+          <span class="ix">{{ ix }}</span><span class="lbl">{{ label }}</span>
           {%- if a %}
             {%- if ep == 'client_page' %}<span class="n">{{ a.docs|length }}</span>{% endif %}
             {%- if ep == 'addbacks' and a.pending %}<span class="n warn" title="{{ a.pending }} add-backs waiting for a decision">{{ a.pending }}</span>{% endif %}
