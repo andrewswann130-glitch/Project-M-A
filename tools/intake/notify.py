@@ -218,9 +218,11 @@ def deliver_due(conn, cfg, carrier=None, limit: int = BATCH) -> dict:
     done = {"accepted": 0, "retry": 0, "failed": 0}
     if not carrier.delivers:
         return done
-    conn.execute("UPDATE outbox SET status='queued', next_attempt_at=? WHERE status='sending' AND claimed_at < ?",
-                 (portal_db.now(), _iso(_utc() - timedelta(minutes=STUCK_MINUTES))))
-    conn.commit()
+    cutoff = _iso(_utc() - timedelta(minutes=STUCK_MINUTES))
+    if conn.execute("SELECT 1 FROM outbox WHERE status='sending' AND claimed_at < ? LIMIT 1", (cutoff,)).fetchone():
+        conn.execute("UPDATE outbox SET status='queued', next_attempt_at=? WHERE status='sending' AND claimed_at < ?",
+                     (portal_db.now(), cutoff))
+        conn.commit()
     due = conn.execute("SELECT * FROM outbox WHERE status='queued' AND next_attempt_at <= ? ORDER BY id LIMIT ?",
                        (portal_db.now(), limit)).fetchall()
     sealer = box(cfg)
