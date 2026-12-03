@@ -286,9 +286,10 @@ def start_worker(db_path, cfg, every: int = 20) -> threading.Thread | None:
     stop = threading.Event()
 
     def loop():
-        conn = sqlite3.connect(db_path, timeout=30)
+        from . import store
+        conn = sqlite3.connect(db_path, timeout=store.BUSY_TIMEOUT)
         conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA journal_mode=TRUNCATE")     # the same mode as the site's connection (store.connect)
+        conn.execute(f"PRAGMA journal_mode={store.JOURNAL_MODE}")     # the same mode as the site's connection (store.connect)
         while not stop.is_set():
             try:
                 deliver_due(conn, cfg)

@@ -176,10 +176,18 @@ class NewerDatabase(RuntimeError):
     """This database was upgraded by newer code. Older code can't use it safely (it wouldn't enforce MFA, for one)."""
 
 
+# WAL: readers never block a writer and a writer never blocks readers, so the site's connection and the
+# mail worker's can't deadlock (a rollback journal gave the site an instant "database is locked" on
+# every sign-in while the worker waited to commit). TRUNCATE only on Windows, where this repo lives in
+# OneDrive and WAL's shared memory doesn't work; see docs/technical-notes.md "SQLite in OneDrive".
+JOURNAL_MODE = "TRUNCATE" if os.name == "nt" else "WAL"
+BUSY_TIMEOUT = 30          # seconds to wait for another connection's write, instead of SQLite's 5
+
+
 def connect(path: str | Path | None = None) -> sqlite3.Connection:
     path = Path(path or os.environ.get("INTAKE_DB") or DEFAULT_DB)
     path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(path, check_same_thread=False)
+    conn = sqlite3.connect(path, timeout=BUSY_TIMEOUT, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     has_meta = conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='meta'").fetchone()
     version = conn.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone() if has_meta else None
@@ -187,8 +195,7 @@ def connect(path: str | Path | None = None) -> sqlite3.Connection:
         conn.close()
         raise NewerDatabase(f"{path} is at schema version {version[0]}, and this code understands up to {SCHEMA_VERSION}. "
                             "To go back, restore the backup taken before the upgrade (docs/runbook-real-client.md).")
-    # This repo lives in OneDrive; see docs/technical-notes.md "SQLite in OneDrive".
-    conn.execute("PRAGMA journal_mode=TRUNCATE")
+    conn.execute(f"PRAGMA journal_mode={JOURNAL_MODE}")
     conn.execute("PRAGMA foreign_keys=ON")
     conn.executescript(SCHEMA)
     from . import portal_db           # client portal tables + added columns (v4)

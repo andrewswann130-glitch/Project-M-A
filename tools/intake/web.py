@@ -99,6 +99,13 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
     app.before_request(lambda: auth.enforce(conn))
     app.after_request(auth.inject_csrf)
 
+    @app.teardown_request
+    def release_failed_transaction(exc):
+        # A write that fails mid-request leaves the shared connection inside its transaction, holding a read
+        # lock that keeps the mail worker from committing; every later write then fails too. Roll it back.
+        if exc is not None and conn.in_transaction:
+            conn.rollback()
+
     @app.after_request
     def security_headers(response):
         # Secure links carry a token in the URL: it must not reach another site through the Referer header.

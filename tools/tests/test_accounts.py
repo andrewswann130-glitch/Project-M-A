@@ -257,7 +257,7 @@ def test_of_many_simultaneous_uses_exactly_one_succeeds(w, tmp_path):
     def go():
         c = sqlite3.connect(tmp_path / "intake.db", timeout=20)
         c.row_factory = sqlite3.Row
-        c.execute("PRAGMA journal_mode=TRUNCATE")     # as store.connect and the mail worker do
+        c.execute(f"PRAGMA journal_mode={store.JOURNAL_MODE}")     # as store.connect and the mail worker do
         barrier.wait()
         results.append(accounts.consume_token(c, raw, "reset_password"))
         c.close()
@@ -274,7 +274,7 @@ def test_an_invitation_used_at_once_makes_one_account(w, tmp_path):
     def go():
         c = sqlite3.connect(tmp_path / "intake.db", timeout=20)
         c.row_factory = sqlite3.Row
-        c.execute("PRAGMA journal_mode=TRUNCATE")     # as store.connect and the mail worker do
+        c.execute(f"PRAGMA journal_mode={store.JOURNAL_MODE}")     # as store.connect and the mail worker do
         barrier.wait()
         try:
             results.append(portal_db.use_invite(c, inv, "hash"))
