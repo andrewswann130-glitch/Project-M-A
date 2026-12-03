@@ -125,8 +125,11 @@ It caught a search that reported a position was worth 448 and then played a move
 ## Known constraint: SQLite in OneDrive
 
 This repo sits in a OneDrive folder. SQLite's default `DELETE` journal fails there (it unlinks the
-journal on every commit) and WAL needs shared-memory locking OneDrive does not provide, so the store
-opens with `PRAGMA journal_mode=TRUNCATE`. Two people running the importer at the same moment can
+journal on every commit) and WAL needs shared-memory locking OneDrive does not provide, so on Windows
+the store opens with `PRAGMA journal_mode=TRUNCATE`. On the server (Linux) `store.JOURNAL_MODE` is
+`WAL` with a 30-second busy timeout: with a rollback journal, the mail worker's commit waited on any
+open read in the site's connection, and the site's next write got an instant "database is locked",
+which is what broke sign-in on tieoutbusiness.com on December 3, 2026 (`tools/tests/test_store_locks.py`). Two people running the importer at the same moment can
 still produce a OneDrive sync conflict on the `.db` file — coordinate, or move the repo to a plain
 local folder and use GitHub for sharing. **Recommended:** push this to a private GitHub repo and work
 from a non-synced local clone.
