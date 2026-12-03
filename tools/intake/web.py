@@ -13,7 +13,9 @@ from __future__ import annotations
 
 import os
 import sqlite3
+import threading
 from contextlib import closing
+from time import monotonic
 
 import click
 import re
@@ -73,6 +75,7 @@ FOLDERS = [("2.1", "Financial statements", ("pnl", "balance_sheet", "debt_schedu
 # new call after AGENT_BUDGET seconds, and every model call is cut off at AGENT_CALL_TIMEOUT seconds of wall-clock
 # time (agent_router.Deadline), so the run ends by 45 + 30 (one last routine call) + 30 (Claude) = 105 s.
 AGENT_BUDGET, AGENT_CALL_TIMEOUT = 45, 30
+RECON_TIMEOUT = 240           # seconds for the AI reconciliation's Claude call, run off the request thread
 
 FILE_BADGES = {"pdf": "pdf", "xlsx": "xls", "xlsm": "xls", "xls": "xls", "csv": "csv", "docx": "doc", "doc": "doc",
                "txt": "txt", "md": "txt", "jpg": "img", "jpeg": "img", "png": "img", "heic": "img"}
@@ -540,15 +543,38 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
         return redirect(request.form.get("next") or url_for("client_page", cid=cid))
 
     # ---------- AI reconciliation ----------
+    # The Claude call can take minutes. Run inside the request, it held the server's only worker past gunicorn's
+    # 120 s timeout, the worker was killed and the whole site answered 502 (Render logs, Dec 3: WORKER TIMEOUT).
+    # So it runs in a background thread on documents already read from the database, and the page polls.
+    recon_jobs: dict = {}
+    recon_lock = threading.Lock()
+
     @app.route("/demo/c/<room:cid>/ai", methods=["GET", "POST"])
     @access("staff")
     def ai_reconciliation(cid):
         """Claude reads the room's documents and ties them out, with a citation on every figure."""
-        recon = None
         if request.method == "POST" and ai_assist.available():
-            # shortcut: runs the model on each click with no caching; fine for synthetic rooms, revisit at real volume.
-            recon = ai_reconcile.reconcile(store.documents(conn, cid))
-        return page("ai_reconcile.html", cid, "ai_reconciliation", recon=recon)
+            docs = store.documents(conn, cid)        # read here, on the request's connection; the thread touches no database
+            with recon_lock:
+                job = recon_jobs.get(cid)
+                if not (job and job["state"] == "running"):
+                    job = recon_jobs[cid] = {"state": "running", "recon": None, "started": monotonic()}
+
+                    def work(job=job, docs=docs):
+                        try:
+                            result = ai_reconcile.reconcile(docs, client=ai_reconcile.client(timeout=RECON_TIMEOUT))
+                        except Exception as exc:      # noqa: BLE001  shown on the page, never fatal to the site
+                            result = {"rows": [], "bank": [], "issues": [], "note": f"Claude call failed ({type(exc).__name__})"}
+                        with recon_lock:
+                            job.update(state="done", recon=result)
+                    threading.Thread(target=work, name="ai-reconcile", daemon=True).start()
+            return redirect(url_for("ai_reconciliation", cid=cid))
+        with recon_lock:
+            job = dict(recon_jobs.get(cid) or {})
+        if job.get("state") == "running" and monotonic() - job["started"] > RECON_TIMEOUT + 30:
+            job = {"state": "done", "recon": {"rows": [], "bank": [], "issues": [], "note": "Claude took too long to answer. Try again."}}
+        return page("ai_reconcile.html", cid, "ai_reconciliation", recon=job.get("recon"),
+                    running=job.get("state") == "running")
 
     # ---------- AI analysis: the hybrid agent on this room's records ----------
     @app.route("/demo/c/<room:cid>/ai-analysis", methods=["GET", "POST"])
