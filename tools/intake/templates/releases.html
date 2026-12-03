@@ -16,7 +16,7 @@
 </div>
 <div class="box flush">
   <table>
-    <tr><th>Deliverable</th><th>Released</th><th>State</th><th></th></tr>
+    <tr><th>Deliverable</th><th>Released</th><th>State</th><th><span class="sr-only">Actions</span></th></tr>
     {% for r in releases %}
     <tr><td>{% if r.stored_path %}<a href="{{ url_for('release_file', cid=c.id, rid=r.id) }}">{{ r.title }}</a>{% else %}{{ r.title }}{% endif %}</td>
       <td class="muted">{{ r.released_at[:16].replace('T', ' ') }} · {{ r.released_by }}</td>
