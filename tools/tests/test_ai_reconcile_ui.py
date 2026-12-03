@@ -57,12 +57,13 @@ def test_off_state_and_nav_entry_when_no_key(tmp_path, monkeypatch):
 def test_results_render_with_grounded_and_flagged_figures(tmp_path, monkeypatch):
     monkeypatch.setattr(ai_assist, "available", lambda: True)
     monkeypatch.setattr(ai_reconcile, "reconcile", lambda docs, client=None: CANNED)
+    monkeypatch.setattr(ai_reconcile, "client", lambda timeout: None)
     web, uid = _setup(tmp_path)
 
     ready = web.get(f"/demo/c/{uid}/ai").get_data(as_text=True)
     assert "Read the documents" in ready and "AI reconciliation is off" not in ready
 
-    html = web.post(f"/demo/c/{uid}/ai").get_data(as_text=True)
+    html = _run(web, uid)
     assert "12,650" in html and "Does not agree to the return" in html   # the discrepancy is shown
     assert "traced" in html and "needs a source" in html                 # grounded vs flagged figures both marked
     assert "2 of 3 figures" in html                                      # the grounding score
@@ -71,3 +72,44 @@ def test_results_render_with_grounded_and_flagged_figures(tmp_path, monkeypatch)
     assert "$96,325" in html and "December bank statement.pdf" in html
     assert "Total deposits 96,325" in html
     assert "$160,000" in html and "Bank total needs a source" in html
+
+
+def _run(web, uid, wait=5.0):
+    """Press the button, then poll the page the way the browser does until the background run finishes."""
+    import time
+    r = web.post(f"/demo/c/{uid}/ai")
+    assert r.status_code == 302                     # the request returns at once; Claude runs in the background
+    deadline = time.monotonic() + wait
+    while True:
+        html = web.get(f"/demo/c/{uid}/ai").get_data(as_text=True)
+        if "Claude is reading the documents" not in html or time.monotonic() > deadline:
+            return html
+        time.sleep(0.05)
+
+
+def test_a_slow_claude_call_does_not_hold_the_request(tmp_path, monkeypatch):
+    """Dec 3, 2026: the reconciliation ran inside the request, outlived gunicorn's 120 s timeout on the
+    single worker, and the whole site answered 502. The button must return at once and the page must poll."""
+    import threading
+    import time
+    release = threading.Event()
+
+    def slow(docs, client=None):
+        release.wait(10)
+        return CANNED
+    monkeypatch.setattr(ai_assist, "available", lambda: True)
+    monkeypatch.setattr(ai_reconcile, "reconcile", slow)
+    monkeypatch.setattr(ai_reconcile, "client", lambda timeout: None)
+    web, uid = _setup(tmp_path)
+    t = time.monotonic()
+    r = web.post(f"/demo/c/{uid}/ai")
+    assert r.status_code == 302 and time.monotonic() - t < 2
+    waiting = web.get(f"/demo/c/{uid}/ai").get_data(as_text=True)
+    assert "Claude is reading the documents" in waiting and "location.reload" in waiting
+    assert web.post(f"/demo/c/{uid}/ai").status_code == 302          # a second press doesn't start a second run
+    release.set()
+    deadline = time.monotonic() + 5
+    while "Claude is reading the documents" in web.get(f"/demo/c/{uid}/ai").get_data(as_text=True):
+        assert time.monotonic() < deadline
+        time.sleep(0.05)
+    assert "12,650" in web.get(f"/demo/c/{uid}/ai").get_data(as_text=True)

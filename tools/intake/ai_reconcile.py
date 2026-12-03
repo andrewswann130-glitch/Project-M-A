@@ -114,6 +114,14 @@ def _doc_with_number(number, docs_by_name) -> str | None:
     return next((name for name, text in docs_by_name.items() if _num_in(number, text)), None)
 
 
+def client(timeout: float):
+    """The Anthropic client with a hard per-call timeout and no silent retries, or None without a key."""
+    if not available():
+        return None
+    import anthropic
+    return anthropic.Anthropic(timeout=timeout, max_retries=0)
+
+
 def reconcile(docs: list[dict], client=None) -> dict:
     """Claude reads `docs` and returns a grounded reconciliation.
 

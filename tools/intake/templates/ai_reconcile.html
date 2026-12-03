@@ -14,6 +14,14 @@
     Claude only ever sees the redacted text of these documents — never an SSN, EIN or account number.</p>
 </div>
 
+{% elif running %}
+<div class="panel empty" role="status">
+  <strong>Claude is reading the documents.</strong>
+  <p style="margin:var(--s2) 0 0">This usually takes one to three minutes. The page checks again every five seconds,
+    and the rest of the site keeps working meanwhile.</p>
+</div>
+<script>setTimeout(function () { location.reload(); }, 5000);</script>
+
 {% elif recon is none %}
 <section class="panel">
   <header><h2 style="margin:0">Read the documents and reconcile</h2></header>
