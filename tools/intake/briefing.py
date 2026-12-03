@@ -144,6 +144,12 @@ def _text(content: dict) -> str:
 
 def blind_check(content: dict, a: dict, client: dict) -> list[str]:
     """Names that must not appear in a blind summary. Returns any that do."""
+    return names_in_text(_text(content), a, client)
+
+
+def names_in_text(text: str, a: dict, client: dict) -> list[str]:
+    """The room's names (business, owner, landlord, staff, named customers) that appear
+    in a piece of text. Shared by the buyer summary and the AI analysis write-up."""
     names = set()
     for w in re.findall(r"[A-Za-z']{4,}", client["name"]):
         names.add(w)
@@ -163,7 +169,6 @@ def blind_check(content: dict, a: dict, client: dict) -> list[str]:
                 if re.fullmatch(r"[A-Z][a-z]+ [A-Z][a-z]+", first):
                     names.update(first.split())
     names = {n for n in names if n.lower() not in GENERIC}
-    text = _text(content)
     return sorted(n for n in names if re.search(rf"\b{re.escape(n)}\b", text))
 
 

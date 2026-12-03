@@ -25,7 +25,8 @@ from pathlib import Path
 
 from flask_login import current_user
 
-from . import (account_web, accounts, ai_assist, ai_reconcile, staff_ops, analysis, assets, auth, briefing, config, demo, economics, exhibit, inquiries, notify, pipeline,
+from . import (account_web, accounts, agent_router, agent_tools, ai_assist, ai_reconcile, staff_ops, analysis, assets, auth, briefing,
+               config, demo, economics, exhibit, inquiries, notify, pipeline,
                portal, portal_db, prospects, report, requests_owner, sample, scorecard, staff_portal, store, tieout)
 from .auth import access
 from .classify import DOC_TYPES
@@ -44,12 +45,13 @@ ACTION_LABELS = {"upload": "Uploaded", "view list": "Opened documents", "view fi
                  "export buyer summary": "Exported buyer summary", "export owner report": "Exported Sell-Ready Report",
                  "score against answer key": "Scored against answer key", "search": "Searched",
                  "export activity log": "Exported activity log", "view overview": "Opened overview",
-                 "upload refused (demo)": "Upload refused (demo)", "export index": "Exported document index"}
+                 "upload refused (demo)": "Upload refused (demo)", "export index": "Exported document index",
+                 "run AI analysis": "Ran AI analysis", "AI analysis failed": "AI analysis failed"}
 TABS = [("about", "About"), ("client_page", "Files"), ("numbers", "Numbers"), ("addbacks", "Add-backs"),
         ("issues", "Issues"), ("value", "Value"), ("summary", "Buyer summary")]
 
 # The data-room index down the left side: (page, index number, name)
-SECTIONS = [("ai_reconciliation", "AI", "AI reconciliation"),
+SECTIONS = [("ai_reconciliation", "AI", "AI reconciliation"), ("ai_analysis", "AI", "AI analysis"),
             ("about", "1", "Business overview"), ("client_page", "2", "Documents"),
             ("numbers", "3", "Financial tie-out"), ("addbacks", "4", "Add-backs & SDE"),
             ("issues", "5", "Diligence issues"), ("value", "6", "Valuation"), ("summary", "7", "Buyer summary"),
@@ -64,6 +66,11 @@ FOLDERS = [("2.1", "Financial statements", ("pnl", "balance_sheet", "debt_schedu
            ("2.3", "Bank statements", ("bank_statement",)), ("2.4", "Customers", ("customer_list",)),
            ("2.5", "Payroll & HR", ("payroll",)), ("2.6", "Real estate", ("lease",)),
            ("2.7", "Material contracts", ("contract",)), ("2.8", "Needs review", ("other",))]
+# AI analysis (ai_analysis view). gunicorn ends a request at 120 s (render*.yaml). The routine model starts no
+# new call after AGENT_BUDGET seconds, and every model call is cut off at AGENT_CALL_TIMEOUT seconds of wall-clock
+# time (agent_router.Deadline), so the run ends by 45 + 30 (one last routine call) + 30 (Claude) = 105 s.
+AGENT_BUDGET, AGENT_CALL_TIMEOUT = 45, 30
+
 FILE_BADGES = {"pdf": "pdf", "xlsx": "xls", "xlsm": "xls", "xls": "xls", "csv": "csv", "docx": "doc", "doc": "doc",
                "txt": "txt", "md": "txt", "jpg": "img", "jpeg": "img", "png": "img", "heic": "img"}
 
@@ -200,7 +207,7 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
                 or ((ep, "", OTHER_PAGES[ep]) if ep in OTHER_PAGES else SECTIONS[1]),
                 "rooms": store.clients(conn) if current_user.is_authenticated and current_user.is_staff else [],
                 "industries": INDUSTRY_CHOICES, "fee_pct": TIEOUT_FEE, "action_labels": ACTION_LABELS,
-                "demo_mode": cfg.demo_mode,
+                "demo_mode": cfg.demo_mode, "is_practice_room": store.is_practice_room,
                 "uploads_on": not cfg.demo_mode or cfg.demo_allow_uploads,
                 "csrf_token": auth.csrf_token, "me": current_user}
 
@@ -520,6 +527,55 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
             # shortcut: runs the model on each click with no caching; fine for synthetic rooms, revisit at real volume.
             recon = ai_reconcile.reconcile(store.documents(conn, cid))
         return page("ai_reconcile.html", cid, "ai_reconciliation", recon=recon)
+
+    # ---------- AI analysis: the hybrid agent on this room's records ----------
+    @app.route("/demo/c/<room:cid>/ai-analysis", methods=["GET", "POST"])
+    @access("staff")
+    def ai_analysis(cid):
+        """Run the hybrid agent on this room: the open-weight model calls the tie-out tools
+        over the room's own records, Claude writes the synthesis, and the page shows every
+        step. Practice rooms only (store.is_practice_room): the privacy page and engagement
+        terms don't yet cover sending a real seller's figures to the open-weight model's host."""
+        c = load(cid)
+        if not store.is_practice_room(c):
+            if request.method == "POST":
+                abort(403)          # the real gate: refused before any model client is built
+            return page("ai_analysis.html", cid, "ai_analysis", models=None, gap=None)
+        try:
+            routine, strong = agent_router.from_env(timeout=AGENT_CALL_TIMEOUT)
+            gap = None
+        except RuntimeError as exc:
+            routine, strong, gap = None, None, str(exc)
+        models = {"routine": agent_router.describe_model(routine) if routine else None,
+                  "strong": agent_router.describe_model(strong) if strong else None}
+        if request.method == "GET" or gap:      # a gap shows on the page; no status above 499 (test_portal matrix)
+            return page("ai_analysis.html", cid, "ai_analysis", models=models, gap=gap)
+
+        mode = "baseline" if request.form.get("mode") == "baseline" or strong is None else "hybrid"
+        sess = agent_tools.Session(conn, cid, as_of_date())
+        try:
+            result = agent_router.AgentRouter(
+                sess, agent_router.Deadline(routine, AGENT_CALL_TIMEOUT),
+                strong_model=agent_router.Deadline(strong, AGENT_CALL_TIMEOUT) if mode == "hybrid" else None,
+                max_steps=8,
+            ).run(agent_router.DEFAULT_SELFTEST_TASK, time_budget=AGENT_BUDGET)
+        except Exception as exc:          # a bad key, a timeout, an out-of-credit host: say so, keep the page
+            app.logger.exception("AI analysis failed")
+            error = {"type": type(exc).__name__, "message": str(exc)[:300]}
+            store.log(conn, who(), "AI analysis failed", cid, detail=f"{mode}: {error['type']}: {error['message'][:160]}")
+            return page("ai_analysis.html", cid, "ai_analysis", models=models, gap=None, mode=mode, error=error)
+
+        a = sess.bundle()
+        figures = agent_router.check_figures(result)
+        names = briefing.names_in_text(result.final_text or "", a, c)
+        tools_used = result.tool_calls_made()
+        store.log(conn, who(), "run AI analysis", cid, detail=(
+            f"{mode} ({models['routine']}" + (f" + {models['strong']}" if mode == "hybrid" else "") + "); "
+            f"stopped: {result.stopped}; {len(result.steps)} steps in {result.elapsed:.0f}s; "
+            f"tools: {', '.join(tools_used) or 'none'}; "
+            f"dollar figures matched {figures['matched']}/{figures['checked']}; names flagged: {len(names)}"))
+        return page("ai_analysis.html", cid, "ai_analysis", a=a, models=models, gap=None, mode=mode,
+                    run=result, figures=figures, names=names, tools_used=tools_used)
 
     # ---------- Numbers ----------
     @app.get("/demo/c/<room:cid>/numbers")
