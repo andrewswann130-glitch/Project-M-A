@@ -58,7 +58,8 @@ body.app { --text-size: 14px; --app-header-h: 56px; }
 .nav a { display: flex; align-items: center; gap: var(--s2); min-height: 36px; padding: 6px var(--s4) 6px 13px;
   border-left: 3px solid transparent; color: var(--text); text-decoration: none; font-size: 14px; }
 .nav .document-section { position: relative; }
-.nav .document-menu > summary { position: absolute; inset: 0 auto auto 8px; width: 32px; height: 36px;
+.nav .document-section > a { padding-right: 40px; }
+.nav .document-menu > summary { position: absolute; inset: 0 4px auto auto; width: 32px; height: 36px;
   display: grid; place-items: center; cursor: pointer; list-style: none; color: var(--text-3); }
 .nav .document-menu > summary::-webkit-details-marker { display: none; }
 .nav .document-menu > summary::before { content: ""; width: 7px; height: 7px; border: solid currentColor;
