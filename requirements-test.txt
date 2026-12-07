@@ -2,4 +2,4 @@
 #   pip install -r requirements-test.txt
 #   python -m playwright install chromium
 -r requirements.txt
-playwright==1.65.2
+playwright==1.65.3
