@@ -270,12 +270,13 @@ KEEP_WITH_ROOM = {"clients", "access_log", "users", "listings", "listing_revisio
                   "listing_seller_approvals", "listing_staff_approvals", "listing_source_flags", "synthetic_certifications"}
 
 
-def delete_room(conn, uid: str, confirm_name: str) -> dict:
+def delete_room(conn, uid: str, confirm_name: str, disable_owners: bool = False) -> dict:
     """Permanently delete one data room: its documents, add-backs, requests, checklist, files records and so on.
 
     Refuses unless `confirm_name` is the room's exact name, and refuses a room that has owner accounts or
-    marketplace listings. The access log is kept: its rows for the room lose the link and gain the room's name.
-    Returns {"name", "rows", "stored_paths"}; the caller removes the files on disk after this commits."""
+    marketplace listings. With `disable_owners`, the room's owner accounts are kept but disabled, signed out and
+    unlinked (role 'pending', which needs no room). The access log is kept: its rows for the room lose the link
+    and gain the room's name. Returns {"name", "rows", "stored_paths", "owners"}; the caller removes the files on disk after this commits."""
     room = client_by_uid(conn, uid)
     if not room:
         raise RoomNotDeleted(f"No room with id {uid}.")
@@ -284,8 +285,10 @@ def delete_room(conn, uid: str, confirm_name: str) -> dict:
     cid = room["id"]
     tables = [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")]
     with_room = [t for t in tables if any(col[1] == "client_id" for col in conn.execute(f"PRAGMA table_info({t})"))]
-    if "users" in with_room and conn.execute("SELECT 1 FROM users WHERE client_id=?", (cid,)).fetchone():
-        raise RoomNotDeleted("This room has owner accounts. Disable or move them first.")
+    owners = [r[0] for r in conn.execute("SELECT email FROM users WHERE client_id=?", (cid,))] if "users" in with_room else []
+    if owners and not disable_owners:
+        raise RoomNotDeleted(f"This room has owner accounts: {', '.join(owners)}. Add --disable-owners to disable "
+                             "and unlink them (the accounts are kept), or move them first.")
     if "listings" in with_room and conn.execute("SELECT 1 FROM listings WHERE client_id=?", (cid,)).fetchone():
         raise RoomNotDeleted("This room has marketplace listings, which are never deleted. Withdraw them instead.")
     if "synthetic_certifications" in with_room and conn.execute("SELECT 1 FROM synthetic_certifications WHERE client_id=?", (cid,)).fetchone():
@@ -298,6 +301,8 @@ def delete_room(conn, uid: str, confirm_name: str) -> dict:
     try:
         conn.execute("BEGIN IMMEDIATE")
         conn.execute("PRAGMA defer_foreign_keys=ON")
+        conn.execute("UPDATE users SET role='pending', client_id=NULL, active=0, disabled_at=?, disabled_by=?, "
+                     "session_version=session_version+1 WHERE client_id=?", (now(), "server shell: room deleted", cid))
         conn.execute("UPDATE access_log SET client_id=NULL, document_id=NULL, detail=? || COALESCE(detail, '') WHERE client_id=?",
                      (f"[deleted room: {room['name']}] ", cid))
         for t in with_room:
@@ -317,12 +322,12 @@ def delete_room(conn, uid: str, confirm_name: str) -> dict:
         if conn.execute("PRAGMA foreign_key_check").fetchone():
             raise RoomNotDeleted("Other records still refer to this room; nothing was deleted.")
         conn.execute("INSERT INTO access_log (client_id, document_id, who, action, detail, at) VALUES (NULL, NULL, ?, ?, ?, ?)",
-                     ("server shell", "room deleted", f"{room['name']} ({uid}): {rows} rows, {len(paths)} stored files", now()))
+                     ("server shell", "room deleted", f"{room['name']} ({uid}): {rows} rows, {len(paths)} stored files, owners disabled: {', '.join(owners) or 'none'}", now()))
         conn.commit()
     except BaseException:
         conn.rollback()
         raise
-    return {"name": room["name"], "rows": rows, "stored_paths": paths}
+    return {"name": room["name"], "rows": rows, "stored_paths": paths, "owners": owners}
 
 
 def client_by_uid(conn, uid: str) -> dict | None:
