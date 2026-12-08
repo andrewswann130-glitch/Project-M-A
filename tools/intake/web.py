@@ -73,8 +73,9 @@ FOLDERS = [("2.1", "Financial statements", ("pnl", "balance_sheet", "debt_schedu
            ("2.7", "Material contracts", ("contract",)), ("2.8", "Needs review", ("other",))]
 # AI analysis (ai_analysis view). gunicorn ends a request at 120 s (render*.yaml). The routine model starts no
 # new call after AGENT_BUDGET seconds, and every model call is cut off at AGENT_CALL_TIMEOUT seconds of wall-clock
-# time (agent_router.Deadline), so the run ends by 45 + 30 (one last routine call) + 30 (Claude) = 105 s.
-AGENT_BUDGET, AGENT_CALL_TIMEOUT = 45, 30
+# time (agent_router.Deadline), so the run ends by 30 + 30 (one last routine call) + 30 (Claude) = 90 s, leaving 30 s for
+# the tools and the page. 45 s left only 15 s, and an over-long request takes the whole site down (Dec 3 outage).
+AGENT_BUDGET, AGENT_CALL_TIMEOUT = 30, 30
 RECON_TIMEOUT = 240           # seconds for the AI reconciliation's Claude call, run off the request thread
 
 FILE_BADGES = {"pdf": "pdf", "xlsx": "xls", "xlsm": "xls", "xls": "xls", "csv": "csv", "docx": "doc", "doc": "doc",
