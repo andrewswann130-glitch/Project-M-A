@@ -1,18 +1,24 @@
 """Builds finance/Tieout_Financial_Model.xlsx: a simple model of whether Tieout makes money.
 
-Tabs: Summary (the answer), Inputs (every number we assumed), Monthly (12 months), Actuals (what really
-happened), Checks (the math adds up). Every number outside Inputs and Actuals is a formula.
+Tabs: Summary (the answer), Inputs (every number we assumed), Monthly (12 months), Unit economics (what a
+customer costs to win, margin per sale, AI cost per job, break-even), Actuals (what really happened, read
+from finance/actuals.csv and finance/costs.csv), Checks (the math adds up). Every number outside Inputs,
+the labelled reference rows on Unit economics, and Actuals is a formula.
 
 Run:  python finance/build_model.py
 Test: python tools/tests/test_financial_model.py
 """
+import csv
 from pathlib import Path
 
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, Side
 from openpyxl.utils import get_column_letter
 
-OUT = Path(__file__).resolve().parent / "Tieout_Financial_Model.xlsx"
+HERE = Path(__file__).resolve().parent
+OUT = HERE / "Tieout_Financial_Model.xlsx"
+ACTUALS_CSV, COSTS_CSV = HERE / "actuals.csv", HERE / "costs.csv"
+AS_OF = "Dec 8, 2026"
 FONT, BLUE, GREEN, BLACK = "Arial", "0000FF", "008000", "000000"
 USD = '$#,##0;($#,##0);"-"'
 NUM1 = '#,##0.0;(#,##0.0);"-"'
@@ -44,7 +50,8 @@ INPUTS = [
         ("wage", "What we value our time at", (25, 25, 25), USD, "Guess", "We aren't paid; this shows the real cost of our time"),
     ]),
     ("Monthly costs", [
-        ("subs", "AI subscriptions (3 people x $120)", (360, 360, 360), USD, "Fact", "Class syllabus: Claude $100 + ChatGPT $20 per person"),
+        ("subs", "AI subscriptions (2 people x $120)", (240, 240, 240), USD, "Fact",
+         "Class syllabus: Claude $100 + ChatGPT $20 per person; the team is two people (was entered as three until Dec 8, 2026)"),
         ("tools", "Website, email, e-signature, file storage", (40, 20, 10), USD, "Guess", "Mostly free tiers"),
         ("marketing", "Marketing (letters, chamber dues, events)", (200, 150, 100), USD, "Guess", "Local chamber and printed letters"),
         ("start_cash", "Cash we put in to start", (300, 300, 300), USD, "Guess", "Team decision"),
@@ -66,7 +73,33 @@ def header(ws, row, values):
         c.alignment = Alignment(wrap_text=True, vertical="bottom")
 
 
+def _rows(path):
+    if not path.exists():
+        return []
+    with open(path, newline="", encoding="utf-8") as fh:
+        return [r for r in csv.DictReader(fh) if any((v or "").strip() for v in r.values())]
+
+
+# Reference figures for the AI cost of one reconciliation run. These are not part of the forecast: the
+# forecast uses the "AI cost per business" input. Each row says what it is and where it comes from.
+AI_REF = [
+    ("Prompt size, practice company (characters)", 18260, INT, "MEASURED on SYNTHETIC data",
+     "25 SYNTHETIC Hollins Creek documents through tools/intake/ai_reconcile.py PROMPT + _bundle, offline, 2026-12-08"),
+    ("Prompt size, largest the code allows (characters)", 244200, INT, "ESTIMATE",
+     "ai_reconcile.py MAX_DOCS 40 x MAX_DOC_CHARS 6000 = 240,000, plus about 4,200 of instructions and document headers"),
+    ("Characters per token", 2.5, NUM1, "ESTIMATE",
+     "Deliberately low (more tokens, higher cost). Not token-counted; replace with usage logged from a live run"),
+    ("Most output tokens one run can produce", 8000, INT, "Fact (code)", "ai_reconcile.py: max_tokens=8000"),
+    ("Price per million input tokens, Claude Sonnet 5.5", 2, NUM2, "Fact (price)",
+     "Anthropic published API price table dated 2026-11-03; the code runs claude-sonnet-5-5 (ai_assist.py). Re-check before relying on it"),
+    ("Price per million output tokens, Claude Sonnet 5.5", 10, NUM2, "Fact (price)", "Same table"),
+    ("Runs per business", 3, INT, "Guess", "The AI cost input above assumes 2-3 runs"),
+]
+
+
 def build():
+    money_rows, cost_rows = _rows(ACTUALS_CSV), _rows(COSTS_CSV)
+    n_money, n_costs = len(money_rows), len(cost_rows)
     wb = Workbook()
     summ = wb.active
     summ.title = "Summary"
@@ -178,6 +211,97 @@ def build():
     line("time_cost", "Our time at our hourly value", lambda c, p: f"{R('hours', c)}*{ref['wage']}", USD)
     line("profit", "Profit after paying ourselves", lambda c, p: f"{R('net', c)}-{R('time_cost', c)}", USD, bold=True)
 
+    # ---------------------------------------------------------------- Unit economics
+    ue = wb.create_sheet("Unit economics")
+    ue["A1"] = "Unit economics: one customer, one sale, one AI run, break-even"
+    ue["A1"].font = f(bold=True, size=12)
+    ue["A2"] = ('="Showing the "&LOWER(Inputs!$D$3)&" case. Every figure here comes from the Inputs tab, and those are '
+                'guesses until real customers exist: the Actuals tab has no sales."')
+    ue["A2"].font = f(GREEN, italic=True)
+    U, ur = {}, [4]
+
+    def usec(title):
+        ue.cell(row=ur[0], column=1, value=title).font = f(bold=True)
+        ur[0] += 1
+
+    def uline(key, label, formula, fmt, bold=False, note=""):
+        U[key] = f"$B${ur[0]}"
+        ue.cell(row=ur[0], column=1, value=label).font = f(bold=bold)
+        c = ue.cell(row=ur[0], column=2, value="=" + formula.format(**U))
+        c.font, c.number_format = f(bold=bold), fmt
+        if note:
+            ue.cell(row=ur[0], column=3, value=note).font = f(italic=True)
+        ur[0] += 1
+
+    usec("Finding customers (one steady month)")
+    uline("reached", "Owners reached", ref["reached"], INT)
+    uline("checks", "Free check-ups", f"{ref['reached']}*{ref['reply']}", NUM2)
+    uline("clients", "New paying clients", f"{ref['reached']}*{ref['reply']}*{ref['close']}", NUM2)
+    uline("per_client", "Owners we must reach to win one client", f"1/({ref['reply']}*{ref['close']})", NUM1, bold=True)
+    ur[0] += 1
+    usec("What one customer costs to acquire")
+    uline("cac_mkt", "Marketing spend per client", f"{ref['marketing']}/{'{clients}'}", USD)
+    uline("cac_ai", "AI used on check-ups, per client", f"{'{checks}'}*0.5*{ref['ai']}/{'{clients}'}", USD,
+          note="Same half-run per check-up the Monthly tab uses")
+    uline("cac_cash", "Acquisition cost per client, cash only", "{cac_mkt}+{cac_ai}", USD, bold=True)
+    uline("cac_hours", "Our outreach and check-up hours per client",
+          f"({ref['reached']}*10/60+{'{checks}'}*{ref['check_hours']})/{'{clients}'}", NUM1,
+          note="10 minutes per owner reached, as on the Monthly tab")
+    uline("cac_time", "Those hours at our hourly value", f"{'{cac_hours}'}*{ref['wage']}", USD)
+    uline("cac_full", "Acquisition cost per client, including our time", "{cac_cash}+{cac_time}", USD, bold=True)
+    ur[0] += 1
+    usec("Margin on one sale")
+    uline("fee", "Flat fee", ref["fee"], USD)
+    uline("card", "Card fee", f"{ref['fee']}*{ref['card_pct']}+0.3", USD)
+    uline("ai", "AI cost for the job", ref["ai"], USD)
+    uline("m_cash", "Cash margin per sale", "{fee}-{card}-{ai}", USD, bold=True)
+    uline("m_pct", "Cash margin, share of the fee", "{m_cash}/{fee}", PCT)
+    uline("labor", "Our delivery hours at our hourly value", f"{ref['hours']}*{ref['wage']}", USD)
+    uline("m_time", "Margin after paying ourselves", "{m_cash}-{labor}", USD, bold=True,
+          note="Equals 'We keep from the flat fee' on Summary")
+    uline("m_cac", "Margin after paying ourselves and acquiring the client", "{m_time}-{cac_full}", USD, bold=True)
+    uline("cut", "Expected 2% per client, if and when the business sells", f"{ref['sale_price']}*{ref['pct']}*{ref['sell_rate']}",
+          USD, note="Contingent and months later; not counted in the margins above")
+    ur[0] += 1
+    usec("Break-even")
+    uline("fixed", "Monthly costs (subscriptions, tools, marketing)", f"{ref['subs']}+{ref['tools']}+{ref['marketing']}", USD)
+    uline("be_clients", "Paying clients a month to cover them, cash", "{fixed}/{m_cash}", NUM2, bold=True,
+          note="Marketing is already inside monthly costs, so acquisition cash is not deducted twice")
+    uline("be_time", "Paying clients a month to cover them and pay ourselves", 'IF({m_time}<=0,"never",{fixed}/{m_time})', NUM2,
+          bold=True, note="Equals 'Clients a month to cover them' on Summary")
+    uline("be_reach", "Owners to reach each month for cash break-even", "{be_clients}*{per_client}", NUM1)
+    uline("be_cover", "Times over that the assumed reach covers it", f"{ref['reached']}/{'{be_reach}'}", NUM1)
+    ur[0] += 2
+    usec("AI cost of one reconciliation run (reference; the forecast uses the 'AI cost per business' input)")
+    header(ue, ur[0], ["Reference figure", "Value", "What it is", "Where it comes from"])
+    ur[0] += 1
+    A = {}
+    for key, (label, val, fmt, status, why) in zip(("chars_syn", "chars_max", "cpt", "out", "pin", "pout", "runs"), AI_REF):
+        A[key] = f"$B${ur[0]}"
+        ue.cell(row=ur[0], column=1, value=label).font = f()
+        c = ue.cell(row=ur[0], column=2, value=val)
+        c.font, c.number_format = f(BLUE), fmt
+        ue.cell(row=ur[0], column=3, value=status).font = f()
+        ue.cell(row=ur[0], column=4, value=why).font = f()
+        ur[0] += 1
+    est = "ESTIMATE: derived from the rows above. Meant as a ceiling: it assumes the full output allowance and a low characters-per-token figure"
+    for key, label, formula in (
+            ("run_syn", "Cost of one run, practice company, at most", "{chars_syn}/{cpt}*{pin}/1000000+{out}*{pout}/1000000"),
+            ("run_max", "Cost of one run, largest the code allows, at most", "{chars_max}/{cpt}*{pin}/1000000+{out}*{pout}/1000000"),
+            ("biz_max", "AI reconciliation cost per business, at most", "{run_max}*{runs}")):
+        A[key] = f"$B${ur[0]}"
+        ue.cell(row=ur[0], column=1, value=label).font = f(bold=True)
+        c = ue.cell(row=ur[0], column=2, value="=" + formula.format(**A))
+        c.font, c.number_format = f(bold=True), '$#,##0.00'
+        ue.cell(row=ur[0], column=3, value="ESTIMATE").font = f()
+        ue.cell(row=ur[0], column=4, value=est).font = f()
+        ur[0] += 1
+    ue.cell(row=ur[0] + 1, column=1, value=(
+        "No live run has logged its token usage, so there is no measured AI cost yet. The estimate covers the "
+        "reconciliation call only, not document sorting or the hybrid analysis.")).font = f(italic=True)
+    for col_, w in zip("ABCD", (58, 14, 30, 110)):
+        ue.column_dimensions[col_].width = w
+
     # ---------------------------------------------------------------- Summary
     summ["A1"] = "Tieout: does it make money?"
     summ["A1"].font = f(bold=True, size=14)
@@ -216,7 +340,8 @@ def build():
                 c.number_format = fmt
     summ["A26"] = "The 2% only arrives when a client's business sells, months after our work, so year one shows little of it."
     summ["A27"] = "Blue numbers on Inputs are our guesses or sourced facts. Change them and everything updates."
-    summ["A28"] = "Real results go on the Actuals tab. As of Sept 28, 2026 there are none."
+    summ["A28"] = (f"Real results are on the Actuals tab, read from finance/actuals.csv and finance/costs.csv. "
+                 f"As of {AS_OF}: {n_money} payments received, {n_costs} cost rows.")
     for a in ("A26", "A27", "A28"):
         summ[a].font = f(italic=True)
     summ.column_dimensions["A"].width = 54
@@ -238,6 +363,23 @@ def build():
         c = act.cell(row=r_, column=3, value=f"=SUMIF($B$14:$B$500,A{r_},$D$14:$D$500)")
         c.font, c.number_format = f(), USD
     header(act, 13, ["Date", "Type", "Who (role, business, town)", "Amount ($)", "Where the proof is", "Notes"])
+    act["A3"] = ("Rows below are copied from finance/actuals.csv and finance/costs.csv each time the model is built. "
+                 "Add records to those files, not here.")
+    act["A3"].font = f(italic=True)
+    r_ = 14
+    for row in money_rows:
+        kind = {"revenue": "paid client", "refund": "paid client"}.get(row.get("kind", ""), row.get("kind", ""))
+        amt = float(row.get("amount_usd") or 0) * (-1 if row.get("kind") == "refund" else 1)
+        vals = [row.get("date"), kind, row.get("counterparty"), amt, row.get("reference"), row.get("note")]
+        for j, v in enumerate(vals, start=1):
+            act.cell(row=r_, column=j, value=v).font = f()
+        r_ += 1
+    for row in cost_rows:
+        vals = [row.get("date"), "cost", f"{row.get('vendor')}: {row.get('item')}", float(row.get("amount_usd") or 0),
+                row.get("reference"), row.get("note")]
+        for j, v in enumerate(vals, start=1):
+            act.cell(row=r_, column=j, value=v).font = f()
+        r_ += 1
     for c_, w in zip("ABCDEF", (14, 16, 36, 12, 28, 44)):
         act.column_dimensions[c_].width = w
 
