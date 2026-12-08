@@ -1,14 +1,18 @@
 # Final company package, BUS 3221, due 2026-12-11
 
-The submitted deliverables are Claude artifacts, private to Andrew Swann until he shares each one.
+The package goes to Prof. Schatten as one folder of Word and Excel files. Links inside the
+documents open the other files in that folder, plus the live site and this repository.
 
-| Deliverable | Link | Copy in this folder |
+| File in the package | Deliverable | Copy in this folder |
 |---|---|---|
-| Investor memo (2 pages) | https://claude.ai/artifact/SZkKcYz5FMithkk141LRQE | not yet (export the PDF and add it) |
-| Financial model | https://claude.ai/artifact/C3ro9Zwn4j5vemmbpty1ts | `Tieout Financial Model.xlsx` (downloaded 2026-12-08) |
-| Traction records | https://claude.ai/artifact/F7MPSc8Ni1R6WWCnXx1Ngb | not yet |
-| Operating handbook: system map; experiments, failures and fixes; code and live links | https://claude.ai/artifact/193DYTbUftfy6y4XbpHaaR | not yet |
-| Reviewer guide for Prof. Schatten | https://claude.ai/artifact/Ew5Rnajhc33DquLyDbEY9V | not yet |
+| 0 Cover Letter.docx | What is in the package | no |
+| 1 Reviewer Guide for Prof Schatten.docx | How to review everything | no: it holds his login, so it is never committed |
+| 2 Investor Memo.docx | Investor memo (2 pages) | no |
+| 3 Tieout Financial Model.xlsx | Financial model | `Tieout Financial Model.xlsx` (2026-12-08) |
+| 4 Tieout Traction Records.xlsx | Traction records | no |
+| 5 Operating Handbook.docx | System map; experiments, failures and fixes; code and live links | no |
+| Repository records/ | Copies of `finance/costs.csv`, `docs/DECISIONS.md`, `docs/contributions.md`, `docs/interviews/2026-11-08-P-001.md` | they live at those paths |
+| Earlier course submissions/ | The `submissions/*.docx` files and the Oct 6 build note | `submissions/` |
 
 Live system: https://tieoutbusiness.com (Render service `tieout-clients`, auto-deploys `main`).
 
