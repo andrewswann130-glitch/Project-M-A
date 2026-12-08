@@ -1,2 +1,23 @@
 date,vendor,item,amount_usd,billing,paid_by,approved_by,reference,note
 2026-11-05,Render,Web service tieout-app (public demo),0.00,free,,,"docs/client-ready-handoff.md:12 (service tieout-app, free plan)","Free plan, no persistent disk. A paid disk is recurring spend and needs every member's written approval (Team Agreement 6.3)."
+2026-09-01,Anthropic,Claude Max (2 members x $100),200.00,monthly,Tieout (company),Tieout (company),stated by Andrew Swann 2026-12-08,"Start month September ASSUMED from the syllabus requirement; charge day not stated, first of month used."
+2026-10-01,Anthropic,Claude Max (2 members x $100),200.00,monthly,Tieout (company),Tieout (company),stated by Andrew Swann 2026-12-08,"Start month September ASSUMED from the syllabus requirement; charge day not stated, first of month used."
+2026-11-01,Anthropic,Claude Max (2 members x $100),200.00,monthly,Tieout (company),Tieout (company),stated by Andrew Swann 2026-12-08,"Start month September ASSUMED from the syllabus requirement; charge day not stated, first of month used."
+2026-12-01,Anthropic,Claude Max (2 members x $100),200.00,monthly,Tieout (company),Tieout (company),stated by Andrew Swann 2026-12-08,"Start month September ASSUMED from the syllabus requirement; charge day not stated, first of month used."
+2026-09-01,OpenAI,ChatGPT (2 members x $20),40.00,monthly,Tieout (company),Tieout (company),stated by Andrew Swann 2026-12-08,"Start month September ASSUMED; charge day not stated, first of month used."
+2026-10-01,OpenAI,ChatGPT (2 members x $20),40.00,monthly,Tieout (company),Tieout (company),stated by Andrew Swann 2026-12-08,"Start month September ASSUMED; charge day not stated, first of month used."
+2026-11-01,OpenAI,ChatGPT (2 members x $20),40.00,monthly,Tieout (company),Tieout (company),stated by Andrew Swann 2026-12-08,"Start month September ASSUMED; charge day not stated, first of month used."
+2026-12-01,OpenAI,ChatGPT (2 members x $20),40.00,monthly,Tieout (company),Tieout (company),stated by Andrew Swann 2026-12-08,"Start month September ASSUMED; charge day not stated, first of month used."
+2026-10-01,GitHub,Copilot (2 members x $10),20.00,monthly,Tieout (company),Tieout (company),stated by Andrew Swann 2026-12-08,"October to December as stated; charge day not stated, first of month used."
+2026-11-01,GitHub,Copilot (2 members x $10),20.00,monthly,Tieout (company),Tieout (company),stated by Andrew Swann 2026-12-08,"October to December as stated; charge day not stated, first of month used."
+2026-12-01,GitHub,Copilot (2 members x $10),20.00,monthly,Tieout (company),Tieout (company),stated by Andrew Swann 2026-12-08,"October to December as stated; charge day not stated, first of month used."
+2026-11-01,xAI,Grok (1 member),15.00,monthly,Tieout (company),Tieout (company),stated by Andrew Swann 2026-12-08,"November to December as stated; which member not stated; charge day not stated, first of month used."
+2026-12-01,xAI,Grok (1 member),15.00,monthly,Tieout (company),Tieout (company),stated by Andrew Swann 2026-12-08,"November to December as stated; which member not stated; charge day not stated, first of month used."
+2026-12-08,Render,All services: total billed to date,6.78,one-time,Tieout (company),Tieout (company),stated by Andrew Swann 2026-12-08,"Total billed across all Render services up to 2026-12-08, not one month's charge. Plan going forward: Starter $7 + 5 GB disk $1.25 a month (render-real-client.yaml)."
+2026-12-08,Domain registrar,tieoutbusiness.com (first year),11.86,one-time,Tieout (company),Tieout (company),stated by Andrew Swann 2026-12-08,"Registrar and purchase date not stated; row dated the day it was recorded."
+2026-12-08,DeepSeek,API usage to date,2.50,one-time,Tieout (company),Tieout (company),stated by Andrew Swann 2026-12-08,"Stated as about $2.50; exact amount not checked against the DeepSeek console."
+2026-12-08,Anthropic,Claude API (free key),0.00,free,,,stated by Andrew Swann 2026-12-08,
+2026-12-08,Neon,Postgres (free plan),0.00,free,,,stated by Andrew Swann 2026-12-08,
+2026-12-08,Backblaze,B2 storage (free plan),0.00,free,,,stated by Andrew Swann 2026-12-08,
+2026-12-08,Google,Company Gmail (free),0.00,free,,,stated by Andrew Swann 2026-12-08,
+2026-12-08,GitHub,Repository and Actions (free plan),0.00,free,,,stated by Andrew Swann 2026-12-08,

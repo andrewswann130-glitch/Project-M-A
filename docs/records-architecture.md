@@ -42,7 +42,7 @@ location for each type of record."
 | Inquiry follow-up: stage, responsible person, last contact, next action, what the prospect reported, closed reason, linked room | Same `inquiries` row (added columns), written by `tools/intake/prospects.py` | Postgres / SQLite, never committed | Staff inquiry queue (`/pipeline`) | Operating results. Onboarding milestones aren't stored here; they're read from the room's records |
 | Website inquiries (readiness-check requests; first step toward customers) | Hosted: Neon Postgres via `DATABASE_URL` (table `inquiries`). Local: `DATA_DIR/inquiries.db` | Postgres / SQLite, never committed | landing-page form only (`tools/intake/inquiries.py`) | `/admin/inquiries`, test and real shown apart |
 | Customers & orders | TBD (Oct 29 milestone) | — | — | — |
-| Costs & subscriptions: each charge paid (with receipt, payer and approver) and each free service in use. Course subscriptions are personal (Team Agreement §6.1) and stay out | `finance/costs.csv` | CSV, append-only, committed | whoever buys it | Operating results via `tools/intake/ledger.py` |
+| Costs & subscriptions: each charge paid (with receipt, payer and approver) and each free service in use, including the team's AI tool subscriptions, which are company costs (D-001 in `docs/DECISIONS.md`) | `finance/costs.csv` | CSV, append-only, committed | whoever buys it | Operating results via `tools/intake/ledger.py` |
 | Feedback | TBD (Oct 15 milestone) — will be a `feedback` table, not a flag on `conversations` | — | — | — |
 
 ## Rules
