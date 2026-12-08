@@ -4,8 +4,8 @@
     finance/costs.csv     money spent, and every service the company uses, free tiers included
 
 Only actuals go in these files. A number with no receipt or reference is an assumption (Team Agreement §6.7);
-assumptions live in finance/build_model.py. Course subscriptions are each member's own cost (§6.1), not the
-company's, so they don't go in costs.csv.
+assumptions live in finance/build_model.py. The team's AI tool subscriptions are company costs and go in
+costs.csv (D-001 in docs/DECISIONS.md).
 
 A row that breaks a rule is not counted. It is listed as an exception on the Operating results page, so a
 bad row shows up instead of quietly changing a total.
