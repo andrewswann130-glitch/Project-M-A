@@ -221,3 +221,13 @@ def test_a_hung_model_call_is_cut_off_and_logged(monkeypatch):
         release.set()
     assert "didn't finish (TimeoutError)" in html and "longer than 0.2 seconds" in html
     assert _runs(conn, practice)[0]["action"] == "AI analysis failed"
+
+
+def test_the_worst_case_run_ends_well_inside_the_server_timeout():
+    """A request past gunicorn's --timeout kills the only worker and the whole site returns 502 (Dec 3, 2026)."""
+    import re
+    from intake import web as web_mod
+    start = (REPO / "render-real-client.yaml").read_text(encoding="utf-8")
+    server_timeout = int(re.search(r"--timeout (\d+)", start).group(1))
+    worst = web_mod.AGENT_BUDGET + 2 * web_mod.AGENT_CALL_TIMEOUT   # last routine call + Claude's synthesis
+    assert worst <= server_timeout - 30, (worst, server_timeout)
