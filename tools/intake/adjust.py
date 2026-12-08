@@ -10,6 +10,8 @@ so nothing counts toward SDE until someone on our team accepts it, and every acc
 from __future__ import annotations
 
 import re
+from functools import lru_cache
+from itertools import combinations
 
 from . import store
 from .figures import expense_lines, payroll
@@ -30,8 +32,19 @@ MENTION_RE = re.compile(
     r"my truck|my phone|my car|country club|boat)\b[^.\n]*")
 
 
-def candidates(tie: dict, docs: list[dict]) -> list[dict]:
+# A summary P&L has a few dozen expense lines. A document with more matches than this is a ledger or a detail
+# export sorted as a P&L: its thousands of "vehicle" and "meals" rows are transactions, not add-backs, and proposing
+# them all froze every page of the room (Dec 8, 2026: 7,000+ proposals, each compared with every other).
+MAX_AUTO_PER_DOC = 40
+# annotate() compares records pairwise within a year.
+# shortcut: only the first OVERLAP_MAX records of a year are checked for overlaps, raise it if a real room needs more.
+OVERLAP_MAX = 250
+
+
+def candidates(tie: dict, docs: list[dict], skipped: list[str] | None = None) -> list[dict]:
+    """Proposed add-backs. A document with more than MAX_AUTO_PER_DOC matches proposes none; its name goes in `skipped`."""
     out = []
+    skipped = [] if skipped is None else skipped
     pays = {y: payroll(d) for d in docs if d["doc_type"] == "payroll" for y in d["years"]}
     for row in tie["years"]:
         y, chosen = row["year"], row["chosen"]
@@ -50,28 +63,40 @@ def candidates(tie: dict, docs: list[dict]) -> list[dict]:
                             reason="Officer compensation per tax return.",
                             source=officer.source))
         # 2. P&L lines that look personal or one-time
+        lines = []
         for f in expense_lines(chosen["doc"]):
             for pat, why in RULES:
                 if re.search(pat, f.label.lower()):
-                    out.append(dict(year=y, label=f.label, amount=f.value, reason=why, source=f.source))
+                    lines.append(dict(year=y, label=f.label, amount=f.value, reason=why, source=f.source))
                     break
+        if len(lines) > MAX_AUTO_PER_DOC:
+            skipped.append(chosen["doc"]["original_name"])
+        else:
+            out += lines
     # 3. Things the owner mentioned in notes, with no amount yet
     latest = max((r["year"] for r in tie["years"] if r["full_year"]), default=None)
     if latest:
         for d in docs:
             if d["doc_type"] in ("other", "contract") and d["redacted_text"]:
+                mentions = []
                 for m in MENTION_RE.finditer(d["redacted_text"]):
                     sentence = " ".join(m.group(0).split())
                     short = re.sub(r"\s*\[[A-Z ]+HIDDEN\]|\s*\[ACCOUNT[^\]]*\]", "", sentence).rstrip(" .")
-                    out.append(dict(year=latest, label=f"Per owner notes: {short[:80]}", amount=None,
-                                    reason="Owner-identified personal expense. Amount, support and year to be confirmed.",
-                                    source=f'{d["original_name"]}: "{sentence}"'))
+                    mentions.append(dict(year=latest, label=f"Per owner notes: {short[:80]}", amount=None,
+                                         reason="Owner-identified personal expense. Amount, support and year to be confirmed.",
+                                         source=f'{d["original_name"]}: "{sentence}"'))
+                    if len(mentions) > MAX_AUTO_PER_DOC:
+                        break
+                if len(mentions) > MAX_AUTO_PER_DOC:
+                    skipped.append(d["original_name"])
+                else:
+                    out += mentions
     return out
 
 
-def sync(conn, client_id: int, tie: dict, docs: list[dict]) -> int:
+def sync(conn, client_id: int, tie: dict, docs: list[dict], skipped: list[str] | None = None) -> int:
     """Add any new candidates to the store. Never touches ones a person already decided on."""
-    return sum(store.add_adjustment(conn, client_id, kind="auto", **c) for c in candidates(tie, docs))
+    return sum(store.add_adjustment(conn, client_id, kind="auto", **c) for c in candidates(tie, docs, skipped))
 
 
 # ---- what supports an add-back, and which ones may be the same expense ----
@@ -83,13 +108,14 @@ _STOP = {"the", "a", "an", "on", "in", "of", "to", "for", "and", "or", "my", "ou
 _SAME = {"vacation": "trip", "travel": "trip", "truck": "vehicle", "pickup": "vehicle", "car": "vehicle", "auto": "vehicle", "cell": "phone"}
 
 
-def _words(label: str) -> set[str]:
+@lru_cache(maxsize=8192)
+def _words(label: str) -> frozenset[str]:
     out = set()
     for w in re.findall(r"[a-z]+", label.lower()):
         w = re.sub(r"(?<=[a-z]{3})s$", "", w) if w not in _SAME else w
         if w not in _STOP and len(w) > 2:
             out.add(_SAME.get(w, w))
-    return out
+    return frozenset(out)
 
 
 def _quoted(source: str | None) -> str | None:
@@ -145,17 +171,18 @@ def annotate(adjustments: list[dict], docs: list[dict], resolutions: list[dict])
         a["basis_text"] = _basis(a, a["evidence"])
         a["problems"], a["overlap_held"] = [], False
     by_pair = {(r["low_id"], r["high_id"]): r for r in resolutions}
-    live = sorted(adjustments, key=lambda x: x["id"])
+    by_year: dict = {}
+    for a in sorted(adjustments, key=lambda x: x["id"]):
+        by_year.setdefault(a["year"], []).append(a)
     overlaps = []
-    for i, a in enumerate(live):
-        for b in live[i + 1:]:
-            if a["year"] != b["year"]:
-                continue
+    for live in by_year.values():
+        for a, b in combinations(live[:OVERLAP_MAX], 2):
             res = by_pair.get((a["id"], b["id"]))
             found = _overlap_why(a, b)
             if res or (found and "rejected" not in (a["status"], b["status"])):
                 level, why = found or ("possible", [])
                 overlaps.append({"a": a, "b": b, "level": level, "why": why, "resolution": res})
+    overlaps.sort(key=lambda o: (o["a"]["id"], o["b"]["id"]))      # the order the all-pairs loop gave
     for o in overlaps:
         if o["resolution"]:
             continue

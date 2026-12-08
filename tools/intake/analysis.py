@@ -15,8 +15,15 @@ def run(conn, client_id: int, as_of: date) -> dict:
     docs = [d for d in all_docs if not d["duplicate_of"]]
     items, warnings = checklist.build(all_docs, as_of)
     tie = tieout.build(docs)
-    adjust.sync(conn, client_id, tie, docs)
-    adjustments = store.adjustments(conn, client_id)
+    too_detailed: list[str] = []
+    adjust.sync(conn, client_id, tie, docs, too_detailed)
+    warnings += [f"\"{name}\" has too many matching lines to be a summary statement, so no add-backs were proposed from it. "
+                 "Ask for a summary P&L, or add the add-backs by hand." for name in too_detailed]
+    # Proposals an earlier version saved from such a document stay in the database but off the pages: nobody decided
+    # on them, and thousands of them made the add-backs page tens of megabytes.
+    stale = tuple(name + ":" for name in too_detailed)
+    adjustments = [x for x in store.adjustments(conn, client_id)
+                   if not (stale and x["kind"] == "auto" and x["status"] == "proposed" and (x["source"] or "").startswith(stale))]
     overlaps = adjust.annotate(adjustments, docs, store.overlap_resolutions(conn, client_id))
     sde = adjust.sde_by_year(tie, adjustments)
     found = issues_mod.build(docs, tie, items, adjustments, as_of, store.issue_statuses(conn, client_id))
