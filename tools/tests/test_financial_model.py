@@ -48,7 +48,7 @@ def monthly(a):
 
 
 LABELS = {"checks": "Free check-ups", "clients": "New paying clients", "sales": "Client businesses that sell",
-          "fees": "Flat fees", "cuts": "Our 2% when a business sells", "revenue": "Total money in",
+          "fees": "Flat fees", "cuts": "Success fee (not offered; D-001)", "revenue": "Total money in",
           "costs": "Total money out", "cash": "Cash in the bank", "hours": "Our hours"}
 
 

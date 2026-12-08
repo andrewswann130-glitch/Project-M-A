@@ -3,8 +3,8 @@
 **Sell-ready packages for small businesses.** An owner sends us their messy records; we turn them
 into a package for buyer and lender questions: an earnings recast, comparisons with tax returns
 and bank deposits, visible differences and missing records, a business description, and a blind
-buyer summary. The existing offer is a quoted engagement fee plus the model-derived 2% when a
-business sells through a licensed partner; see `docs/pricing.md`. We do not provide assurance,
+buyer summary. The offer is a quoted engagement fee with no success fee (D-001 in
+`docs/DECISIONS.md`); see `docs/pricing.md`. We do not provide assurance,
 legal, tax, or investment advice.
 
 BUS 3221 (Managing AI, Prof. Schatten, Fall 2026) company project. Private repository.

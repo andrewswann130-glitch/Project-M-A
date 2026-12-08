@@ -239,7 +239,8 @@ def test_exhibit_a_on_a_fresh_start_and_public_navigation(new_page, site):
     text = " ".join(p.inner_text("body").split())
     assert "Financials a buyer's lender will accept." in text and "(12,650)" in text and "$12,650" in text
     assert "Which P&L is final?" in text and "Illustrative engagement" in text
-    assert "sign-in required" in text and "3,500" not in text and "of the sale price, through a licensed partner" in text
+    assert "sign-in required" in text and "3,500" not in text and "Nothing more when the business sells." in text
+    assert "licensed partner" not in text and "% of the sale price" not in text  # D-001: no success fee
     assert not re.findall(r"(?i)\b(audit\w*|review\w*|compilation\w*)", text)
     for word in ("not a CPA firm", "no assurance", "legal, tax or investment advice"):
         assert word in text

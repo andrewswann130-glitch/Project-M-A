@@ -47,8 +47,8 @@ hidden internal notes, redaction, watermarking, and activity logging.
 Authenticate and authorize on the server for every record access. Do not
 publicly expose raw seller financials or infer room access from a submitted ID.
 
-Public pricing remains a quoted engagement fee plus the model-derived sale
-percentage. Preserve the existing 2% decision; do not publish a $3,500 fee.
+Public pricing is a quoted engagement fee and no success fee (D-001 in
+`docs/DECISIONS.md`); do not publish a $3,500 fee or a share of the sale price.
 Do not change pricing, legal positioning, or financial assumptions to resolve
 stale documentation. Keep CPA/no-assurance/advice disclosures and SYNTHETIC
 marks. Public copy must avoid `audit`, `review`, and `compilation`.
@@ -105,5 +105,5 @@ useful, migration/rollback risks, limitations, and any approval still needed.
   content; creating a private client must never automatically publish it.
 - Require truthful validation and preserve the human merge/deployment gate.
 
-Pricing provenance: `finance/build_model.py`, retrieved 2026-11-04; verbatim:
+Pricing provenance: `docs/DECISIONS.md` D-001 (2026-12-08) replaced the earlier
 `2% of the sale price, through a licensed partner`.

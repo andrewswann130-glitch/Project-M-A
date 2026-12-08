@@ -26,7 +26,7 @@ MONTHS = ["Oct-26", "Nov-26", "Dec-26", "Jan-27", "Feb-27", "Mar-27",
 INPUTS = [
     ("What we charge", [
         ("fee", "Flat fee per business", (2500, 3500, 5000), USD, "Guess", "Between a freelance write-up ($200-750) and Layer8 ($2,500-5,000)"),
-        ("pct", "Our cut when the business sells", (0.02, 0.02, 0.02), '0.0%', "Decision", "2% of the sale price, through a licensed partner"),
+        ("pct", "Success fee when the business sells (not offered; see D-001)", (0, 0, 0), '0.0%', "Decision", "D-001 in docs/DECISIONS.md: no success fee, no licensed partner exists"),
         ("sale_price", "Typical sale price of a client's business", (250000, 350000, 500000), USD, "Fact (expected case)", "BizBuySell Q2 2026: $350K median for service businesses"),
         ("sell_rate", "Share of our clients whose business sells", (0.30, 0.50, 0.70), PCT, "Guess", "Many listed businesses never sell"),
         ("lag", "Months from our clean-up to a closed sale", (9, 6, 4), INT, "Guess", "BizBuySell: 155 days median on market, plus time to list"),
@@ -156,7 +156,7 @@ def build():
 
     sec("Money in")
     line("fees", "Flat fees", lambda c, p: f"{R('clients', c)}*{ref['fee']}", USD)
-    line("cuts", "Our 2% when a business sells", lambda c, p: f"{R('sales', c)}*{ref['sale_price']}*{ref['pct']}", USD)
+    line("cuts", "Success fee (not offered; D-001)", lambda c, p: f"{R('sales', c)}*{ref['sale_price']}*{ref['pct']}", USD)
     line("revenue", "Total money in", lambda c, p: f"{R('fees', c)}+{R('cuts', c)}", USD, bold=True)
 
     sec("Money out")
@@ -188,8 +188,8 @@ def build():
         ("Flat fee we charge", f"={ref['fee']}", USD),
         ("Our costs for the job (our time, AI, card fee)", f"={ref['hours']}*{ref['wage']}+{ref['ai']}+{ref['fee']}*{ref['card_pct']}+0.3", USD),
         ("We keep from the flat fee", "=B5-B6", USD),
-        ("Plus our 2% if the business sells", f"={ref['sale_price']}*{ref['pct']}", USD),
-        ("2% we expect on average (not every business sells)", f"=B8*{ref['sell_rate']}", USD),
+        ("Plus a success fee if the business sells (not offered; D-001)", f"={ref['sale_price']}*{ref['pct']}", USD),
+        ("Success fee expected on average (not offered; D-001)", f"=B8*{ref['sell_rate']}", USD),
         ("Expected total per client", "=B7+B9", USD),
         ("", None, None),
         ("Running the company", None, None),
@@ -199,7 +199,7 @@ def build():
         ("First year (Oct 2026 to Sep 2027)", None, None),
         ("Paying clients", f"=Monthly!{col(TOT)}{L['clients']}", NUM1),
         ("Money from flat fees", f"=Monthly!{col(TOT)}{L['fees']}", USD),
-        ("Money from our 2%", f"=Monthly!{col(TOT)}{L['cuts']}", USD),
+        ("Money from a success fee (not offered; D-001)", f"=Monthly!{col(TOT)}{L['cuts']}", USD),
         ("Total money in", f"=Monthly!{col(TOT)}{L['revenue']}", USD),
         ("Lowest cash in the bank", f"=Monthly!{col(TOT)}{L['low']}", USD),
         ("Profit after paying ourselves", f"=SUM(Monthly!{col(FIRST)}{L['profit']}:{col(LAST)}{L['profit']})", USD),
@@ -214,7 +214,7 @@ def build():
             c.font = f(bold=True)
             if fmt:
                 c.number_format = fmt
-    summ["A26"] = "The 2% only arrives when a client's business sells, months after our work, so year one shows little of it."
+    summ["A26"] = "There is no success fee (D-001): all revenue is the flat fee per business."
     summ["A27"] = "Blue numbers on Inputs are our guesses or sourced facts. Change them and everything updates."
     summ["A28"] = "Real results go on the Actuals tab. As of Sept 28, 2026 there are none."
     for a in ("A26", "A27", "A28"):
@@ -255,7 +255,7 @@ def build():
         ("Year-end cash = starting cash + money in - money out",
          f"=ABS({mc('cash', lastc)}-({ref['start_cash']}+{mc('revenue', totc)}-{mc('costs', totc)}))<0.01"),
         ("Flat fees = paying clients x fee", f"=ABS({mc('fees', totc)}-{mc('clients', totc)}*{ref['fee']})<0.01"),
-        ("2% money = sales x sale price x 2%", f"=ABS({mc('cuts', totc)}-{mc('sales', totc)}*{ref['sale_price']}*{ref['pct']})<0.01"),
+        ("Success fee money = sales x sale price x fee (0, D-001)", f"=ABS({mc('cuts', totc)}-{mc('sales', totc)}*{ref['sale_price']}*{ref['pct']})<0.01"),
         ("Sales never exceed clients", f"={mc('sales', totc)}<={mc('clients', totc)}+0.0001"),
         ("Summary matches Monthly", f"=ABS(Summary!B20-{mc('revenue', totc)})<0.01"),
     ]

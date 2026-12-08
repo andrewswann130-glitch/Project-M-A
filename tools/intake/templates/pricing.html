@@ -1,7 +1,7 @@
 {% extends "site.html" %}
 {% block title %}Pricing and FAQ · Tieout{% endblock %}
-{% block description %}Tieout's fees: an engagement fee quoted before work starts, and a share of the sale price through a licensed partner. Plus answers to the questions owners ask.{% endblock %}
-{#- Facts: finance/build_model.py via pct, docs/pricing.md (quoted fee, no fixed dollar figure), docs/guide-readiness-check.md,
+{% block description %}Tieout's fee: an engagement fee quoted before work starts, and nothing when the business sells. Plus answers to the questions owners ask.{% endblock %}
+{#- Facts: docs/DECISIONS.md D-001 (no success fee), docs/pricing.md (quoted fee, no fixed dollar figure), docs/guide-readiness-check.md,
     templates/privacy.html and help.html. -#}
 {% block body %}
 <section class="sample-open" aria-labelledby="p-h">
@@ -17,8 +17,8 @@
     <div><h2 id="fee-h">Fees</h2>
       <p class="note">We don't negotiate on your behalf or give legal, tax or investment advice. The signed engagement letter is the authoritative record for each client.</p></div>
     <dl class="fee-table">
-      <div><dt>To start<small>An engagement fee, quoted before work starts, for the data room, tie-out, add-back support, Sell-Ready Report and buyer summary.</small></dt><dd>Quoted first</dd></div>
-      <div class="main"><dt>When the business sells<small>of the sale price, through a licensed partner.</small></dt><dd class="price tnum">{{ '{:g}'.format(pct * 100) }}%</dd></div>
+      <div class="main"><dt>To start<small>An engagement fee, quoted before work starts, for the data room, tie-out, add-back support, Sell-Ready Report and buyer summary.</small></dt><dd>Quoted first</dd></div>
+      <div><dt>When the business sells<small>No success fee and no share of the sale price.</small></dt><dd>Nothing</dd></div>
       <div class="compare"><dt>For comparison<small>A traditional business broker's typical commission; 8–12% on sales under $1M. Figures: Morgan &amp; Westfield and MidStreet broker-fee guides.</small></dt><dd>About 10%</dd></div>
     </dl>
   </div>

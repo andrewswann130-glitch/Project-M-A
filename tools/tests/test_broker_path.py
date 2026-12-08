@@ -42,3 +42,12 @@ def test_the_broker_triggers_use_the_real_exhibit_figure_when_present():
     # The $12,650 FY2024 conflict comes from the live practice-room analysis, not a typed-in number.
     if "The kind of problem we find" in page:        # exhibit built (practice room present)
         assert "$12,650 gap in the example above" in page
+
+
+def test_no_public_page_offers_a_success_fee():
+    # D-001 (docs/DECISIONS.md): no licensed partner exists, so no page may promise a share of the sale price.
+    c = _client()
+    for path in ("/", "/services", "/how-it-works", "/brokers", "/pricing", "/help", "/contact", "/privacy", "/sample-report"):
+        page = c.get(path).get_data(as_text=True)
+        assert "licensed partner" not in page and "% of the sale price" not in page, path
+    assert "Nothing more when the business sells." in c.get("/").get_data(as_text=True)
