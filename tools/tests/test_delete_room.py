@@ -69,8 +69,18 @@ def test_a_wrong_name_changes_nothing(w):
 def test_a_room_with_an_owner_account_is_refused(w):
     room = store.client(w.conn, w.room_b)
     result = _run(w, room["uid"], room["name"])
-    assert result.exit_code != 0 and "owner accounts" in result.output
+    assert result.exit_code != 0 and "owner.b@example.test" in result.output
     assert store.client_by_uid(w.conn, room["uid"])
+
+
+def test_disable_owners_keeps_the_account_but_unlinks_and_disables_it(w):
+    room = store.client(w.conn, w.room_b)
+    result = w.app.test_cli_runner().invoke(args=["delete-room", room["uid"], "--name", room["name"], "--disable-owners"])
+    assert result.exit_code == 0, result.output
+    assert "owner.b@example.test" in result.output and store.client_by_uid(w.conn, room["uid"]) is None
+    u = portal_db.user_by_email(w.conn, "owner.b@example.test")
+    assert u["client_id"] is None and u["role"] == "pending" and not u["active"] and u["disabled_at"]
+    assert not w.conn.execute("PRAGMA foreign_key_check").fetchall()
 
 
 def test_an_unknown_room_is_refused(w):

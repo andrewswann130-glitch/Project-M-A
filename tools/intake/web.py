@@ -1167,17 +1167,20 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
     @app.cli.command("delete-room")
     @click.argument("uid")
     @click.option("--name", "confirm_name", required=True, help="The room's exact name, as a check.")
-    def delete_room_command(uid, confirm_name):
+    @click.option("--disable-owners", is_flag=True, help="Disable and unlink the room's owner accounts instead of refusing.")
+    def delete_room_command(uid, confirm_name, disable_owners):
         """Permanently delete a data room and its uploaded files. There is no undo. The access log is kept."""
         import shutil
         try:
-            out = store.delete_room(conn, uid, confirm_name)
+            out = store.delete_room(conn, uid, confirm_name, disable_owners)
         except store.RoomNotDeleted as exc:
             raise click.ClickException(str(exc))
         for path in out["stored_paths"]:
             uploads.delete_bytes(path)
         shutil.rmtree(Path(cfg.data_dir) / "uploads" / uid, ignore_errors=True)
         click.echo(f"Deleted room {out['name']}: {out['rows']} records and {len(out['stored_paths'])} stored files.")
+        if out["owners"]:
+            click.echo(f"Disabled and unlinked owner accounts: {', '.join(out['owners'])}")
 
     @app.cli.command("reset-mfa")
     @click.argument("email")
