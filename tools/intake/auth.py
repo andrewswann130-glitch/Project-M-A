@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import os
 import re
 import secrets
 import threading
@@ -213,6 +214,9 @@ def fresh_required(fn):
 
 def staff_must_have_mfa() -> bool:
     from . import config
+    # shortcut: STAFF_MFA_OPTIONAL=true lets staff sign in with a password alone; delete the variable to require MFA again.
+    if os.environ.get("STAFF_MFA_OPTIONAL", "").lower() == "true":
+        return False
     return config.must_be_strict(current_app.config["TIEOUT"])
 
 
