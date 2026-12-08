@@ -8,6 +8,24 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+
+def sentences_with(core: re.Pattern, text: str):
+    """Yield (sentence, match) for each sentence of `text` that contains `core`: the run between full stops or line
+    breaks around the match. Each sentence is yielded once.
+
+    Written this way because a pattern that begins with "any run of non-stop characters" is retried from every
+    character of the document. On a multi-megabyte ledger that took minutes, one request passed the server's
+    timeout and the whole site went down (Dec 8, 2026). Here the keyword is found first, in one pass."""
+    done = 0
+    for m in core.finditer(text or ""):
+        if m.start() < done:
+            continue
+        start = max(text.rfind(".", 0, m.start()), text.rfind("\n", 0, m.start())) + 1
+        ends = [i for i in (text.find(".", m.end()), text.find("\n", m.end())) if i != -1]
+        done = min(ends) if ends else len(text)
+        yield text[start:done], m
+
+
 AMOUNT = r"\(?-?\$?\s*\d[\d,]*(?:\.\d{1,2})?\)?"
 LINE_RE = re.compile(rf"^(?P<label>.*?[A-Za-z&%)].*?)[\s.|:$]*(?P<amt>{AMOUNT})\s*(?:\|\s*)*$")
 

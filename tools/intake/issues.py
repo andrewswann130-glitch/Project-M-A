@@ -9,7 +9,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import date
 
-from .figures import customers, payroll
+from .figures import customers, payroll, sentences_with
 
 
 @dataclass
@@ -32,11 +32,13 @@ class Issue:
         return {"high": 0, "medium": 1, "low": 2}[self.severity]
 
 
+# Each of these finds a keyword; figures.sentences_with() then takes the sentence around it.
 OWNER_DEP_RE = re.compile(
-    r"(?i)[^.\n]*\b(?:(?:i|me)\s+(?:still\s+)?(?:do|run|handle|price|quote|bid)\b[^.\n]*\b(?:myself|every|all|most)"
+    r"(?i)\b(?:(?:i|me)\s+(?:still\s+)?(?:do|run|handle|price|quote|bid)\b[^.\n]*\b(?:myself|every|all|most)"
     r"|only (?:call|talk to|deal with) (?:me|my cell)|never priced|relationships? (?:are|is) with me"
-    r"|nobody else (?:can|knows))[^.\n]*")
-NOTICE_RE = re.compile(r"(?i)[^.\n]*\b(?:cancel|terminat)\w*[^.\n]*?\b(\d{1,3})\s*days?\b[^.\n]*")
+    r"|nobody else (?:can|knows))")
+NOTICE_RE = re.compile(r"(?i)\b(?:cancel|terminat)\w*[^.\n]*?\b(\d{1,3})\s*days?\b")
+ASSIGN_RE = re.compile(r"(?i)\bassign\w*[^.\n]*\bconsent\b")
 
 
 def _money(v: float) -> str:
@@ -88,7 +90,7 @@ def build(docs: list[dict], tie: dict, items: list, adjustments: list[dict], as_
     for d in docs:
         if d["doc_type"] != "contract":
             continue
-        m = NOTICE_RE.search(d["redacted_text"])
+        sentence, m = next(sentences_with(NOTICE_RE, d["redacted_text"]), (None, None))
         if m and int(m.group(1)) <= 90:
             big = top and top["name"].split()[0].lower() in d["redacted_text"].lower()
             out.append(Issue(
@@ -98,18 +100,18 @@ def build(docs: list[dict], tie: dict, items: list, adjustments: list[dict], as_
                 + (" This is the largest customer by revenue." if big else ""),
                 "Contracted vs. at-will revenue.",
                 "Renew on a multi-year term, or obtain a letter of intent to continue.",
-                f'{d["original_name"]}: "{" ".join(m.group(0).split())}"', buyer_facing=True, kind="contract"))
+                f'{d["original_name"]}: "{" ".join(sentence.split())}"', buyer_facing=True, kind="contract"))
 
     # 3. Owner dependence
     for d in docs:
-        m = OWNER_DEP_RE.search(d["redacted_text"] or "")
+        sentence, m = next(sentences_with(OWNER_DEP_RE, d["redacted_text"]), (None, None))
         if m:
             out.append(Issue(
                 "high", "Owner dependence",
                 "Owner's notes indicate key functions (estimating, customer relationships) sit with the owner.",
                 "Continuity of estimating and key accounts after transition.",
                 "Train a successor on estimating, introduce them to key accounts, and document the estimating process.",
-                f'{d["original_name"]}: "{" ".join(m.group(0).split())}"', buyer_facing=True, kind="owner"))
+                f'{d["original_name"]}: "{" ".join(sentence.split())}"', buyer_facing=True, kind="owner"))
             break
     else:
         for d in docs:
@@ -129,7 +131,7 @@ def build(docs: list[dict], tie: dict, items: list, adjustments: list[dict], as_
         if d["doc_type"] != "lease":
             continue
         text = d["redacted_text"]
-        assign = re.search(r"(?i)[^.\n]*\bassign\w*[^.\n]*\bconsent\b[^.\n]*", text)
+        assign = next((sentence for sentence, _ in sentences_with(ASSIGN_RE, text)), None)
         if d.get("lease_end"):
             end = date.fromisoformat(d["lease_end"])
             months = (end.year - as_of.year) * 12 + end.month - as_of.month
@@ -141,7 +143,7 @@ def build(docs: list[dict], tie: dict, items: list, adjustments: list[dict], as_
                     + (" Assignment requires landlord consent." if assign else ""),
                     "Security of premises after closing.",
                     "Negotiate an extension and obtain written consent to assignment.",
-                    f'{d["original_name"]}: "{" ".join(assign.group(0).split())}"' if assign else d["original_name"],
+                    f'{d["original_name"]}: "{" ".join(assign.split())}"' if assign else d["original_name"],
                     buyer_facing=True, kind="lease"))
 
     # 5. Numbers that don't agree
