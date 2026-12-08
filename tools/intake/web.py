@@ -32,7 +32,7 @@ from flask_login import current_user
 
 from . import (account_web, accounts, agent_router, agent_tools, ai_assist, ai_reconcile, staff_ops, analysis, assets, auth, briefing,
                config, demo, economics, exhibit, inquiries, notify, pipeline,
-               portal, portal_db, prospects, report, requests_owner, sample, scorecard, staff_portal, store, tieout)
+               portal, portal_db, prospects, report, requests_owner, sample, scorecard, staff_portal, store, tieout, uploads)
 from .auth import access
 from .classify import DOC_TYPES
 from .valuation import INDUSTRY_CHOICES, TIEOUT_FEE
@@ -1163,6 +1163,21 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
         portal_db.create_user(conn, email, name, "staff", auth.hash_password(password))
         store.log(conn, name, "staff account created", detail=email)
         click.echo(f"Staff account created for {name} <{email}>.")
+
+    @app.cli.command("delete-room")
+    @click.argument("uid")
+    @click.option("--name", "confirm_name", required=True, help="The room's exact name, as a check.")
+    def delete_room_command(uid, confirm_name):
+        """Permanently delete a data room and its uploaded files. There is no undo. The access log is kept."""
+        import shutil
+        try:
+            out = store.delete_room(conn, uid, confirm_name)
+        except store.RoomNotDeleted as exc:
+            raise click.ClickException(str(exc))
+        for path in out["stored_paths"]:
+            uploads.delete_bytes(path)
+        shutil.rmtree(Path(cfg.data_dir) / "uploads" / uid, ignore_errors=True)
+        click.echo(f"Deleted room {out['name']}: {out['rows']} records and {len(out['stored_paths'])} stored files.")
 
     @app.cli.command("reset-mfa")
     @click.argument("email")

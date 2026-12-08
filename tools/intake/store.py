@@ -261,6 +261,70 @@ def client(conn, client_id: int) -> dict | None:
     return dict(r) if r else None
 
 
+class RoomNotDeleted(Exception):
+    """delete_room refused; the message says why and nothing was changed."""
+
+
+# Rows that are never removed with a room: people's accounts, and the marketplace's append-only history.
+KEEP_WITH_ROOM = {"clients", "access_log", "users", "listings", "listing_revisions", "listing_events",
+                  "listing_seller_approvals", "listing_staff_approvals", "listing_source_flags", "synthetic_certifications"}
+
+
+def delete_room(conn, uid: str, confirm_name: str) -> dict:
+    """Permanently delete one data room: its documents, add-backs, requests, checklist, files records and so on.
+
+    Refuses unless `confirm_name` is the room's exact name, and refuses a room that has owner accounts or
+    marketplace listings. The access log is kept: its rows for the room lose the link and gain the room's name.
+    Returns {"name", "rows", "stored_paths"}; the caller removes the files on disk after this commits."""
+    room = client_by_uid(conn, uid)
+    if not room:
+        raise RoomNotDeleted(f"No room with id {uid}.")
+    if confirm_name != room["name"]:
+        raise RoomNotDeleted(f"The name doesn't match. This room is called: {room['name']}")
+    cid = room["id"]
+    tables = [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")]
+    with_room = [t for t in tables if any(col[1] == "client_id" for col in conn.execute(f"PRAGMA table_info({t})"))]
+    if "users" in with_room and conn.execute("SELECT 1 FROM users WHERE client_id=?", (cid,)).fetchone():
+        raise RoomNotDeleted("This room has owner accounts. Disable or move them first.")
+    if "listings" in with_room and conn.execute("SELECT 1 FROM listings WHERE client_id=?", (cid,)).fetchone():
+        raise RoomNotDeleted("This room has marketplace listings, which are never deleted. Withdraw them instead.")
+    if "synthetic_certifications" in with_room and conn.execute("SELECT 1 FROM synthetic_certifications WHERE client_id=?", (cid,)).fetchone():
+        raise RoomNotDeleted("This room has a synthetic-data certification, which is never deleted.")
+    paths = []
+    for t in ("owner_files", "releases"):
+        if t in with_room:
+            paths += [r[0] for r in conn.execute(f"SELECT stored_path FROM {t} WHERE client_id=? AND stored_path IS NOT NULL", (cid,))]
+    rows = 0
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        conn.execute("PRAGMA defer_foreign_keys=ON")
+        conn.execute("UPDATE access_log SET client_id=NULL, document_id=NULL, detail=? || COALESCE(detail, '') WHERE client_id=?",
+                     (f"[deleted room: {room['name']}] ", cid))
+        for t in with_room:
+            if t not in KEEP_WITH_ROOM:
+                rows += conn.execute(f"DELETE FROM {t} WHERE client_id=?", (cid,)).rowcount
+        # Rows that point at what was just deleted without naming the room (a read receipt on a message, say)
+        for _ in range(5):
+            broken = conn.execute("PRAGMA foreign_key_check").fetchall()
+            broken = [b for b in broken if b[2] != "clients" or b[0] not in KEEP_WITH_ROOM]
+            if not broken:
+                break
+            for table, rowid, *_ in broken:
+                if table in KEEP_WITH_ROOM:
+                    raise RoomNotDeleted(f"{table} still refers to this room; nothing was deleted.")
+                rows += conn.execute(f"DELETE FROM {table} WHERE rowid=?", (rowid,)).rowcount
+        rows += conn.execute("DELETE FROM clients WHERE id=?", (cid,)).rowcount
+        if conn.execute("PRAGMA foreign_key_check").fetchone():
+            raise RoomNotDeleted("Other records still refer to this room; nothing was deleted.")
+        conn.execute("INSERT INTO access_log (client_id, document_id, who, action, detail, at) VALUES (NULL, NULL, ?, ?, ?, ?)",
+                     ("server shell", "room deleted", f"{room['name']} ({uid}): {rows} rows, {len(paths)} stored files", now()))
+        conn.commit()
+    except BaseException:
+        conn.rollback()
+        raise
+    return {"name": room["name"], "rows": rows, "stored_paths": paths}
+
+
 def client_by_uid(conn, uid: str) -> dict | None:
     r = conn.execute("SELECT * FROM clients WHERE uid=?", (uid,)).fetchone()
     return dict(r) if r else None
