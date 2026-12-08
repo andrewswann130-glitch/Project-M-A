@@ -881,6 +881,17 @@ def test_on_a_server_staff_can_do_nothing_until_mfa_is_on(tmp_path, monkeypatch)
     world.conn.close()
 
 
+def test_staff_mfa_optional_lets_staff_in_with_a_password_alone(tmp_path, monkeypatch):
+    world = _strict_world(tmp_path, monkeypatch)
+    monkeypatch.setenv("STAFF_MFA_OPTIONAL", "true")
+    c = world.login("staff@example.test")
+    for path in ("/demo", "/ops", "/pipeline"):
+        assert c.get(path).status_code == 200, path
+    monkeypatch.delenv("STAFF_MFA_OPTIONAL")     # removing the variable turns the requirement back on
+    assert "/account/mfa" in c.get("/ops").headers["Location"]
+    world.conn.close()
+
+
 def test_the_shared_admin_password_opens_nothing_on_a_server(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "must_be_strict", lambda cfg: True)
     world = World(tmp_path, admin_password="SYNTHETIC-admin-password")
