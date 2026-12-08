@@ -113,3 +113,11 @@ def test_a_slow_claude_call_does_not_hold_the_request(tmp_path, monkeypatch):
         assert time.monotonic() < deadline
         time.sleep(0.05)
     assert "12,650" in web.get(f"/demo/c/{uid}/ai").get_data(as_text=True)
+
+
+def test_the_page_heading_is_read_once(tmp_path, monkeypatch):
+    """The section index ("AI", "3") is visual: screen readers heard "AIAI reconciliation" before it was hidden."""
+    monkeypatch.setattr(ai_assist, "available", lambda: False)
+    web, uid = _setup(tmp_path)
+    html = web.get(f"/demo/c/{uid}/ai").get_data(as_text=True)
+    assert '<h1><span class="ix" aria-hidden="true">AI</span>AI reconciliation</h1>' in html

@@ -74,7 +74,7 @@
       {% else %}{% block crumbtail scoped %}<span aria-current="page">{{ cur[2] }}</span>{% endblock %}{% endif %}
     </nav>
     <div class="page-head">
-      <h1>{% block heading scoped %}{% if curfolder %}<span class="ix">{{ curfolder[0] }}</span>{{ curfolder[1] }}{% else %}{% if cur[1] %}<span class="ix">{{ cur[1] }}</span>{% endif %}{{ cur[2] }}{% endif %}{% endblock %}</h1>
+      <h1>{% block heading scoped %}{% if curfolder %}<span class="ix" aria-hidden="true">{{ curfolder[0] }}</span>{{ curfolder[1] }}{% else %}{% if cur[1] %}<span class="ix" aria-hidden="true">{{ cur[1] }}</span>{% endif %}{{ cur[2] }}{% endif %}{% endblock %}</h1>
       <div class="actions">
         {% block actions scoped %}{% endblock %}
         {% if as_of is defined and active in asof_pages and not no_asof %}
