@@ -14,7 +14,7 @@ from functools import lru_cache
 from itertools import combinations
 
 from . import store
-from .figures import expense_lines, payroll
+from .figures import expense_lines, payroll, sentences_with
 
 # (pattern on the P&L line label, why it might be an add-back)
 RULES = [
@@ -27,9 +27,10 @@ RULES = [
 ]
 
 # Phrases in an owner's notes that point at personal spending (amount unknown until we ask)
+# The keyword only; figures.sentences_with() takes the sentence around it.
 MENTION_RE = re.compile(
-    r"(?i)[^.\n]*\b(beach trip|vacation|family trip|personal|my wife'?s|my husband'?s|my kids?'?|"
-    r"my truck|my phone|my car|country club|boat)\b[^.\n]*")
+    r"(?i)\b(beach trip|vacation|family trip|personal|my wife'?s|my husband'?s|my kids?'?|"
+    r"my truck|my phone|my car|country club|boat)\b")
 
 
 # A summary P&L has a few dozen expense lines. A document with more matches than this is a ledger or a detail
@@ -69,6 +70,8 @@ def candidates(tie: dict, docs: list[dict], skipped: list[str] | None = None) ->
                 if re.search(pat, f.label.lower()):
                     lines.append(dict(year=y, label=f.label, amount=f.value, reason=why, source=f.source))
                     break
+            if len(lines) > MAX_AUTO_PER_DOC:
+                break                       # a ledger: no need to read the other thousands of rows
         if len(lines) > MAX_AUTO_PER_DOC:
             skipped.append(chosen["doc"]["original_name"])
         else:
@@ -79,8 +82,8 @@ def candidates(tie: dict, docs: list[dict], skipped: list[str] | None = None) ->
         for d in docs:
             if d["doc_type"] in ("other", "contract") and d["redacted_text"]:
                 mentions = []
-                for m in MENTION_RE.finditer(d["redacted_text"]):
-                    sentence = " ".join(m.group(0).split())
+                for found, _ in sentences_with(MENTION_RE, d["redacted_text"]):
+                    sentence = " ".join(found.split())
                     short = re.sub(r"\s*\[[A-Z ]+HIDDEN\]|\s*\[ACCOUNT[^\]]*\]", "", sentence).rstrip(" .")
                     mentions.append(dict(year=latest, label=f"Per owner notes: {short[:80]}", amount=None,
                                          reason="Owner-identified personal expense. Amount, support and year to be confirmed.",

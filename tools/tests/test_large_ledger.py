@@ -74,3 +74,35 @@ def test_overlap_checks_are_bounded_per_year(monkeypatch):
     adjust.annotate(rows, [], [])
     n = adjust.OVERLAP_MAX
     assert len(calls) == n * (n - 1) // 2
+
+
+def test_sentence_patterns_stay_fast_on_a_long_line_with_no_full_stops(tmp_path):
+    """The patterns used to begin with "any run of non-stop characters", retried from every character: quadratic
+    on a long line. 400,000 characters took minutes; one pass takes well under a second."""
+    import time
+
+    from intake import issues, tieout as tie_mod
+    conn = store.connect(tmp_path / "intake.db")
+    cid = store.add_client(conn, "SYNTHETIC long line", "test-runner")
+    text = "SYNTHETIC ledger memo 1042 widget freight " * 10000            # one line, no full stop
+    for doc_type in ("other", "contract", "lease"):
+        store.add_document(conn, client_id=cid, original_name=f"SYNTHETIC {doc_type}.txt", sha256=doc_type, bytes=len(text),
+                           doc_type=doc_type, confidence="high", reason="test", sorted_by="rules", years=[2025], months=[],
+                           lease_end=None, needs_human=0, human_reason=None, redacted_text=text, redactions={},
+                           duplicate_of=None, uploaded_by="test-runner")
+    docs = store.documents(conn, cid)
+    start = time.monotonic()
+    tie = tie_mod.build(docs)
+    adjust.candidates(tie, docs)
+    issues.build(docs, tie, [], [], AS_OF, {})
+    assert time.monotonic() - start < 10
+    conn.close()
+
+
+def test_sentences_with_returns_the_whole_sentence_once():
+    import re
+
+    from intake.figures import sentences_with
+    text = "Rent is paid monthly. I took a personal trip on the boat\nSecond line. Nothing here."
+    found = [s for s, _ in sentences_with(re.compile(r"(?i)\b(personal|boat)\b"), text)]
+    assert found == [" I took a personal trip on the boat"]
