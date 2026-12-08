@@ -43,7 +43,7 @@
   <form method="post" action="{{ url_for('logout') }}" style="margin:0"><button class="hbtn" title="Sign out to switch to another account">Sign out</button></form>
   {% else %}<a class="hbtn" href="{{ url_for('login') }}">Sign in</a>{% endif %}
 </header>
-{% if demo_mode %}<div class="demo-banner" role="note">Demo: synthetic company and data. <a href="{{ url_for('landing') }}">About Tieout</a></div>{% endif %}
+{% if demo_mode %}<aside class="demo-banner" aria-label="Demo notice">Demo: synthetic company and data. <a href="{{ url_for('landing') }}">About Tieout</a></aside>{% endif %}
 {% block layout %}
 <main class="wrap" id="main">
   {% for m in get_flashed_messages() %}<div class="flash" role="status">{{ icon('info') }}<span>{{ m }}</span></div>{% endfor %}

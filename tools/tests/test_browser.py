@@ -237,8 +237,8 @@ def test_exhibit_a_on_a_fresh_start_and_public_navigation(new_page, site):
     p = new_page()
     p.goto(site["base"] + "/")
     text = " ".join(p.inner_text("body").split())
-    assert "Get your records ready for a buyer." in text and "(12,650)" in text and "$12,650" in text
-    assert "Which P&L is final?" in text and "Fictional example" in text
+    assert "Financials a buyer's lender will accept." in text and "(12,650)" in text and "$12,650" in text
+    assert "Which P&L is final?" in text and "Illustrative engagement" in text
     assert "sign-in required" in text and "3,500" not in text and "of the sale price, through a licensed partner" in text
     assert not re.findall(r"(?i)\b(audit\w*|review\w*|compilation\w*)", text)
     for word in ("not a CPA firm", "no assurance", "legal, tax or investment advice"):
@@ -259,8 +259,8 @@ def test_the_finding_sits_beside_the_headline_on_desktop_and_below_the_actions_o
     p.goto(site["base"] + "/")
     h1, ex = p.locator("#hero-h").bounding_box(), p.locator(".hero .finding").bounding_box()
     assert ex["x"] > h1["x"] + h1["width"] and ex["y"] < h1["y"] + h1["height"], (h1, ex)
-    assert p.locator(".hero .cta .btn").nth(0).inner_text() == "Request a readiness check"
-    assert p.locator(".hero .cta .btn").nth(1).inner_text() == "See a sample report"
+    assert p.locator(".hero .cta .btn").nth(0).inner_text() == "Book a consultation"
+    assert p.locator(".hero .cta .btn").nth(1).inner_text() == "See how it works"
     p.set_viewport_size({"width": 390, "height": 844})
     p.goto(site["base"] + "/")
     actions = p.locator(".hero .cta").bounding_box()
@@ -319,7 +319,7 @@ def test_sample_report_opens_and_downloads_without_sign_in(new_page, site):
     p.goto(site["base"] + "/")
     p.locator(".report-preview a", has_text="sample report").click()
     p.wait_for_url("**/sample-report")
-    assert "fictitious" in p.inner_text("main") and p.locator(".synthetic-mark").count() >= 1
+    assert "fictional" in p.inner_text("main") and p.locator(".footnote").count() == 1
     with p.expect_download() as dl:
         p.click("text=Download this sample")
     assert "SYNTHETIC" in dl.value.suggested_filename
@@ -377,6 +377,49 @@ def test_document_index_search_and_source_findings_work_at_desktop_and_phone(new
     assert "owner can see" in p.locator("label", has_text="Reply to owner").first.inner_text()
 
 
+def test_ai_analysis_runs_once_and_reads_on_a_phone(new_page, site, monkeypatch):
+    """The AI analysis page: keyboard-reachable choices, a run button that can't start a second set of paid calls,
+    and a result (write-up, checks, every step) that fits a desktop and a phone. Scripted models, no network."""
+    from intake import agent_router as ar
+    calls = {"routine": 0}
+
+    class SlowRoutine:                         # slow enough to see the busy state, then gathers and stops
+        def __init__(self):
+            self.inner = ar.ScriptedModel.sweeping("tie_out", "list_issues", text="Gathered.")
+
+        def complete(self, system, messages, tools):
+            calls["routine"] += 1
+            time.sleep(0.6)
+            return self.inner.complete(system, messages, tools)
+    strong = ar.ScriptedModel([ar.ModelResponse(text="SYNTHETIC write-up. Revenue figure $123,456 is not from a tool.")])
+    monkeypatch.setattr(ar, "from_env", lambda **kw: (SlowRoutine(), strong))
+    p = _staff(new_page, site)
+    url = site["base"] + _room(p, site) + "/ai-analysis"
+    p.goto(url)
+    hybrid, baseline = p.locator('input[name=mode][value=hybrid]'), p.locator('input[name=mode][value=baseline]')
+    assert hybrid.is_checked()
+    hybrid.focus()
+    p.keyboard.press("ArrowDown")              # radios move with the arrow keys
+    assert baseline.is_checked() and not hybrid.is_checked()
+    p.keyboard.press("ArrowUp")
+    assert hybrid.is_checked()
+    assert p.get_by_role("button", name="Run AI analysis").is_visible()
+    # Click, look at the busy state, and send again, all in one step inside the page: Playwright's own click waits
+    # for the navigation, and a separate evaluate can land after the result page replaces this one.
+    busy, disabled, label = p.evaluate("""() => new Promise(done => {
+      const f = document.querySelector('form[data-busy]'), b = f.querySelector('button');
+      b.click();
+      setTimeout(() => { const seen = [f.getAttribute('aria-busy'), b.disabled, b.textContent]; f.requestSubmit(); done(seen); }, 50);
+    })""")
+    assert busy == "true" and disabled and "Running" in label
+    p.wait_for_selector("text=Every step", timeout=20_000)
+    assert calls["routine"] == 2               # one run: two routine calls (tools, then stop), not four
+    assert "<mark>$123,456</mark>" in p.content()
+    for width in (1440, 390):
+        p.set_viewport_size({"width": width, "height": 900})
+        assert not _layout_problems(p), (width, _layout_problems(p))
+
+
 def test_staff_drawer_works_from_the_keyboard(new_page, site):
     p = _staff(new_page, site)
     room = _room(p, site)
@@ -389,6 +432,10 @@ def test_staff_drawer_works_from_the_keyboard(new_page, site):
     assert toggle.inner_text() == ""
     assert toggle.get_attribute("aria-label") == "Document folders"
     assert p.locator("#nav .document-section > a .lbl").inner_text() == "Documents"
+    row = p.locator("#nav .document-section > a")
+    assert row.locator(".ix").inner_text().isdigit()
+    count = row.locator(".n").bounding_box()
+    assert count["x"] + count["width"] <= toggle.bounding_box()["x"]
     toggle.focus()
     toggle.press("Enter")
     assert p.locator("#nav .folders a").first.is_hidden()
@@ -718,7 +765,7 @@ def test_the_client_journey_in_a_real_browser(new_page, open_site, tmp_path):
 
     # Create account: errors are announced, answers are kept, and focus can reach everything.
     p.goto(base + "/")
-    assert p.locator("a", has_text="Request a readiness check").first.is_visible()
+    assert p.locator("a", has_text="Book a consultation").first.is_visible()
     p.locator("a", has_text="Create an account").first.click()
     assert p.url.endswith("/register")
     _check_widths(p, base + "/register", "1_create_account")

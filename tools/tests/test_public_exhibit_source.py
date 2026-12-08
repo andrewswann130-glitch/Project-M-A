@@ -19,7 +19,8 @@ def test_public_exhibit_uses_practice_files_when_no_runtime_room_exists():
     page = app.test_client().get('/').get_data(as_text=True)
     assert 'Exhibit A' in page
     assert '(12,650)' in page
-    assert 'SYNTHETIC' in page
+    # The public page discloses the practice company in the footnote rather than with a SYNTHETIC label.
+    assert 'Illustrative engagement' in page and 'fictional company' in page
 
 
 @pytest.mark.parametrize('synthetic', [0, 1])

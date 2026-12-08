@@ -12,20 +12,26 @@ Pages for each business (the tabs across the top), in the order the work happens
 from __future__ import annotations
 
 import os
+import sqlite3
+import threading
+from contextlib import closing
+from time import monotonic
 
 import click
 import re
 from datetime import date
 
-from flask import (Flask, Response, abort, flash, redirect, render_template, request, session,
+from flask import (Flask, Response, abort, flash, g, redirect, render_template, request, session,
                    url_for)
 from markupsafe import Markup, escape
+from werkzeug.local import LocalProxy
 
 from pathlib import Path
 
 from flask_login import current_user
 
-from . import (account_web, accounts, ai_assist, ai_reconcile, staff_ops, analysis, assets, auth, briefing, config, demo, economics, exhibit, inquiries, notify, pipeline,
+from . import (account_web, accounts, agent_router, agent_tools, ai_assist, ai_reconcile, staff_ops, analysis, assets, auth, briefing,
+               config, demo, economics, exhibit, inquiries, notify, pipeline,
                portal, portal_db, prospects, report, requests_owner, sample, scorecard, staff_portal, store, tieout)
 from .auth import access
 from .classify import DOC_TYPES
@@ -44,12 +50,13 @@ ACTION_LABELS = {"upload": "Uploaded", "view list": "Opened documents", "view fi
                  "export buyer summary": "Exported buyer summary", "export owner report": "Exported Sell-Ready Report",
                  "score against answer key": "Scored against answer key", "search": "Searched",
                  "export activity log": "Exported activity log", "view overview": "Opened overview",
-                 "upload refused (demo)": "Upload refused (demo)", "export index": "Exported document index"}
+                 "upload refused (demo)": "Upload refused (demo)", "export index": "Exported document index",
+                 "run AI analysis": "Ran AI analysis", "AI analysis failed": "AI analysis failed"}
 TABS = [("about", "About"), ("client_page", "Files"), ("numbers", "Numbers"), ("addbacks", "Add-backs"),
         ("issues", "Issues"), ("value", "Value"), ("summary", "Buyer summary")]
 
 # The data-room index down the left side: (page, index number, name)
-SECTIONS = [("ai_reconciliation", "AI", "AI reconciliation"),
+SECTIONS = [("ai_reconciliation", "AI", "AI reconciliation"), ("ai_analysis", "AI", "AI analysis"),
             ("about", "1", "Business overview"), ("client_page", "2", "Documents"),
             ("numbers", "3", "Financial tie-out"), ("addbacks", "4", "Add-backs & SDE"),
             ("issues", "5", "Diligence issues"), ("value", "6", "Valuation"), ("summary", "7", "Buyer summary"),
@@ -64,6 +71,12 @@ FOLDERS = [("2.1", "Financial statements", ("pnl", "balance_sheet", "debt_schedu
            ("2.3", "Bank statements", ("bank_statement",)), ("2.4", "Customers", ("customer_list",)),
            ("2.5", "Payroll & HR", ("payroll",)), ("2.6", "Real estate", ("lease",)),
            ("2.7", "Material contracts", ("contract",)), ("2.8", "Needs review", ("other",))]
+# AI analysis (ai_analysis view). gunicorn ends a request at 120 s (render*.yaml). The routine model starts no
+# new call after AGENT_BUDGET seconds, and every model call is cut off at AGENT_CALL_TIMEOUT seconds of wall-clock
+# time (agent_router.Deadline), so the run ends by 45 + 30 (one last routine call) + 30 (Claude) = 105 s.
+AGENT_BUDGET, AGENT_CALL_TIMEOUT = 45, 30
+RECON_TIMEOUT = 240           # seconds for the AI reconciliation's Claude call, run off the request thread
+
 FILE_BADGES = {"pdf": "pdf", "xlsx": "xls", "xlsm": "xls", "xls": "xls", "csv": "csv", "docx": "doc", "doc": "doc",
                "txt": "txt", "md": "txt", "jpg": "img", "jpeg": "img", "png": "img", "heic": "img"}
 
@@ -82,7 +95,20 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
         SESSION_COOKIE_SECURE=cfg.secure_cookies, REMEMBER_COOKIE_SECURE=cfg.secure_cookies,
         REMEMBER_COOKIE_HTTPONLY=True, CSRF_ENABLED=True)
     db_path = Path(db_path or os.environ.get("INTAKE_DB") or cfg.data_dir / "intake.db")
-    conn = store.connect(db_path)
+    with closing(store.connect(db_path)) as initial:
+        if cfg.demo_mode:
+            demo.seed_portal(initial, cfg.data_dir, cfg.demo_staff_password, cfg.demo_owner_password)
+
+    def request_connection():
+        if "room_db" not in g:
+            # Keep a contended write below the host's five-second health-check deadline.
+            db = sqlite3.connect(db_path, timeout=2)
+            db.row_factory = sqlite3.Row
+            db.execute("PRAGMA foreign_keys=ON")
+            g.room_db = db
+        return g.room_db
+
+    conn = LocalProxy(request_connection)
     notify.configure(cfg)
     app.url_map.converters["room"] = auth.room_converter(conn)
     auth.init_login(app, conn)
@@ -92,6 +118,14 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
     app.before_request(lambda: auth.enforce(conn))
     app.after_request(auth.inject_csrf)
 
+    @app.teardown_appcontext
+    def close_room_db(exc):
+        db = g.pop("room_db", None)
+        if db is not None:
+            if isinstance(exc, sqlite3.OperationalError):
+                app.logger.error("sqlite request failed: %s", getattr(exc, "sqlite_errorname", "unknown"))
+            db.close()  # SQLite rolls back unfinished work and releases open cursors.
+
     @app.after_request
     def security_headers(response):
         # Secure links carry a token in the URL: it must not reach another site through the Referer header.
@@ -99,8 +133,6 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         return response
     leads = inquiries.Store(cfg.database_url, db_path.parent)
-    if cfg.demo_mode:
-        demo.seed_portal(conn, cfg.data_dir, cfg.demo_staff_password, cfg.demo_owner_password)
     app.config["TIEOUT"] = cfg
     app.config["DB_PATH"] = str(db_path)
 
@@ -200,7 +232,7 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
                 or ((ep, "", OTHER_PAGES[ep]) if ep in OTHER_PAGES else SECTIONS[1]),
                 "rooms": store.clients(conn) if current_user.is_authenticated and current_user.is_staff else [],
                 "industries": INDUSTRY_CHOICES, "fee_pct": TIEOUT_FEE, "action_labels": ACTION_LABELS,
-                "demo_mode": cfg.demo_mode,
+                "demo_mode": cfg.demo_mode, "is_practice_room": store.is_practice_room,
                 "uploads_on": not cfg.demo_mode or cfg.demo_allow_uploads,
                 "csrf_token": auth.csrf_token, "me": current_user}
 
@@ -511,15 +543,87 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
         return redirect(request.form.get("next") or url_for("client_page", cid=cid))
 
     # ---------- AI reconciliation ----------
+    # The Claude call can take minutes. Run inside the request, it held the server's only worker past gunicorn's
+    # 120 s timeout, the worker was killed and the whole site answered 502 (Render logs, Dec 3: WORKER TIMEOUT).
+    # So it runs in a background thread on documents already read from the database, and the page polls.
+    recon_jobs: dict = {}
+    recon_lock = threading.Lock()
+
     @app.route("/demo/c/<room:cid>/ai", methods=["GET", "POST"])
     @access("staff")
     def ai_reconciliation(cid):
         """Claude reads the room's documents and ties them out, with a citation on every figure."""
-        recon = None
         if request.method == "POST" and ai_assist.available():
-            # shortcut: runs the model on each click with no caching; fine for synthetic rooms, revisit at real volume.
-            recon = ai_reconcile.reconcile(store.documents(conn, cid))
-        return page("ai_reconcile.html", cid, "ai_reconciliation", recon=recon)
+            docs = store.documents(conn, cid)        # read here, on the request's connection; the thread touches no database
+            with recon_lock:
+                job = recon_jobs.get(cid)
+                if not (job and job["state"] == "running"):
+                    job = recon_jobs[cid] = {"state": "running", "recon": None, "started": monotonic()}
+
+                    def work(job=job, docs=docs):
+                        try:
+                            result = ai_reconcile.reconcile(docs, client=ai_reconcile.client(timeout=RECON_TIMEOUT))
+                        except Exception as exc:      # noqa: BLE001  shown on the page, never fatal to the site
+                            result = {"rows": [], "bank": [], "issues": [], "note": f"Claude call failed ({type(exc).__name__})"}
+                        with recon_lock:
+                            job.update(state="done", recon=result)
+                    threading.Thread(target=work, name="ai-reconcile", daemon=True).start()
+            return redirect(url_for("ai_reconciliation", cid=cid))
+        with recon_lock:
+            job = dict(recon_jobs.get(cid) or {})
+        if job.get("state") == "running" and monotonic() - job["started"] > RECON_TIMEOUT + 30:
+            job = {"state": "done", "recon": {"rows": [], "bank": [], "issues": [], "note": "Claude took too long to answer. Try again."}}
+        return page("ai_reconcile.html", cid, "ai_reconciliation", recon=job.get("recon"),
+                    running=job.get("state") == "running")
+
+    # ---------- AI analysis: the hybrid agent on this room's records ----------
+    @app.route("/demo/c/<room:cid>/ai-analysis", methods=["GET", "POST"])
+    @access("staff")
+    def ai_analysis(cid):
+        """Run the hybrid agent on this room: the open-weight model calls the tie-out tools
+        over the room's own records, Claude writes the synthesis, and the page shows every
+        step. Practice rooms only (store.is_practice_room): the privacy page and engagement
+        terms don't yet cover sending a real seller's figures to the open-weight model's host."""
+        c = load(cid)
+        if not store.is_practice_room(c):
+            if request.method == "POST":
+                abort(403)          # the real gate: refused before any model client is built
+            return page("ai_analysis.html", cid, "ai_analysis", models=None, gap=None)
+        try:
+            routine, strong = agent_router.from_env(timeout=AGENT_CALL_TIMEOUT)
+            gap = None
+        except RuntimeError as exc:
+            routine, strong, gap = None, None, str(exc)
+        models = {"routine": agent_router.describe_model(routine) if routine else None,
+                  "strong": agent_router.describe_model(strong) if strong else None}
+        if request.method == "GET" or gap:      # a gap shows on the page; no status above 499 (test_portal matrix)
+            return page("ai_analysis.html", cid, "ai_analysis", models=models, gap=gap)
+
+        mode = "baseline" if request.form.get("mode") == "baseline" or strong is None else "hybrid"
+        sess = agent_tools.Session(conn, cid, as_of_date())
+        try:
+            result = agent_router.AgentRouter(
+                sess, agent_router.Deadline(routine, AGENT_CALL_TIMEOUT),
+                strong_model=agent_router.Deadline(strong, AGENT_CALL_TIMEOUT) if mode == "hybrid" else None,
+                max_steps=8,
+            ).run(agent_router.DEFAULT_SELFTEST_TASK, time_budget=AGENT_BUDGET)
+        except Exception as exc:          # a bad key, a timeout, an out-of-credit host: say so, keep the page
+            app.logger.exception("AI analysis failed")
+            error = {"type": type(exc).__name__, "message": str(exc)[:300]}
+            store.log(conn, who(), "AI analysis failed", cid, detail=f"{mode}: {error['type']}: {error['message'][:160]}")
+            return page("ai_analysis.html", cid, "ai_analysis", models=models, gap=None, mode=mode, error=error)
+
+        a = sess.bundle()
+        figures = agent_router.check_figures(result)
+        names = briefing.names_in_text(result.final_text or "", a, c)
+        tools_used = result.tool_calls_made()
+        store.log(conn, who(), "run AI analysis", cid, detail=(
+            f"{mode} ({models['routine']}" + (f" + {models['strong']}" if mode == "hybrid" else "") + "); "
+            f"stopped: {result.stopped}; {len(result.steps)} steps in {result.elapsed:.0f}s; "
+            f"tools: {', '.join(tools_used) or 'none'}; "
+            f"dollar figures matched {figures['matched']}/{figures['checked']}; names flagged: {len(names)}"))
+        return page("ai_analysis.html", cid, "ai_analysis", a=a, models=models, gap=None, mode=mode,
+                    run=result, figures=figures, names=names, tools_used=tools_used)
 
     # ---------- Numbers ----------
     @app.get("/demo/c/<room:cid>/numbers")
@@ -813,7 +917,8 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
         """Render's health check: the app is up and its database answers."""
         conn.execute("SELECT 1").fetchone()
         return {"status": "ok", "demo_mode": cfg.demo_mode, "commit": (os.environ.get("RENDER_GIT_COMMIT") or "unknown")[:7],
-                "schema": store.SCHEMA_VERSION}, 200
+                "schema": store.SCHEMA_VERSION, "journal": conn.execute("PRAGMA journal_mode").fetchone()[0],
+                "in_transaction": conn.in_transaction}, 200
 
     # Exhibit A is computed from the isolated public practice sample, then kept for five
     # minutes: the free server has a tenth of a CPU and the landing page is the busiest page.
@@ -864,13 +969,49 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
                         mimetype="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                         headers={"Content-Disposition": 'attachment; filename="SYNTHETIC_Sample_Sell_Ready_Report.docx"'})
 
+    # The marketing pages. Facts come from the model (pct), the sample exhibit and the repo docs; nothing else.
+    def render_page(name, **extra):
+        m, _ = economics.model_inputs()
+        return render_template(name, pct=m["pct"], ex=landing_exhibit(), contact=portal.contact(), **extra)
+
+    @app.get("/services")
+    @access("public")
+    def services():
+        return render_page("services.html")
+
+    @app.get("/how-it-works")
+    @access("public")
+    def how_it_works():
+        return render_page("how_it_works.html")
+
+    @app.get("/brokers")
+    @access("public")
+    def brokers():
+        return render_page("brokers.html")
+
+    @app.get("/pricing")
+    @access("public")
+    def pricing():
+        return render_page("pricing.html")
+
+    def render_contact(form, error, status=200):
+        return render_page("contact.html", roles=inquiries.ROLES, bands=inquiries.REVENUE_BANDS, form=form, error=error), status
+
+    @app.get("/contact")
+    @access("public")
+    def contact():
+        role = request.args.get("role")
+        return render_contact({"role": role} if role in inquiries.ROLES else {}, None)
+
     @app.post("/request")
     @access("public")
     def request_check():
         try:
             leads.add(request.form)
         except inquiries.InvalidInquiry as exc:
-            return render_landing(request.form, str(exc), 400)
+            # The error goes back to the page the form was on, with the answers kept.
+            back = render_contact if request.form.get("origin") == "contact" else render_landing
+            return back(request.form, str(exc), 400)
         return redirect(url_for("thanks"))
 
     # Square serif "T" in a frame: the same mark as the top bar.

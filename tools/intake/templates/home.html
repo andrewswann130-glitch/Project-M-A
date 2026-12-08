@@ -28,7 +28,7 @@
 
 <div class="box flush">
   <table id="rooms">
-    <tr><th>Data room</th><th>Type</th><th class="num">Documents</th><th>Created by</th><th>Created</th><th></th></tr>
+    <tr><th>Data room</th><th>Type</th><th class="num">Documents</th><th>Created by</th><th>Created</th><th><span class="sr-only">Actions</span></th></tr>
     {% for c in clients %}
     <tr data-name="{{ c.name|lower }}">
       <td><a class="docname" href="{{ url_for('overview', cid=c.id) }}"><span class="glyph" style="width:28px;height:28px;border-radius:4px;background:var(--info-bg);color:var(--link);display:inline-grid;place-items:center;margin-right:10px">{{ icon('building') }}</span><b>{{ c.name }}</b></a></td>

@@ -1,5 +1,6 @@
 {% extends "site.html" %}
 {% block title %}Sign in · Tieout{% endblock %}
+{% block description %}Sign in to your Tieout data room or owner portal. Not a client yet? Book a consultation and a member of the team will reply by email.{% endblock %}
 {% block body %}
 <div class="narrow">
   <div class="kicker">Tieout data room and client portal</div>
@@ -7,7 +8,7 @@
   {% if next and next.startswith('/demo') and not (me and me.is_authenticated) %}
   <div class="notice" role="note"><span>The demo data room is behind sign-in, like a real one. It holds a made-up
     company. If the Tieout team gave you demo access, sign in below. Otherwise you can
-    <a href="{{ url_for('landing') }}#request">request a readiness check</a>.</span></div>
+    <a href="{{ url_for('contact') }}">book a consultation</a>.</span></div>
   {% endif %}
   {% if me and me.is_authenticated %}
   <div class="panel" style="margin-bottom:var(--s4)">

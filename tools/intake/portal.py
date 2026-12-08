@@ -154,20 +154,35 @@ def register(app, conn, cfg):
     def needs_agreement(c) -> bool:
         return not c["is_synthetic"] and not store.engagement(conn, c["id"]).get("nda_signed_on")
 
+    def needs_current_agreement(c) -> bool:
+        if c["is_synthetic"]:
+            return False
+        if needs_agreement(c):
+            return True
+        stamp = f"; version {nda.VERSION}; text sha256 {nda.text_hash()}; ip "
+        return conn.execute(
+            "SELECT 1 FROM access_log WHERE client_id=? AND action='NDA e-signed' AND instr(detail, ?) > 0 LIMIT 1",
+            (c["id"], stamp),
+        ).fetchone() is None
+
     @app.get("/portal/agreement")
     @access("owner")
     def portal_agreement():
         c = room()
         e = store.engagement(conn, c["id"])
         return render_template("portal/agreement.html", **ctx("home", clauses=nda.CLAUSES, title=nda.TITLE,
-                               version=nda.VERSION, needed=needs_agreement(c), synthetic=bool(c["is_synthetic"]),
+                               version=nda.VERSION, agreement_hash=nda.text_hash(), needed=needs_current_agreement(c),
+                               synthetic=bool(c["is_synthetic"]),
                                signed_on=e.get("nda_signed_on"), signer=e.get("nda_signer")))
 
     @app.post("/portal/agreement")
     @access("owner")          # staff viewing as the client can't post (auth refuses any non-GET for them)
     def portal_agreement_sign():
         c = room()
-        if not current_user.is_owner or not needs_agreement(c):
+        if not current_user.is_owner or not needs_current_agreement(c):
+            return redirect(url_for("portal_agreement"))
+        if request.form.get("agreement_hash") != nda.text_hash():
+            flash("Please read the current agreement before signing.")
             return redirect(url_for("portal_agreement"))
         typed = " ".join((request.form.get("signature") or "").split())[:120]
         if request.form.get("agree") != "1" or len(typed) < 2:
@@ -189,7 +204,7 @@ def register(app, conn, cfg):
         path = uploads.store_bytes(cfg.data_dir, c["uid"], _uuid.uuid4().hex, data)
         doc_id, unread = None, None
         try:
-            doc_id = pipeline.process(conn, c["id"], name, data, who(), use_ai=False)
+            doc_id = pipeline.process(conn, c["id"], name, data, who(), use_ai=True)
         except Exception as exc:  # noqa: BLE001  the original is safe; a file we can't read must not lose the upload
             conn.rollback()
             unread = type(exc).__name__
@@ -224,6 +239,7 @@ def register(app, conn, cfg):
         onboard = onboarding.steps(conn, {"email_verified_at": holder.get("email_verified_at") or holder.get("created_at") or c["created_at"], "client_id": c["id"]})
         return render_template("portal/home.html", **ctx("home", items=items, progress=owner_progress(items),
                                onboard=onboard, stage=onboarding.stage(conn, c["id"]), agreement_needed=needs_agreement(c),
+                               agreement_update_needed=not needs_agreement(c) and needs_current_agreement(c),
                                next_items=nxt[:4], n_next=len(nxt), questions_waiting=sum(q["waiting"] for q in qs),
                                reports=owner_releases(conn, c["id"]), activity=owner_activity(conn, c["id"])))
 
@@ -409,7 +425,7 @@ def register(app, conn, cfg):
                 return redirect(url_for("portal_question", rid=rid))
             import uuid as _uuid
             path = uploads.store_bytes(cfg.data_dir, c["uid"], _uuid.uuid4().hex, data)
-            doc_id = pipeline.process(conn, c["id"], name, data, who(), use_ai=False)
+            doc_id = pipeline.process(conn, c["id"], name, data, who(), use_ai=True)
             fid = portal_db.add_file(conn, client_id=c["id"], original_name=name, stored_path=path,
                                      sha256=uploads.sha256(data), bytes=len(data), mime=mime, document_id=doc_id,
                                      uploaded_by=who())
@@ -489,7 +505,7 @@ def register(app, conn, cfg):
             if not nda_problem(c):
                 import uuid as _uuid
                 path = uploads.store_bytes(cfg.data_dir, c["uid"], _uuid.uuid4().hex, data)
-                doc_id = evidence_doc = pipeline.process(conn, c["id"], name, data, who(), use_ai=False)
+                doc_id = evidence_doc = pipeline.process(conn, c["id"], name, data, who(), use_ai=True)
                 portal_db.add_file(conn, client_id=c["id"], year=year, original_name=name, stored_path=path,
                                    sha256=uploads.sha256(data), bytes=len(data), mime=mime, document_id=doc_id,
                                    uploaded_by=who())

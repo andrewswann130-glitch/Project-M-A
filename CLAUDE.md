@@ -26,11 +26,10 @@ Course requirements live in `reference/` and in the project doc `claude/bus3221-
 5. Tests live in `tools/tests/` and must run with `python3 -m pytest tools/tests -q` (or
    `python3 tools/tests/test_importer.py` with no pytest installed).
 6. When you change the evidence schema, migrate `evidence/evidence.db` and bump `SCHEMA_VERSION`.
-7. Every UI change must follow `design.md` (repo root). Read it before touching any template,
-   CSS or JavaScript that affects what a person sees. Use the tokens in
-   `tools/intake/assets/tieout.css`, never raw color, size, spacing or shadow values. If a change
-   needs something `design.md` does not cover, update `design.md` and the tokens in the same
-   change, and say so in the PR.
+7. **Every UI change must follow `design.md`** — its colors and their roles, the Inter type scale,
+   the 8px spacing grid, radii, shadows, component specs, imagery rules and do's/don'ts. Do not
+   introduce a color, font, radius or shadow that isn't in `design.md`; change `design.md` first.
+   This applies to the Jinja templates/CSS in `tools/intake/` and to the React `frontend/` alike.
 
 ## Shared engineering and release policy
 
@@ -60,8 +59,6 @@ an actual session/check has been observed.
   hosted Neon Postgres inquiry storage. Consult `docs/records-architecture.md`.
 - Financial outputs are derived through the existing pipeline and
   `finance/build_model.py`; preserve the current pricing decisions.
-- Anthropic extraction is optional; no model calls without configured,
-  authorized credentials, and no real seller documents in agent prompts.
 - Tests are in `tools/tests/`. On Windows use
   `.venv\Scripts\python.exe -m pytest tools/tests -q`; on Linux/cloud use
   `python -m pytest tools/tests -q` in the prepared environment.
@@ -72,10 +69,13 @@ an actual session/check has been observed.
 ## Current scope
 
 The product has a public service site, private staff rooms, an owner portal,
-and clearly synthetic practice material. The checked-in public deployment is
-demo-only and sends no email. Accounts, the mail queue, MFA and the staff hub
-are built, and closed until a server meets `config.opening_problems`. Don't
-rebuild them. `docs/client-ready-handoff.md` says what is verified.
+and clearly synthetic practice material. The public site is
+https://tieoutbusiness.com, served by the Render service `tieout-clients`
+(`render-real-client.yaml`, `demo_mode: false`), which auto-deploys `main` on
+commit. The old demo service `tieout-app` is suspended; point nothing at it.
+Accounts, the mail queue, MFA and the staff hub are built, and closed until a
+server meets `config.opening_problems`. Don't rebuild them.
+`docs/client-ready-handoff.md` says what is verified.
 
 The new marketplace assignment starts with issue #1's analysis-only report.
 Do not assume private businesses are public listings or automatically publish

@@ -122,3 +122,138 @@ def test_from_env_builds_hybrid_when_both_configured(monkeypatch):
     routine, strong = ar.from_env()
     assert isinstance(routine, ar.OpenAICompatibleModel)
     assert isinstance(strong, ar.AnthropicModel)
+
+
+# --------------------------------------------------------------------------- #
+# Run controls for callers with a hard time limit (the staff AI analysis page)
+# --------------------------------------------------------------------------- #
+
+def test_time_budget_stops_the_loop_and_strong_still_writes(session, monkeypatch):
+    from types import SimpleNamespace
+    clock = {"t": 0.0}
+    monkeypatch.setattr(ar, "time", SimpleNamespace(monotonic=lambda: clock["t"]))
+
+    class SlowCaller:                       # every routine call "takes" 50 s and asks for another tool
+        def complete(self, system, messages, tools):
+            clock["t"] += 50
+            return ar.ModelResponse(tool_calls=[ar.ToolCall("c", "overview")])
+
+    strong = ar.ScriptedModel([ar.ModelResponse(text="written from what was gathered")])
+    result = ar.AgentRouter(session, SlowCaller(), strong_model=strong, max_steps=8).run("go", time_budget=45)
+    assert result.stopped == "time_budget"
+    assert [s.model for s in result.steps] == ["routine", "strong"]   # one routine call, then synthesis
+    assert result.final_text == "written from what was gathered"
+    assert result.elapsed == 50
+    assert result.to_dict()["elapsed"] == 50
+
+
+def test_no_time_budget_keeps_the_old_behaviour(session):
+    routine = ar.ScriptedModel.sweeping("overview", text="done")
+    result = ar.AgentRouter(session, routine, strong_model=None).run("go")
+    assert result.stopped == "done" and result.elapsed >= 0
+
+
+def test_from_env_timeout_reaches_both_clients(monkeypatch):
+    monkeypatch.setattr(ai_assist, "_load_env", lambda: None)
+    monkeypatch.setenv("OPENWEIGHT_BASE_URL", "https://api.deepseek.com/v1")
+    monkeypatch.setenv("OPENWEIGHT_API_KEY", "sk-test")
+    monkeypatch.setenv("OPENWEIGHT_MODEL", "deepseek-chat")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test")
+    routine, strong = ar.from_env(timeout=30)
+    assert routine.timeout == 30 and strong.timeout == 30
+    routine, strong = ar.from_env()                 # CLI / self-test: adapter defaults unchanged
+    assert routine.timeout == 60 and strong.timeout is None
+
+
+def test_a_timed_anthropic_client_does_not_retry(monkeypatch):
+    import anthropic
+    seen = {}
+    monkeypatch.setattr(anthropic, "Anthropic", lambda **kw: seen.update(kw) or object())
+    ar.AnthropicModel("claude-sonnet-5-5", timeout=30)._ensure()
+    assert seen == {"timeout": 30, "max_retries": 0}
+
+
+# --------------------------------------------------------------------------- #
+# check_figures: every dollar amount in the write-up should come from a tool
+# --------------------------------------------------------------------------- #
+
+def _run_with(text: str, tool_result: dict) -> "ar.RunResult":
+    return ar.RunResult(text, [ar.Step("routine", None, [{"name": "t", "arguments": {}}],
+                                       [{"name": "t", "result": tool_result}])], "done")
+
+
+def test_figures_from_tools_match_at_the_precision_written():
+    tools = {"revenue": {"value": 1157750.0, "source": "taxes 2024 final.pdf: Gross receipts 1,157,750"},
+             "diff": -12650, "deposits": 96325.4}
+    text = ("Revenue was $1,157,750 per the return ($1.16 million), a gap of -$12,650 to the P&L. "
+            "Deposits were $96,325 (about $96k, or $96,300).")
+    assert ar.check_figures(_run_with(text, tools)) == {"checked": 6, "matched": 6, "unmatched": []}
+
+
+def test_an_invented_figure_is_flagged():
+    tools = {"sde": 212400}
+    got = ar.check_figures(_run_with("SDE was $212,400 and EBITDA $250,000.", tools))
+    assert got == {"checked": 2, "matched": 1, "unmatched": ["$250,000"]}
+
+
+def test_a_round_number_far_from_the_tool_value_is_not_a_match():
+    tools = {"revenue": 1157750}
+    got = ar.check_figures(_run_with("Revenue is about $1M, or $1,000,000.", tools))
+    assert got["unmatched"] == ["$1M", "$1,000,000"]
+
+
+def test_amounts_quoted_inside_tool_strings_count():
+    tools = {"detail": "The 2024 P&L shows $1,145,100 but the return says $1,157,750."}
+    assert ar.check_figures(_run_with("The P&L shows $1,145,100.", tools))["unmatched"] == []
+
+
+def test_no_dollar_figures_and_zero_amounts():
+    assert ar.check_figures(_run_with("Readiness is 62 of 100 (ESTIMATE).", {"score": 62})) == \
+        {"checked": 0, "matched": 0, "unmatched": []}
+    assert ar.check_figures(_run_with("No debt: $0.", {}))["checked"] == 0
+    assert ar.check_figures(ar.RunResult(None, [], "done"))["checked"] == 0
+
+
+def test_check_figures_survives_absurd_amounts():
+    """A degenerate write-up must not crash the page (a 500) and lose the run's log entry."""
+    got = ar.check_figures(_run_with("$" + "9" * 400 + " and $0." + "0" * 400 + "1 and $1." + "5" * 400 + " million", {}))
+    assert got["checked"] == 2 and got["matched"] == 0           # the underflow-to-zero amount carries no claim
+    assert all(len(f) <= 40 for f in got["unmatched"])
+
+
+def test_check_figures_reads_billions_negatives_and_small_amounts_strictly():
+    tools = {"diff": -12650, "value": 1.2e9, "count": 6}
+    got = ar.check_figures(_run_with("A gap of $-12,650 on $1.2 billion ($1.2bn). Fee $5.", tools))
+    assert got == {"checked": 4, "matched": 3, "unmatched": ["$5"]}   # $5 is not "close enough" to a count of 6
+
+
+# --------------------------------------------------------------------------- #
+# Deadline: a wall-clock limit per model call
+# --------------------------------------------------------------------------- #
+
+def test_deadline_passes_answers_and_errors_through():
+    assert ar.Deadline(ar.ScriptedModel([ar.ModelResponse(text="hi")]), 5).complete("s", [], []).text == "hi"
+
+    class Broken:
+        def complete(self, system, messages, tools):
+            raise ValueError("bad key")
+    with pytest.raises(ValueError, match="bad key"):
+        ar.Deadline(Broken(), 5).complete("s", [], [])
+
+
+def test_deadline_cuts_off_a_call_that_never_ends():
+    import threading
+    import time as _time
+    release = threading.Event()
+
+    class Hangs:
+        def complete(self, system, messages, tools):
+            release.wait(5)
+            return ar.ModelResponse(text="late")
+    started = _time.monotonic()
+    try:
+        with pytest.raises(TimeoutError):
+            ar.Deadline(Hangs(), 0.2).complete("s", [], [])
+    finally:
+        release.set()
+    assert _time.monotonic() - started < 2

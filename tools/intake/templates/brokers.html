@@ -1,0 +1,51 @@
+{% extends "site.html" %}
+{% block title %}For brokers and CPAs · Tieout{% endblock %}
+{% block description %}When to send a seller to Tieout: conflicting statements, undocumented add-backs or missing records. We prepare records only and take no share of your fee.{% endblock %}
+{#- Facts: the landing broker section, docs/broker-discovery-guide.md (what we already know), docs/pricing.md. -#}
+{% block body %}
+{% set bad = (ex.rows|selectattr('cls', 'equalto', 'bad')|first) if ex else None %}
+<section class="sample-open" aria-labelledby="p-h">
+  <div class="wrap narrow-col">
+    <p class="kicker">For brokers and CPAs</p>
+    <h1 id="p-h">Books that hold up in diligence, before you list.</h1>
+    <p class="lede">A buyer's lender checks the seller's earnings against the tax returns and bank deposits. We get the records straight
+      before that happens. We prepare records only: we don't find buyers, negotiate, or take a share of your fee.</p>
+    <div class="cta"><a class="btn" href="{{ url_for('contact') }}?role=broker">Refer a client</a>
+      <a class="btn secondary" href="{{ url_for('sample_report') }}">Read the sample report</a></div>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="when-h">
+  <div class="wrap">
+    <header class="sec-head"><h2 id="when-h">When to send us a client</h2></header>
+    <ol class="triggers" aria-label="Reasons to refer a client">
+      <li><h3>Two “final” statements that don't agree</h3><p>The owner has more than one year-end P&amp;L and the revenue doesn't
+        match{% if bad %}, like the {{ '${:,.0f}'.format(bad.diff|abs) }} gap in our sample{% endif %}. A buyer questions every number after that.</p></li>
+      <li><h3>Add-backs with nothing behind them</h3><p>Earnings are adjusted for personal or one-off costs with no receipt. We count an add-back only when a document supports it.</p></li>
+      <li><h3>Records a lender will ask for are missing</h3><p>A tax return, bank statements or a debt schedule isn't there yet. We list what's missing and collect it through the owner's portal.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="sec tint" aria-labelledby="how-h">
+  <div class="wrap receive">
+    <div><h2 id="how-h">How a referral works</h2>
+      <p class="lede">You make the introduction. We work with the owner directly, and you stay their broker.</p></div>
+    <dl class="referral-steps">
+      <div><dt>What we need from you</dt><dd>An introduction to the owner. We sign an NDA with them and request the records directly.</dd></div>
+      <div><dt>Who does the work</dt><dd>Tieout. The owner's CPA, attorney and broker stay their advisers. We don't replace anyone.</dd></div>
+      <div><dt>What the owner gets back</dt><dd>A Sell-Ready package: the tie-out, documented add-backs, an issues list and a blind buyer summary, theirs to share with you and with buyers.</dd></div>
+      <div><dt>After the first call</dt><dd>A short scope and fee, quoted before any work starts. Nothing is published and no records move until the owner agrees.</dd></div>
+      <div><dt>Your fee</dt><dd>Untouched. The owner pays an engagement fee quoted first and, when the business sells, {{ '{:g}'.format(pct * 100) }}% of the sale price through a licensed partner. <a href="{{ url_for('pricing') }}">Pricing</a>.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="sec band" aria-labelledby="cta-h">
+  <div class="wrap">
+    <h2 id="cta-h">Have a seller in mind?</h2>
+    <p class="lede">Send a short note and we'll reply by email with how to make the introduction.</p>
+    <div class="cta"><a class="btn" href="{{ url_for('contact') }}?role=broker">Refer a client</a></div>
+  </div>
+</section>
+{% endblock %}

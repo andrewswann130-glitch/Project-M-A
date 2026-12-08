@@ -68,7 +68,7 @@
         <button>Create invitation</button></div>
       <p class="caption">One-time link, valid 7 days. The owner chooses their own password. If they already registered, they sign in to accept, and their password stays.</p>
     </form>
-    {% if invites %}<table style="margin-top:10px"><tr><th>Invited</th><th>Status</th><th></th></tr>
+    {% if invites %}<table style="margin-top:10px"><tr><th>Invited</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr>
       {% for i in invites[:6] %}<tr><td>{{ i.name }}<br><span class="muted">{{ i.email }}</span></td>
         <td class="muted">{{ 'Used ' ~ i.used_at[:10] if i.used_at else ('Revoked' if i.revoked_at else 'Expires ' ~ i.expires_at[:10]) }}</td>
         <td>{% if not i.used_at and not i.revoked_at %}<form method="post" action="{{ url_for('revoke_invite', cid=c.id, iid=i.id) }}"><button class="quiet" style="font-size:12px;padding:3px 9px">Revoke</button></form>{% endif %}</td></tr>{% endfor %}
@@ -85,7 +85,7 @@
 
 <div class="box flush" style="margin-top:16px">
   <div class="panelhead"><span>All owner files, including withdrawn and replaced</span><span class="muted">purging deletes the original for good</span></div>
-  <table><tr><th>File</th><th>Version</th><th>State</th><th>Sent</th><th style="width:230px"></th></tr>
+  <table><tr><th>File</th><th>Version</th><th>State</th><th>Sent</th><th style="width:230px"><span class="sr-only">Actions</span></th></tr>
     {% for f in all_files %}
     <tr><td>{% if f.stored_path %}<a href="{{ url_for('staff_file', cid=c.id, fid=f.id) }}">{{ f.original_name }}</a>{% else %}{{ f.original_name }}{% endif %}</td>
       <td>{{ f.version }}</td>

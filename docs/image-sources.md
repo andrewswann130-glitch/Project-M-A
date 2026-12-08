@@ -27,6 +27,5 @@ are not associated with Tieout, so none is used where it could be read as the te
 | File | Font | Source | License |
 |---|---|---|---|
 | `tools/intake/assets/inter-latin.woff2` | Inter, variable weight, Latin subset | [`@fontsource-variable/inter@5.2.5`](https://www.npmjs.com/package/@fontsource-variable/inter) | SIL Open Font License 1.1 |
-| `tools/intake/assets/instrument-sans-latin.woff2` | Instrument Sans, variable weight, Latin subset | [`@fontsource-variable/instrument-sans@5.2.5`](https://www.npmjs.com/package/@fontsource-variable/instrument-sans) | SIL Open Font License 1.1 |
 
-Both packages' LICENSE files state the SIL Open Font License, Version 1.1 (retrieved 2026-11-05). The license allows bundling with software.
+The package's LICENSE file states the SIL Open Font License, Version 1.1 (retrieved 2026-11-05). The license allows bundling with software.

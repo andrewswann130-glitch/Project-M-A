@@ -1,0 +1,87 @@
+{% extends "site.html" %}
+{% block title %}Services · Tieout{% endblock %}
+{% block description %}The Sell-Ready package in four parts: a financial tie-out, documented add-backs, an issues list and a blind buyer summary. Every figure names its source.{% endblock %}
+{#- One section per deliverable. Facts: the landing copy, the sample report's structure, docs/pricing.md. No clients, stats or quotes. -#}
+{% block body %}
+{% set bad = (ex.rows|selectattr('cls', 'equalto', 'bad')|first) if ex else None %}
+<section class="sample-open" aria-labelledby="p-h">
+  <div class="wrap sample-open-grid">
+    <div>
+      <p class="kicker">Services</p>
+      <h1 id="p-h">One package. Four parts a lender will check.</h1>
+      <p class="lede">The Sell-Ready package organizes an owner's records the way a buyer's lender reads them. Each part is built
+        from your documents, names the file every figure came from, and is yours to share.</p>
+      <div class="cta"><a class="btn" href="{{ url_for('contact') }}">Book a consultation</a>
+        <a class="btn secondary" href="{{ url_for('sample_report') }}">Read the sample report</a></div>
+    </div>
+    <nav class="report-map" aria-label="On this page">
+      <p class="report-map-h">On this page</p>
+      <ol>
+        <li><a href="#tieout">Financial tie-out</a></li>
+        <li><a href="#addbacks">Earnings and add-backs</a></li>
+        <li><a href="#issues">Issues and missing records</a></li>
+        <li><a href="#summary">Blind buyer summary</a></li>
+      </ol>
+    </nav>
+  </div>
+</section>
+
+<section class="sec" id="tieout" aria-labelledby="h-tieout">
+  <div class="wrap receive">
+    <div><h2 id="h-tieout">Financial tie-out</h2>
+      <p class="lede">Each year's revenue checked against the filed tax return and the bank deposits.</p></div>
+    <dl class="referral-steps">
+      <div><dt>What you get</dt><dd>A schedule, by fiscal year and source file, showing revenue per P&amp;L, per tax return and the difference.
+        Deposits for the months on file are compared with reported revenue for the same months, within a ±15% range.</dd></div>
+      <div><dt>What it settles</dt><dd>Whether the numbers a buyer sees agree with the numbers the IRS and the bank saw{% if bad %}. In the sample, a
+        {{ '${:,.0f}'.format(bad.diff|abs) }} difference between two “final” P&amp;Ls{% endif %}. Every difference is listed beside the documents it came from.</dd></div>
+      <div><dt>What we need</dt><dd>Profit and loss statements, filed returns and bank statements for recent years. Two versions of a statement are kept, not merged, until you confirm which is final.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="sec tint" id="addbacks" aria-labelledby="h-addbacks">
+  <div class="wrap receive">
+    <div><h2 id="h-addbacks">Earnings and add-backs</h2>
+      <p class="lede">Adjusted earnings, with an add-back counted only when a document supports it.</p></div>
+    <dl class="referral-steps">
+      <div><dt>What you get</dt><dd>Net income, counted add-backs and adjusted earnings (SDE) for each year, with the document and the quoted line behind every counted item.</dd></div>
+      <div><dt>What it settles</dt><dd>Which owner, personal and one-off costs a buyer will accept back into earnings, and which they won't. Add-backs with nothing behind them are listed as left out, with the reason.</dd></div>
+      <div><dt>Who decides</dt><dd>A person accepts or rejects every add-back against its support. Nothing is counted automatically.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="sec" id="issues" aria-labelledby="h-issues">
+  <div class="wrap receive">
+    <div><h2 id="h-issues">Issues and missing records</h2>
+      <p class="lede">What a buyer will ask about, and what is still missing, each with a next step.</p></div>
+    <dl class="referral-steps">
+      <div><dt>What you get</dt><dd>An issues list ranked by severity, with the action that closes each one, and a list of records a lender will ask for that aren't on file yet.</dd></div>
+      <div><dt>What it settles</dt><dd>The questions get answered before a buyer asks them. Open questions stay marked open until you or a document answers them.</dd></div>
+      <div><dt>How it's collected</dt><dd>Missing records are requested through your private portal. The request list stays visible to you until each item arrives.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="sec tint" id="summary" aria-labelledby="h-summary">
+  <div class="wrap receive">
+    <div><h2 id="h-summary">Blind buyer summary</h2>
+      <p class="lede">A short description of the business with names removed.</p></div>
+    <dl class="referral-steps">
+      <div><dt>What you get</dt><dd>History, people, customers and operations in a page a buyer can read first, built from your answers and your records.</dd></div>
+      <div><dt>What it settles</dt><dd>A buyer learns what the business is before learning whose it is. The full report and the summary are handed to you first.</dd></div>
+      <div><dt>Who sees it</dt><dd>Nobody until you approve it. There are no public sharing links, and nothing goes to a buyer or anyone else unless you say so.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="sec band" aria-labelledby="cta-h">
+  <div class="wrap">
+    <h2 id="cta-h">See the package on a sample company, then talk to us.</h2>
+    <p class="lede">The sample report shows every part above, built from a sample company's files.</p>
+    <div class="cta"><a class="btn" href="{{ url_for('contact') }}">Book a consultation</a>
+      <a class="btn secondary" href="{{ url_for('sample_report') }}">Read the sample report</a></div>
+  </div>
+</section>
+{% endblock %}

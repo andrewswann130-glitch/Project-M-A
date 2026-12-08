@@ -1,0 +1,59 @@
+{% extends "site.html" %}
+{% block title %}Pricing and FAQ · Tieout{% endblock %}
+{% block description %}Tieout's fees: an engagement fee quoted before work starts, and a share of the sale price through a licensed partner. Plus answers to the questions owners ask.{% endblock %}
+{#- Facts: finance/build_model.py via pct, docs/pricing.md (quoted fee, no fixed dollar figure), docs/guide-readiness-check.md,
+    templates/privacy.html and help.html. -#}
+{% block body %}
+<section class="sample-open" aria-labelledby="p-h">
+  <div class="wrap narrow-col">
+    <p class="kicker">Pricing</p>
+    <h1 id="p-h">A fee quoted first. Nothing hidden later.</h1>
+    <p class="lede">For owners of businesses with $1M to $10M in revenue, and the brokers and CPAs taking them to market.</p>
+  </div>
+</section>
+
+<section class="sec" id="fees" aria-labelledby="fee-h">
+  <div class="wrap pricing">
+    <div><h2 id="fee-h">Fees</h2>
+      <p class="note">We don't negotiate on your behalf or give legal, tax or investment advice. The signed engagement letter is the authoritative record for each client.</p></div>
+    <dl class="fee-table">
+      <div><dt>To start<small>An engagement fee, quoted before work starts, for the data room, tie-out, add-back support, Sell-Ready Report and buyer summary.</small></dt><dd>Quoted first</dd></div>
+      <div class="main"><dt>When the business sells<small>of the sale price, through a licensed partner.</small></dt><dd class="price tnum">{{ '{:g}'.format(pct * 100) }}%</dd></div>
+      <div class="compare"><dt>For comparison<small>A traditional business broker's typical commission; 8–12% on sales under $1M. Figures: Morgan &amp; Westfield and MidStreet broker-fee guides.</small></dt><dd>About 10%</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="sec tint" id="faq" aria-labelledby="faq-h">
+  <div class="wrap faq-grid">
+    <header class="sec-head"><h2 id="faq-h">Questions owners ask</h2>
+      <p class="lede">Anything else: <a href="{{ url_for('contact') }}">contact us</a>.</p></header>
+    <div class="faq">
+      <details><summary>What is included in the engagement fee?</summary>
+        <p>The private data room, the financial tie-out, add-back support, the Sell-Ready Report and the blind buyer summary. The fee is quoted after the first conversation and before any work starts.</p></details>
+      <details><summary>Is there a fixed price?</summary>
+        <p>No. Every engagement is quoted for the business in front of us. We don't publish a flat fee because the number of years, documents and open questions differs from one owner to the next.</p></details>
+      <details><summary>Which records do you need?</summary>
+        <p>Profit and loss statements, filed tax returns and bank statements for recent years, plus a few key records such as a debt schedule. Before the NDA we ask only whether they exist.</p></details>
+      <details><summary>How long does it take?</summary>
+        <p>We don't promise a turnaround before we've seen what exists. After the first call you get a scope with the timing for your records.</p></details>
+      <details><summary>Who sees my records?</summary>
+        <p>You and the Tieout team. Identifiers are hidden in the working copy, and nothing goes to a buyer or anyone else unless you approve it. <a href="{{ url_for('privacy') }}">How we handle information</a>.</p></details>
+      <details><summary>Do you find buyers, negotiate or value the business?</summary>
+        <p>No. We prepare records. A value range in the report is an estimate from published sale data, labeled as such, and not an appraisal. Your CPA, attorney and broker stay your advisers.</p></details>
+      <details><summary>Are you a CPA firm?</summary>
+        <p>No. Tieout is a student company in BUS 3221 at Washington and Lee University. We organize and cross-check an owner's records and give no assurance on financial statements.</p></details>
+      <details><summary>What happens after I send a request?</summary>
+        <p>A member of the team reads it and replies by email, usually with a few questions and a proposed scope. There is no automatic confirmation email.</p></details>
+    </div>
+  </div>
+</section>
+
+<section class="sec band" aria-labelledby="cta-h">
+  <div class="wrap">
+    <h2 id="cta-h">Get a quote for your records.</h2>
+    <p class="lede">One conversation, then a written scope and fee. No documents until the NDA.</p>
+    <div class="cta"><a class="btn" href="{{ url_for('contact') }}">Book a consultation</a></div>
+  </div>
+</section>
+{% endblock %}

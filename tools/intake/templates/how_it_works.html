@@ -1,0 +1,61 @@
+{% extends "site.html" %}
+{% block title %}How it works · Tieout{% endblock %}
+{% block description %}How a Tieout engagement runs: an NDA, a private upload portal, the tie-out, add-backs decided by a person, and a package you control.{% endblock %}
+{#- Facts: landing copy, templates/privacy.html, docs/guide-readiness-check.md. -#}
+{% block body %}
+<section class="sample-open" aria-labelledby="p-h">
+  <div class="wrap narrow-col">
+    <p class="kicker">How it works</p>
+    <h1 id="p-h">From first call to a package you control.</h1>
+    <p class="lede">Five steps. Your records move only after an NDA, only through a private portal, and nothing leaves until you approve it.</p>
+    <div class="cta"><a class="btn" href="{{ url_for('contact') }}">Book a consultation</a></div>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="steps-h">
+  <div class="wrap">
+    <h2 id="steps-h" class="sr-only">The five steps</h2>
+    <ol class="flow">
+      <li><h3>First conversation</h3><p>Tell us the kind of business, roughly what it earns, what has you considering a sale, and whether P&amp;Ls, returns and bank statements exist. We decide fit together. No records change hands.</p></li>
+      <li><h3>NDA and request list</h3><p>We sign an NDA, quote the engagement fee, then ask for P&amp;Ls, tax returns, bank statements and a few key records.</p></li>
+      <li><h3>Private upload</h3><p>You upload to a portal only you and the team can open. Identifiers such as Social Security and account numbers are hidden in the working copy.</p></li>
+      <li><h3>Tie-out and add-backs</h3><p>We compare each year's revenue with the return and the deposits, then a person accepts or rejects each add-back against its support.</p></li>
+      <li><h3>Your package</h3><p>You get the Sell-Ready Report and the blind buyer summary first, and decide who sees them.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="sec tint" aria-labelledby="keep-h">
+  <div class="wrap receive">
+    <div><h2 id="keep-h">What happens to your records</h2>
+      <p class="lede">Plain facts about storage and access. The full version: <a href="{{ url_for('privacy') }}">how we handle information</a>.</p></div>
+    <dl class="referral-steps">
+      <div><dt>Who can see them</dt><dd>You and the Tieout team. Nobody else's account can reach your portal, and there are no public sharing links.</dd></div>
+      <div><dt>Where they're kept</dt><dd>On the server that runs this site, in a folder it doesn't serve directly. Files open only through a signed-in page. Connections use HTTPS.</dd></div>
+      <div><dt>What we hide</dt><dd>Social Security and account numbers are hidden in the working copy. Your original is kept as you sent it.</dd></div>
+      <div><dt>Automated help</dt><dd>When AI reconciliation is enabled, redacted working copies may be sent to an AI service that reads them and reconciles the figures. Every figure it reports is checked back against your documents, and a person checks the result before anything is released.</dd></div>
+      <div><dt>Withdrawing a file</dt><dd>Withdrawing a file means we stop using it. Ask us to delete an original permanently and a team member will, leaving a record that it happened.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="roles-h">
+  <div class="wrap receive">
+    <div><h2 id="roles-h">Who does what</h2></div>
+    <dl class="referral-steps">
+      <div><dt>Tieout</dt><dd>Organizes and cross-checks the records, and writes the report. A member of the team will read it and reply by email.</dd></div>
+      <div><dt>Your advisers</dt><dd>Your CPA, attorney and broker stay your advisers. We don't replace anyone, find buyers, negotiate, or give legal, tax or investment advice.</dd></div>
+      <div><dt>You</dt><dd>Confirm which records are final, answer the open questions, and decide who sees the package.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="sec band" aria-labelledby="cta-h">
+  <div class="wrap">
+    <h2 id="cta-h">Start with a conversation.</h2>
+    <p class="lede">Fifteen minutes to decide fit. No documents, no commitment.</p>
+    <div class="cta"><a class="btn" href="{{ url_for('contact') }}">Book a consultation</a>
+      <a class="btn secondary" href="{{ url_for('sample_report') }}">Read the sample report</a></div>
+  </div>
+</section>
+{% endblock %}

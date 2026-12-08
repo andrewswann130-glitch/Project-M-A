@@ -26,7 +26,10 @@ CI - they need a credentialed smoke test before anyone trusts the live path.
 from __future__ import annotations
 
 import json
+import math
 import os
+import re
+import time
 from dataclasses import dataclass, field
 from typing import Protocol
 
@@ -93,10 +96,12 @@ class Step:
 class RunResult:
     final_text: str | None
     steps: list[Step]
-    stopped: str                    # "done" | "max_steps"
+    stopped: str                    # "done" | "max_steps" | "time_budget"
+    elapsed: float = 0.0            # wall-clock seconds for the whole run, synthesis included
 
     def to_dict(self) -> dict:
         return {"final_text": self.final_text, "stopped": self.stopped,
+                "elapsed": round(self.elapsed, 2),
                 "steps": [s.to_dict() for s in self.steps]}
 
     def tool_calls_made(self) -> list[str]:
@@ -145,12 +150,20 @@ class AgentRouter:
         self.max_steps = max_steps
         self.tool_specs = agent_tools.specs("anthropic")
 
-    def run(self, task: str) -> RunResult:
+    def run(self, task: str, *, time_budget: float | None = None) -> RunResult:
+        """time_budget (seconds) stops the routine loop before it starts another model
+        call once that much time has passed; the strong model still writes from what
+        was gathered. It is checked between calls, so a caller with a hard limit (a web
+        request) also needs per-call timeouts on the clients - see from_env(timeout=)."""
+        start = time.monotonic()
         messages: list[dict] = [_user(task)]
         steps: list[Step] = []
         stopped = "max_steps"
 
         for _ in range(self.max_steps):
+            if time_budget is not None and time.monotonic() - start >= time_budget:
+                stopped = "time_budget"
+                break
             resp = self.routine.complete(ROUTINE_SYSTEM, messages, self.tool_specs)
             messages.append(_assistant(resp))
 
@@ -177,10 +190,117 @@ class AgentRouter:
                                   "results above.")],
                 [])  # the strong model synthesises; it does not call tools in v1
             steps.append(Step("strong", final.text))
-            return RunResult(final.text, steps, stopped)
+            return RunResult(final.text, steps, stopped, time.monotonic() - start)
 
         final_text = steps[-1].text if steps else None
-        return RunResult(final_text, steps, stopped)
+        return RunResult(final_text, steps, stopped, time.monotonic() - start)
+
+
+class Deadline:
+    """A ModelClient whose complete() returns, or raises TimeoutError, within ``seconds`` of
+    wall-clock time - for callers with a hard limit (the staff page under gunicorn's 120 s).
+
+    Socket timeouts alone aren't a total limit: each one restarts whenever bytes arrive, and
+    some hosts (DeepSeek) send keep-alive bytes while a non-streaming reply is pending. So the
+    call runs in a daemon thread; on timeout that thread is left to finish on its own and its
+    answer is thrown away. Model calls touch no database, so nothing it does can collide with
+    the request that gave up on it."""
+
+    def __init__(self, inner: ModelClient, seconds: float):
+        self.inner, self.seconds = inner, seconds
+
+    def complete(self, system: str, messages: list[dict], tools: list[dict]) -> ModelResponse:
+        import threading
+        box: dict = {}
+
+        def call():
+            try:
+                box["response"] = self.inner.complete(system, list(messages), tools)
+            except BaseException as exc:  # handed back to the caller's thread below
+                box["error"] = exc
+        worker = threading.Thread(target=call, name="model-call", daemon=True)
+        worker.start()
+        worker.join(self.seconds)
+        if worker.is_alive():
+            raise TimeoutError(f"the model took longer than {self.seconds:g} seconds to answer")
+        if "error" in box:
+            raise box["error"]
+        return box["response"]
+
+
+# --------------------------------------------------------------------------- #
+# Figure check - the deterministic half of "Claude verifies". The models never
+# compute, so every dollar amount in the write-up should be one a tool returned.
+# This finds the ones that aren't, so a person checks them before anything is used.
+# --------------------------------------------------------------------------- #
+
+# "$96,325", "$1,157,750.00", "$-12,650", "$1.16 million", "$1.2M", "$97k", "$1.2bn".
+# A minus sign or brackets don't matter: amounts are compared by size.
+_DOLLARS = re.compile(r"\$\s?-?(\d[\d,]*)(?:\.(\d+))?(?:\s?(billion|million|thousand|bn|mm|b|m|k)\b)?", re.I)
+_NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
+_SCALE = {"k": 1e3, "thousand": 1e3, "m": 1e6, "mm": 1e6, "million": 1e6, "b": 1e9, "bn": 1e9, "billion": 1e9}
+
+
+def _known_numbers(obj, out: set[float]) -> set[float]:
+    """Every number in the tool results: numeric fields, and numbers written inside
+    strings (issue details and source lines quote amounts)."""
+    if isinstance(obj, bool):
+        return out
+    if isinstance(obj, (int, float)):
+        out.add(abs(float(obj)))
+    elif isinstance(obj, str):
+        for m in _NUMBER.finditer(obj):
+            try:
+                out.add(abs(float(m.group(0).replace(",", ""))))
+            except ValueError:
+                pass
+    elif isinstance(obj, dict):
+        for v in obj.values():
+            _known_numbers(v, out)
+    elif isinstance(obj, (list, tuple)):
+        for v in obj:
+            _known_numbers(v, out)
+    return out
+
+
+def check_figures(result: RunResult) -> dict:
+    """Which dollar amounts in the final text can be matched to a tool result.
+
+    An amount matches when some tool-result number rounds to it at the precision it
+    was written: "$96,325" must be within 50 cents, "$96,300" within $50, "$1.16 million"
+    within $5,000. Only amounts written with a "$" are read ("1,157,750 dollars" is not). Only dollar amounts are checked (not percentages or counts), and a
+    match says the number came from a tool, not that the sentence around it is right.
+    """
+    known = set()
+    for s in result.steps:
+        for r in s.tool_results:
+            _known_numbers(r["result"], known)
+    checked, unmatched = [], []
+    for m in _DOLLARS.finditer(result.final_text or ""):
+        whole, frac, scale = m.group(1).replace(",", ""), m.group(2) or "", (m.group(3) or "").lower()
+        written = m.group(0).strip()
+        written = written if len(written) <= 40 else written[:37] + "..."
+        try:
+            value = float(f"{whole}.{frac}" if frac else whole) * _SCALE.get(scale, 1)
+            if value == 0:
+                continue                              # "$0" carries no claim to check
+            if scale:
+                unit = _SCALE[scale] / 10 ** len(frac)
+            elif frac:
+                unit = 10.0 ** -len(frac)
+            else:
+                unit = 10.0 ** (len(whole) - len(whole.rstrip("0")))
+            # Read at least two significant figures, so "$1,000,000" or "$1M" can't pass
+            # for $1,157,750 - a round number that far off is for a person to look at.
+            unit = min(unit, 10.0 ** (math.floor(math.log10(value)) - 1))
+            tol = unit / 2
+            ok = math.isfinite(value) and any(abs(k - value) <= tol for k in known)
+        except (ValueError, OverflowError, ZeroDivisionError):
+            ok = False                                # an amount no tool could have returned
+        checked.append(written)
+        if not ok:
+            unmatched.append(written)
+    return {"checked": len(checked), "matched": len(checked) - len(unmatched), "unmatched": unmatched}
 
 
 # --------------------------------------------------------------------------- #
@@ -218,13 +338,18 @@ class ScriptedModel:
 class AnthropicModel:
     """Claude via the anthropic SDK (already a dependency). Strong tier."""
 
-    def __init__(self, model: str, client=None, max_tokens: int = 1500):
+    def __init__(self, model: str, client=None, max_tokens: int = 1500,
+                 timeout: float | None = None):
         self.model, self._client, self.max_tokens = model, client, max_tokens
+        self.timeout = timeout
 
     def _ensure(self):
         if self._client is None:
             import anthropic
-            self._client = anthropic.Anthropic()
+            # With a timeout set (a web request), no SDK retries either: a retry would
+            # run past the caller's limit, and the person can press Try again.
+            self._client = (anthropic.Anthropic() if self.timeout is None
+                            else anthropic.Anthropic(timeout=self.timeout, max_retries=0))
         return self._client
 
     def complete(self, system: str, messages: list[dict], tools: list[dict]) -> ModelResponse:
@@ -260,8 +385,10 @@ class OpenAICompatibleModel:
     """An open-weight model behind an OpenAI-compatible /chat/completions endpoint
     (Together, DeepInfra, Groq, DeepSeek). Routine tier."""
 
-    def __init__(self, model: str, base_url: str, api_key: str, max_tokens: int = 1500):
+    def __init__(self, model: str, base_url: str, api_key: str, max_tokens: int = 1500,
+                 timeout: float = 60):
         self.model, self.base_url, self.api_key, self.max_tokens = model, base_url.rstrip("/"), api_key, max_tokens
+        self.timeout = timeout
 
     def complete(self, system: str, messages: list[dict], tools: list[dict]) -> ModelResponse:
         import requests
@@ -284,7 +411,7 @@ class OpenAICompatibleModel:
             payload["tools"] = agent_tools.specs("openai")
             payload["tool_choice"] = "auto"
         r = requests.post(f"{self.base_url}/chat/completions", json=payload,
-                          headers={"Authorization": f"Bearer {self.api_key}"}, timeout=60)
+                          headers={"Authorization": f"Bearer {self.api_key}"}, timeout=self.timeout)
         r.raise_for_status()
         choice = r.json()["choices"][0]["message"]
         calls = [ToolCall(id=tc.get("id", f"c{i}"), name=tc["function"]["name"],
@@ -293,7 +420,7 @@ class OpenAICompatibleModel:
         return ModelResponse(text=choice.get("content"), tool_calls=calls)
 
 
-def from_env() -> tuple[ModelClient, ModelClient | None]:
+def from_env(*, timeout: float | None = None) -> tuple[ModelClient, ModelClient | None]:
     """Build (routine, strong) from environment / .env. Raises RuntimeError naming
     what is missing, so a caller never silently runs a half-configured agent.
 
@@ -301,6 +428,9 @@ def from_env() -> tuple[ModelClient, ModelClient | None]:
         OPENWEIGHT_BASE_URL, OPENWEIGHT_API_KEY, OPENWEIGHT_MODEL
     Strong (Claude):
         ANTHROPIC_API_KEY, STRONG_MODEL (default claude-sonnet-5-5)
+
+    timeout (seconds) caps every model call, for callers with a hard limit such as
+    the staff page; None keeps each adapter's default (the CLI and self-test).
     """
     from . import ai_assist
     ai_assist._load_env()  # reuse the repo's .env loader
@@ -311,11 +441,12 @@ def from_env() -> tuple[ModelClient, ModelClient | None]:
     if not (base and key and model):
         raise RuntimeError("routine model not configured: set OPENWEIGHT_BASE_URL, "
                            "OPENWEIGHT_API_KEY, OPENWEIGHT_MODEL")
-    routine = OpenAICompatibleModel(model, base, key)
+    routine = (OpenAICompatibleModel(model, base, key) if timeout is None
+               else OpenAICompatibleModel(model, base, key, timeout=timeout))
 
     strong = None
     if os.environ.get("ANTHROPIC_API_KEY"):
-        strong = AnthropicModel(os.environ.get("STRONG_MODEL", "claude-sonnet-5-5"))
+        strong = AnthropicModel(os.environ.get("STRONG_MODEL", "claude-sonnet-5-5"), timeout=timeout)
     return routine, strong
 
 
@@ -379,7 +510,8 @@ def run_selftest(routine: ModelClient, strong: ModelClient | None = None, *,
             pass
 
 
-def _describe_model(m: ModelClient | None) -> str:
+def describe_model(m: ModelClient | None) -> str:
+    """'deepseek-chat via https://api.deepseek.com/v1', 'claude-sonnet-5-5', or '(none)'."""
     if m is None:
         return "(none)"
     name = getattr(m, "model", None) or type(m).__name__
@@ -420,8 +552,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.baseline:
         strong = None
 
-    print(f"Routine model: {_describe_model(routine)}")
-    print(f"Strong model:  {_describe_model(strong)}"
+    print(f"Routine model: {describe_model(routine)}")
+    print(f"Strong model:  {describe_model(strong)}"
           + ("  [baseline: routine model alone]" if args.baseline else ""))
     print(f"Task: {args.task}\n")
 

@@ -25,8 +25,8 @@ ASSETS = {
     "portal.css": ("portal.css", "text/css; charset=utf-8"),     # owner portal
     "marketplace.css": ("marketplace.css", "text/css; charset=utf-8"),  # marketplace pages (public, staff, seller)
     "app.js": ("app.js", "text/javascript; charset=utf-8"),      # staff shell, index, viewer
-    "inter-latin.woff2": ("inter-latin.woff2", "font/woff2"),                       # body type (docs/image-sources.md)
-    "instrument-sans-latin.woff2": ("instrument-sans-latin.woff2", "font/woff2"),   # headlines
+    "inter-latin.woff2": ("inter-latin.woff2", "font/woff2"),
+    "og-image.png": ("images/og-image.png", "image/png"),                           # social share card, rendered from the site's own type                       # body type (docs/image-sources.md)
     # Photographs (docs/image-sources.md), resized to 1800px wide. Flat URL names; the files sit in images/.
     "photo-storefront.jpg": ("images/landing-storefront.jpg", "image/jpeg"),
     "photo-handshake.jpg": ("images/landing-handshake.jpg", "image/jpeg"),

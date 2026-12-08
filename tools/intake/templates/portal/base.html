@@ -16,7 +16,7 @@
   <div class="biz">{{ room.name }}<small>Your private client workspace</small></div>
   {% if not viewing_as %}<a class="btn small quiet" href="{{ url_for('account') }}">Account</a><a class="btn small quiet" href="{{ url_for('help_page') }}">Help</a><form method="post" action="{{ url_for('logout') }}"><button class="small">Sign out</button></form>{% endif %}
 </div></header>
-{% if demo_mode or room.synthetic %}<div class="demo" role="note">Demo: synthetic company and data.</div>{% endif %}
+{% if demo_mode or room.synthetic %}<aside class="demo" aria-label="Demo notice">Demo: synthetic company and data.</aside>{% endif %}
 {% if viewing_as %}<div class="viewas" role="note">You're seeing exactly what the owner sees. Buttons are switched off while you look.
   <form method="post" action="{{ url_for('exit_view_as') }}"><button>Back to the data room</button></form></div>{% endif %}
 <div class="portal-shell">

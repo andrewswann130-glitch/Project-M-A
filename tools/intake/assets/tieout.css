@@ -1,93 +1,96 @@
 /* ==========================================================================================
    Tieout design system: one foundation for the public site, staff workspace and client portal.
-   Modern fintech: white surfaces, deep ledger navy for text, one indigo action color, and two
-   meaning colors that carry the product's whole idea: mint when the numbers tie, red when they don't.
+   The values are design.md (the governing spec; change it first): a white page, navy-charcoal
+   ink, one accent (Signal Blue) for every action and active place, semantic colors that carry
+   meaning only, Inter throughout, an 8px grid, modest radii and subtle navy-tinted depth.
    Each surface adds only its layout (site.css, app.css, portal.css) and sets --text-size on <body>.
    Fonts and photographs are self-hosted: docs/image-sources.md.
    ========================================================================================== */
 
 @font-face { font-family: "Inter"; src: url("/assets/inter-latin.woff2") format("woff2");
   font-weight: 100 900; font-style: normal; font-display: swap; }
-@font-face { font-family: "Instrument Sans"; src: url("/assets/instrument-sans-latin.woff2") format("woff2");
-  font-weight: 400 700; font-style: normal; font-display: swap; }
 
 :root {
-  /* ledger navy */
-  --ink: #0f2138;            /* headings, dark bands */
-  --ink-2: #1c3150;
-  --ink-3: #3d4f6b;
-  --on-ink: #ffffff;
-  --on-ink-2: #c9d3e3;
+  /* ink: navy-charcoal text; --navy is the brand dark for bands and the footer (design.md §1) */
+  --ink: #0c1322;            /* headings, text */
+  --ink-2: #1a2537;
+  --ink-3: #35445a;
+  --navy: #0b1526;
+  --on-ink: #f4f7fb;
+  --on-ink-2: #aeb8c8;
 
-  /* the one action color */
-  --accent: #4338ca;
-  --accent-2: #3529a8;       /* hover */
-  --accent-bg: #eef0fe;
-  --accent-line: #c9cdf8;
+  /* the one accent: Signal Blue — every action, link and active place */
+  --accent: #1d5bff;
+  --accent-2: #1548d1;       /* hover */
+  --accent-bg: #e9f0ff;      /* tint */
+  --accent-line: #bfd0ff;
 
   /* the tie: numbers agree */
-  --tie: #0ea371;
-  --tie-bg: #e6f7f0;
+  --tie: #146a47;
+  --tie-bg: #e6f4ec;
 
-  /* surfaces */
-  --bg: #f4f6fa;
+  /* surfaces: white page, white border-only panels, one cool alternate */
+  --bg: #ffffff;
   --surface: #ffffff;
-  --surface-2: #f8f9fc;
-  --border: #dde3ec;
-  --border-2: #eaeef4;
-  --control-line: #7f8ba0;
+  --surface-2: #f6f8fb;
+  --border: #e5eaf1;
+  --border-2: #eef2f7;
+  --control-line: #7a8595;   /* input borders: must stay visible, >= 3:1 on white */
 
   /* text */
-  --text: #0f2138;
-  --text-2: #4a5872;
-  --text-3: #5d6a82;
+  --text: #0c1322;
+  --text-2: #4b5565;
+  --text-3: #5f6b7c;
 
-  /* meaning */
-  --link: #4338ca;
-  --focus: #4338ca;
-  --ok: #0b7550;     --ok-bg: #e6f6ee;     --ok-line: #b6e1cb;
-  --warn: #8a5a00;   --warn-bg: #fdf4e1;   --warn-line: #f0d9a4;   --warn-dot: #d9940f;
-  --bad: #b42331;    --bad-bg: #fdeced;    --bad-line: #f4c3c7;
-  --info: #3f3bc4;   --info-bg: #eef0fe;   --info-line: #cbcff7;
+  /* meaning: these carry meaning only, never decoration */
+  --link: #1d5bff;
+  --focus: #1d5bff;
+  --ok: #146a47;     --ok-bg: #e6f4ec;     --ok-line: #bfe0cc;
+  --warn: #8a5a00;   --warn-bg: #fbf0df;   --warn-line: #ecd5a4;   --warn-dot: #c07d10;
+  --bad: #b8301f;    --bad-bg: #fbe9e6;    --bad-line: #f0c6c2;
+  --info: #1d5bff;   --info-bg: #e9f0ff;   --info-line: #bfd0ff;
 
-  /* type */
-  --head: "Instrument Sans", "Inter", "Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif;
+  /* type: Inter only (design.md §2); a monospace for figures, code and file names */
+  --head: "Inter", "Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif;
   --sans: "Inter", "Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif;
   --mono: ui-monospace, "SF Mono", Consolas, "Liberation Mono", monospace;
   --text-size: 15px;
 
-  /* one spacing scale */
+  /* one spacing scale: the 8px grid (4px for fine nudges inside components) */
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px; --s8: 72px;
-  /* corners follow hierarchy: controls are tight, panels softer, feature media softest */
-  --radius: 8px;
-  --radius-panel: 12px;
-  --radius-media: 18px;
-  /* depth only for things that float above the page (menus, the hero figure), never under every card */
-  --lift: 0 1px 2px rgba(15, 33, 56, .06), 0 12px 32px -8px rgba(15, 33, 56, .18);
-  --control-h: 38px;
+  /* corners: hierarchy by size, never by mixing radii (design.md §4) */
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-panel: 14px;
+  --radius-media: 20px;
+  /* depth: subtle and navy-tinted, only for things that float above the page */
+  --shadow-sm: 0 1px 2px rgba(12, 19, 34, .06);
+  --lift: 0 4px 12px rgba(12, 19, 34, .08), 0 1px 2px rgba(12, 19, 34, .05);
+  --shadow-lg: 0 16px 40px rgba(12, 19, 34, .12);
+  --control-h: 44px;
   --touch-h: 44px;
-
-  /* ---- design.md additions (additive: nothing above changed) ---- */
-  --accent-on-ink: #a5b0ff;  /* links and accents on --ink bands; --accent itself fails contrast there */
-  /* type scale: size / line-height pairs, line heights on the 4px grid */
-  --fs-display: 56px; --lh-display: 60px;
-  --fs-h1: 40px;      --lh-h1: 44px;
-  --fs-h2: 32px;      --lh-h2: 40px;
-  --fs-h3: 24px;      --lh-h3: 32px;
-  --fs-h4: 18px;      --lh-h4: 28px;
-  --fs-lead: 18px;    --lh-lead: 28px;
-  --fs-body: 16px;    --lh-body: 24px;
-  --fs-small: 14px;   --lh-small: 20px;
-  --fs-caption: 12px; --lh-caption: 16px;
-  /* section spacing and widths */
-  --s9: 96px; --s10: 128px;
-  --content: 1200px;
-  --measure: 68ch;
-  --radius-pill: 999px;
-  /* elevation: 0 = border only, 1 = resting card that needs separation, 2 = hover/raised, --lift = floating */
-  --shadow-1: 0 1px 2px rgba(15, 33, 56, .06);
-  --shadow-2: 0 1px 2px rgba(15, 33, 56, .06), 0 4px 12px -2px rgba(15, 33, 56, .08);
 }
+
+/* Dark mode: the workspace and client portal only (design.md §1). Same roles, inverted ground; the accent stays.
+   The marketing site is always light. tools/tests/test_design_tokens.py checks these pairs too. */
+body.app, body.portal {
+  color-scheme: dark;
+  --ink: #e8ecf2; --ink-2: #cfd6e2; --ink-3: #8e9aab; --on-ink: #f4f7fb; --on-ink-2: #aeb8c8;
+  --accent: #1d5bff; --accent-2: #5c8bff; --accent-bg: #13224a; --accent-line: #2a4a9e;
+  --tie: #5fd39a; --tie-bg: #0e2a1c;
+  --bg: #0b1018; --surface: #0f1622; --surface-2: #121a26; --border: #1f2a3a; --border-2: #1a2434; --control-line: #5b697d;
+  --text: #e8ecf2; --text-2: #a9b4c4; --text-3: #8e9aab;
+  --link: #7da2ff; --focus: #7da2ff;
+  --ok: #5fd39a;     --ok-bg: #0e2a1c;     --ok-line: #1f4d35;
+  --warn: #f0b454;   --warn-bg: #2b2008;   --warn-line: #5a4515;   --warn-dot: #f0b454;
+  --bad: #ff8a7a;    --bad-bg: #3a1511;    --bad-line: #6b2a22;
+  --info: #7da2ff;   --info-bg: #13224a;   --info-line: #2a4a9e;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .4);
+  --lift: 0 4px 12px rgba(0, 0, 0, .45), 0 1px 2px rgba(0, 0, 0, .3);
+  --shadow-lg: 0 16px 40px rgba(0, 0, 0, .55);
+}
+/* On dark ground the SYNTHETIC / PRACTICE mark inverts: light label, dark text, still unmissable. */
+body.app .synthetic-mark, body.app .prac, body.portal .synthetic-mark, body.portal .prac { background: var(--text); color: var(--bg); }
 
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; scroll-padding-top: 76px; }
@@ -159,7 +162,7 @@ input[aria-invalid="true"] { border-color: var(--bad); }
 
 /* ---------- status: one dot + a word, colour carries meaning ---------- */
 .status, .st { display: inline-flex; align-items: center; gap: 6px; font-size: .92em; white-space: nowrap; color: var(--text); }
-.status::before, .st::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #9aa3af; flex: none; }
+.status::before, .st::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--control-line); flex: none; }
 .status.ok::before, .st.ok::before { background: var(--ok); }
 .status.warn::before, .st.warn::before { background: var(--warn-dot); }
 .status.bad::before, .st.bad::before { background: var(--bad); }
@@ -203,7 +206,7 @@ details > summary { cursor: pointer; }
 details > summary::marker { color: var(--text-3); }
 
 /* ---------- demo / synthetic banner (all surfaces) ---------- */
-.demo-banner, .demo { background: var(--ink); color: var(--on-ink-2); padding: 6px var(--s4); font-size: 13px; text-align: center; font-weight: 500; }
+.demo-banner, .demo { background: var(--navy); color: var(--on-ink-2); border-bottom: 1px solid var(--border); padding: 6px var(--s4); font-size: 13px; text-align: center; font-weight: 500; }
 .demo-banner a, .demo a { color: inherit; }
 
 /* ---------- onboarding: a ledger of steps, read from the records ---------- */
