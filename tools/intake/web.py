@@ -224,6 +224,7 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
 
     @app.context_processor
     def globals_():
+        routine_provider = config.routine_disclosure_provider(cfg)
         return {"who": who(), "accounts_open": config.accounts_open(cfg), "doc_types": DOC_TYPES, "ai_on": ai_assist.available(), "tabs": TABS,
                 "sections": SECTIONS, "folders": FOLDERS, "folder": request.args.get("folder"),
                 "room_pages": ROOM_PAGES, "tasks": economics.TASKS, "issue_statuses": ISSUE_STATUSES,
@@ -235,6 +236,8 @@ def create_app(db_path=None, settings: config.Settings | None = None) -> Flask:
                 "industries": INDUSTRY_CHOICES, "fee_pct": TIEOUT_FEE, "action_labels": ACTION_LABELS,
                 "demo_mode": cfg.demo_mode, "is_practice_room": store.is_practice_room,
                 "uploads_on": not cfg.demo_mode or cfg.demo_allow_uploads,
+                "routine_provider": routine_provider,
+                "routine_real_uploads_enabled": bool(routine_provider),
                 "csrf_token": auth.csrf_token, "me": current_user}
 
     def as_of_date() -> date:

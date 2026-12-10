@@ -16,7 +16,7 @@ from .redact import leftovers, redact
 
 
 def process(conn, client_id: int, filename: str, data: bytes, who: str, use_ai: bool = True,
-            ai_client=None, routine_client=None) -> int:
+            ai_client=None, routine_client=None, allow_routine_model: bool = True) -> int:
     sha = hashlib.sha256(data).hexdigest()
     same = store.find_same_file(conn, client_id, sha)
 
@@ -38,7 +38,10 @@ def process(conn, client_id: int, filename: str, data: bytes, who: str, use_ai: 
             # place. Both see only redacted text and must quote the document, so
             # neither can invent a type. With no routine model configured, ask_routine
             # returns nothing and this falls straight through to Claude, as before.
-            routine, _ = ai_assist.ask_routine(filename, clean, routine_client=routine_client)
+            if allow_routine_model:
+                routine, _ = ai_assist.ask_routine(filename, clean, routine_client=routine_client)
+            else:
+                routine = None
             if routine and routine.doc_type != "other":
                 result, sorted_by = routine, "routine"
             else:

@@ -53,12 +53,13 @@ class _FakeClaude:
         return type("M", (), {"content": [type("B", (), {"text": self.reply})()]})()
 
 
-def _run(routine=None, claude=None, name="SYNTHETIC_note.txt"):
+def _run(routine=None, claude=None, name="SYNTHETIC_note.txt", allow_routine_model=True):
     with tempfile.TemporaryDirectory() as d:
         conn = store.connect(Path(d) / "t.db")
         cid = store.add_client(conn, "SYNTHETIC hybrid test", "test-runner")
         pipeline.process(conn, cid, name, RAW, "test-runner",
-                         use_ai=True, ai_client=claude, routine_client=routine)
+                         use_ai=True, ai_client=claude, routine_client=routine,
+                         allow_routine_model=allow_routine_model)
         docs = store.documents(conn, cid)
         conn.close()
     return docs[0]
@@ -103,3 +104,12 @@ def test_unverifiable_from_both_leaves_it_for_a_person():
           '"quote": "not in the document at all", "reason": "made up"}'
     doc = _run(routine=_FakeRoutine(bad), claude=_FakeClaude(bad))
     assert doc["sorted_by"] == "rules" and doc["needs_human"] == 1
+
+
+def test_when_routine_is_disallowed_it_skips_straight_to_claude():
+    routine = _FakeRoutine(_GOOD.format(q="blue widget was delivered"))
+    claude = _FakeClaude(_GOOD.format(q="blue widget was delivered"))
+    doc = _run(routine=routine, claude=claude, allow_routine_model=False)
+    assert doc["sorted_by"] == "claude" and doc["doc_type"] == "contract"
+    assert routine.sent == []
+    assert claude.sent

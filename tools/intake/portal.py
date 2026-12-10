@@ -165,12 +165,20 @@ def register(app, conn, cfg):
             (c["id"], stamp),
         ).fetchone() is None
 
+    def allow_routine_model(c) -> bool:
+        """Only synthetic rooms, or real rooms with approved provider disclosure and current owner consent."""
+        if c["is_synthetic"]:
+            return True
+        if not config.routine_real_uploads_allowed(cfg):
+            return False
+        return not needs_current_agreement(c)
+
     @app.get("/portal/agreement")
     @access("owner")
     def portal_agreement():
         c = room()
         e = store.engagement(conn, c["id"])
-        return render_template("portal/agreement.html", **ctx("home", clauses=nda.CLAUSES, title=nda.TITLE,
+        return render_template("portal/agreement.html", **ctx("home", clauses=nda.clauses(), title=nda.TITLE,
                                version=nda.VERSION, agreement_hash=nda.text_hash(), needed=needs_current_agreement(c),
                                synthetic=bool(c["is_synthetic"]),
                                signed_on=e.get("nda_signed_on"), signer=e.get("nda_signer")))
@@ -204,7 +212,8 @@ def register(app, conn, cfg):
         path = uploads.store_bytes(cfg.data_dir, c["uid"], _uuid.uuid4().hex, data)
         doc_id, unread = None, None
         try:
-            doc_id = pipeline.process(conn, c["id"], name, data, who(), use_ai=True)
+            doc_id = pipeline.process(conn, c["id"], name, data, who(), use_ai=True,
+                                      allow_routine_model=allow_routine_model(c))
         except Exception as exc:  # noqa: BLE001  the original is safe; a file we can't read must not lose the upload
             conn.rollback()
             unread = type(exc).__name__
@@ -425,7 +434,8 @@ def register(app, conn, cfg):
                 return redirect(url_for("portal_question", rid=rid))
             import uuid as _uuid
             path = uploads.store_bytes(cfg.data_dir, c["uid"], _uuid.uuid4().hex, data)
-            doc_id = pipeline.process(conn, c["id"], name, data, who(), use_ai=True)
+            doc_id = pipeline.process(conn, c["id"], name, data, who(), use_ai=True,
+                                      allow_routine_model=allow_routine_model(c))
             fid = portal_db.add_file(conn, client_id=c["id"], original_name=name, stored_path=path,
                                      sha256=uploads.sha256(data), bytes=len(data), mime=mime, document_id=doc_id,
                                      uploaded_by=who())
@@ -505,7 +515,8 @@ def register(app, conn, cfg):
             if not nda_problem(c):
                 import uuid as _uuid
                 path = uploads.store_bytes(cfg.data_dir, c["uid"], _uuid.uuid4().hex, data)
-                doc_id = evidence_doc = pipeline.process(conn, c["id"], name, data, who(), use_ai=True)
+                doc_id = evidence_doc = pipeline.process(conn, c["id"], name, data, who(), use_ai=True,
+                                                         allow_routine_model=allow_routine_model(c))
                 portal_db.add_file(conn, client_id=c["id"], year=year, original_name=name, stored_path=path,
                                    sha256=uploads.sha256(data), bytes=len(data), mime=mime, document_id=doc_id,
                                    uploaded_by=who())

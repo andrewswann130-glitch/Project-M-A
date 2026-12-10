@@ -22,6 +22,14 @@
     doesn't agree. Every figure it reports is checked back against your own documents, and a Tieout person checks the
     result before anything is released or shared with anyone. If AI reconciliation is not enabled, nothing is sent to the AI
     service. A person decides every add-back.</p>
+  {% if routine_real_uploads_enabled %}
+  <p>When routine document sorting is explicitly enabled for real owner rooms, redacted working copies may also be sent to
+    {{ routine_provider }} for initial document-type sorting (for example, placing files as bank statements, contracts or
+    tax returns). This path runs only after the current agreement version names that provider and is signed for the room.</p>
+  {% else %}
+  <p>Routine document sorting for real owner rooms is off by default. Without explicit provider disclosure and current
+    signed agreement coverage, redacted owner uploads are not sent to any routine-model provider.</p>
+  {% endif %}
   <h2>How long we keep it</h2>
   <p>We don't have a fixed schedule for deleting records yet. Withdrawing a file means we stop using it. To have an original permanently deleted, ask us: a team member can do that, and a record that it happened stays. Copies in backups last until those backups are removed.</p>
   <h2>Questions</h2>
